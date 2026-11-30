@@ -471,7 +471,7 @@ model ConfiguracaoEmpresa {
   id           String   @id @default(uuid()) @db.Uuid
   nomeEmpresa  String   @map("nome_empresa") @db.VarChar(255)
   nomeFantasia String?  @map("nome_fantasia") @db.VarChar(255)
-  logoUrl      String?  @map("logo_url") @db.VarChar(512)
+  logoUrl      String?  @map("logo_url") @db.Text
   corPrimaria  String?  @map("cor_primaria") @db.VarChar(7)
   cnpj         String?  @db.VarChar(18)
   telefone     String?  @db.VarChar(30)
@@ -1227,6 +1227,8 @@ model ConfiguracaoFiscal {
   nbsPadrao        String? @map("nbs_padrao") @db.VarChar(9)
   // Texto que sai em toda NFS-e (xInfComp)
   infoComplementar String? @map("info_complementar") @db.VarChar(2000)
+  /** Informar IBS/CBS antes de 01/01/2027 (para testar no ambiente restrito) */
+  ibsCbsAntecipar Boolean @default(false) @map("ibs_cbs_antecipar")
   // Certificado A1 (.pfx) e senha, criptografados (AES-256-GCM); nunca saem pela API
   certificado      Bytes?
   certificadoSenha String? @map("certificado_senha") @db.Text

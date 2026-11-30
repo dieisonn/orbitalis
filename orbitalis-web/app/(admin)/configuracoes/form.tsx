@@ -19,6 +19,19 @@ type Config = {
   codigoIbge?: string | null
 }
 
+/** Reduz a imagem (até 600 px de largura) e devolve como data URL PNG, para guardar junto da configuração. */
+async function logoParaDataUrl(arquivo: File): Promise<string> {
+  const url = URL.createObjectURL(arquivo)
+  try {
+    const img = await new Promise<HTMLImageElement>((ok, erro) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => erro(new Error('imagem')); i.src = url })
+    const w0 = img.naturalWidth || 600, h0 = img.naturalHeight || 200
+    const k = Math.min(1, 600 / w0)
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w0 * k)); c.height = Math.max(1, Math.round(h0 * k))
+    c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height)
+    return c.toDataURL('image/png')
+  } finally { URL.revokeObjectURL(url) }
+}
+
 export function ConfiguracaoForm({ config }: { config: Config }) {
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
@@ -200,11 +213,23 @@ export function ConfiguracaoForm({ config }: { config: Config }) {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="md:col-span-2">
             <label className="block text-sm font-medium text-gray-700 mb-1">URL da Logo</label>
-            <input name="logoUrl" type="url" defaultValue={config.logoUrl ?? ''}
-              placeholder="https://suaempresa.com/logo.png"
+            <input name="logoUrl" type="text" value={logoPreview}
+              placeholder="https://suaempresa.com/logo.png ou envie um arquivo"
               onChange={(e) => setLogoPreview(e.target.value)}
               className="w-full px-4 py-2.5 border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/40" />
-            <p className="text-xs text-gray-400 mt-1">PNG ou SVG com fundo transparente. Deixe em branco para usar o logo padrão.</p>
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-1.5 text-sm text-gray-700 hover:bg-surface">
+                Enviar arquivo do logo
+                <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="sr-only"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0]; e.target.value = ''
+                    if (!f) return
+                    try { setLogoPreview(await logoParaDataUrl(f)); setError(null) } catch { setError('Não consegui ler essa imagem. Use PNG, JPG, WebP ou SVG.') }
+                  }} />
+              </label>
+              {logoPreview.startsWith('data:') && <button type="button" onClick={() => setLogoPreview('')} className="text-xs text-gray-500 hover:text-red-600">Remover logo enviado</button>}
+            </div>
+            <p className="text-xs text-gray-400 mt-1">PNG, JPG, WebP ou SVG, de preferência com fundo transparente. Sai no cabeçalho do sistema e no PDF da NFS-e. Em branco = logo padrão.</p>
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Cor Primária</label>

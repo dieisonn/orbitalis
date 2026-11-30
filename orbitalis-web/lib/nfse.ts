@@ -22,7 +22,7 @@ export type ConfigFiscal = {
   cnpj: string | null; inscricaoMunicipal: string | null; codigoIbge: string | null; cidade: string | null; uf: string | null
   opcaoSimples: '1' | '2' | '3'; apuracaoSimples: '1' | '2' | '3'; aliquotaSimples: number; serie: number
   ambiente: 'restrita' | 'producao'; codTribNacPadrao: string | null; nbsPadrao: string | null
-  infoComplementar: string | null; ultimoNumero: number
+  infoComplementar: string | null; ultimoNumero: number; ibsCbsAntecipar: boolean
   certificado: { presente: false } | { presente: true; validade: string | null; titular: string | null; vencido: boolean }
 }
 
@@ -50,4 +50,9 @@ export function cpfCnpjValido(v: string): boolean {
   }
   if (d.length === 14) return dv(n.slice(0, 12), [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]) === n[12] && dv(n.slice(0, 13), [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]) === n[13]
   return false
+}
+
+export type StatusEmissao = {
+  configurada: boolean; ambiente: 'restrita' | 'producao'
+  ibsCbs?: { inicio: string; ativo: boolean; antecipar: boolean; semNbs: string[]; semTabela: string[]; nbsPadrao: boolean }
 }

@@ -1,4 +1,5 @@
 import { baixarLogo } from './logo';
+import { escolherIbsCbs, INICIO_IBS_CBS } from './ibscbs';
 import { gerarDanfse } from './danfse';
 import { BadGatewayException, BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -66,6 +67,7 @@ export class NfseService {
       codTribNacPadrao: resto.codTribNacPadrao ?? null,
       nbsPadrao: resto.nbsPadrao ?? null,
       infoComplementar: resto.infoComplementar ?? null,
+      ibsCbsAntecipar: resto.ibsCbsAntecipar ?? false,
       ultimoNumero: await this.ultimoNumero(resto.ambiente ?? 'restrita', resto.serie ?? 1),
       certificado: certificado
         ? { presente: true, validade: resto.certValidade, titular: resto.certTitular, vencido: resto.certValidade ? new Date(resto.certValidade) < new Date() : false }
@@ -76,7 +78,21 @@ export class NfseService {
   /** Resumo para a tela de notas (quem só tem o módulo financeiro não lê a configuração completa). */
   async statusEmissao() {
     const cfg = await this.cfgBruta();
-    return { configurada: !!cfg?.certificado, ambiente: (cfg?.ambiente ?? 'restrita') as Ambiente };
+    const hoje = dataBrasilia(new Date());
+    // O que falta para a NFS-e informar IBS/CBS (a partir de 01/01/2027, optantes do Simples)
+    const servicos = await this.prisma.servico.findMany({ where: { ativo: true, deletedAt: null, codTribNac: { not: null } }, select: { nome: true, codTribNac: true, nbs: true } });
+    const dia = hoje > INICIO_IBS_CBS ? hoje : INICIO_IBS_CBS;
+    const semNbs: string[] = [];
+    const semTabela: string[] = [];
+    for (const sv of servicos) {
+      const nbs = (sv.nbs ?? '').replace(/\D/g, '') || (cfg?.nbsPadrao ?? '');
+      if (nbs.length !== 9) semNbs.push(sv.nome);
+      else if (!escolherIbsCbs(nbs, sv.codTribNac!, dia)) semTabela.push(sv.nome);
+    }
+    return {
+      configurada: !!cfg?.certificado, ambiente: (cfg?.ambiente ?? 'restrita') as Ambiente,
+      ibsCbs: { inicio: INICIO_IBS_CBS, ativo: !!cfg?.ibsCbsAntecipar || hoje >= INICIO_IBS_CBS, antecipar: !!cfg?.ibsCbsAntecipar, semNbs: semNbs.slice(0, 20), semTabela: semTabela.slice(0, 20), nbsPadrao: !!cfg?.nbsPadrao },
+    };
   }
 
   /** Último número de DPS usado na série/ambiente (0 se nenhum). */
@@ -87,7 +103,7 @@ export class NfseService {
 
   async salvarConfig(dto: ConfiguracaoFiscalDto) {
     const dados: Prisma.ConfiguracaoFiscalUncheckedUpdateInput = {};
-    for (const k of ['cnpj', 'inscricaoMunicipal', 'codigoIbge', 'opcaoSimples', 'apuracaoSimples', 'serie', 'ambiente', 'codTribNacPadrao', 'nbsPadrao', 'infoComplementar'] as const) {
+    for (const k of ['cnpj', 'inscricaoMunicipal', 'codigoIbge', 'opcaoSimples', 'apuracaoSimples', 'serie', 'ambiente', 'codTribNacPadrao', 'nbsPadrao', 'infoComplementar', 'ibsCbsAntecipar'] as const) {
       if (dto[k] !== undefined) (dados as any)[k] = dto[k];
     }
     if (dto.aliquotaSimples !== undefined) dados.aliquotaSimples = dto.aliquotaSimples;
@@ -317,6 +333,13 @@ export class NfseService {
       const emitidaEm = new Date(Date.now() - FOLGA_RELOGIO_MS);
       const hojeBr = dataBrasilia(emitidaEm);
       const competencia = nota.competencia.toISOString().slice(0, 10);
+      let ibscbs: { cIndOp: string; cClassTrib: string } | null = null;
+      if (cfg.ibsCbsAntecipar || hojeBr >= INICIO_IBS_CBS) {
+        const nbsNota = (nota.nbs ?? '').replace(/\D/g, '');
+        if (nbsNota.length !== 9) throw new BadRequestException('A partir de 01/01/2027 a NFS-e leva IBS/CBS e isso exige o NBS do serviço. Informe o NBS na nota (ou no serviço do catálogo).');
+        ibscbs = escolherIbsCbs(nbsNota, nota.codTribNac, competencia > hojeBr ? hojeBr : competencia);
+        if (!ibscbs) throw new BadRequestException(`O NBS ${nbsNota} não tem indicador de operação de IBS/CBS para o serviço ${nota.codTribNac}. Escolha outro NBS ou confirme com o contador.`);
+      }
       const { id: dpsId, xml } = montarDps({
         ambiente, prestador: semIM ? { ...prestador, inscricaoMunicipal: null } : prestador, serie: nota.serie, numero: nota.nDps, emitidaEm, competencia: competencia > hojeBr ? hojeBr : competencia,
         tomador: {
@@ -326,7 +349,7 @@ export class NfseService {
             : null,
         },
         descontoCentavos: centavos(num(nota.desconto)), localPrestacaoIbge: nota.localPrestacaoIbge,
-        codTribNac: nota.codTribNac, nbs: nota.nbs, descricao: nota.descricao, valorCentavos: centavos(num(nota.valor)), infoComplementar: cfg.infoComplementar, indDest,
+        codTribNac: nota.codTribNac, nbs: nota.nbs, descricao: nota.descricao, valorCentavos: centavos(num(nota.valor)), infoComplementar: cfg.infoComplementar, indDest, ibscbs,
       });
       nota = await this.salvar(nota.id, { dpsId, status: 'desconhecido' });
       const r = await this.gov.enviarDps(sefin, xml, cert);

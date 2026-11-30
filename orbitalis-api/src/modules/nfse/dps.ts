@@ -37,6 +37,8 @@ export interface Tomador {
 export const usaIndDest = (ambiente: Ambiente, emitidaEm: Date) => dataBrasilia(emitidaEm) >= (ambiente === 'restrita' ? '2026-11-25' : '2026-12-01');
 
 export interface DpsEntrada {
+  /** Grupo IBS/CBS (obrigatório a partir de 01/01/2027 para o Simples). CST = 3 primeiros dígitos da classificação. */
+  ibscbs?: { cIndOp: string; cClassTrib: string } | null;
   /** Desconto incondicionado em centavos. */
   descontoCentavos?: number;
   /** IBGE do local da prestação (padrão: município do prestador). */
@@ -151,6 +153,14 @@ export function montarDps(e: DpsEntrada): { id: string; xml: string } {
         meEpp ? el('totTrib', [el('pTotTribSN', e.prestador.aliquotaSimples ?? '0')]) : el('totTrib', [el('indTotTrib', '0')]),
       ]),
     ]),
+    e.ibscbs
+      ? el('IBSCBS', [
+          el('cIndOp', e.ibscbs.cIndOp),
+          // pacote antigo do leiaute: indDest dentro do grupo (o novo o leva para depois do tomador)
+          (e.indDest ?? usaIndDest(e.ambiente, e.emitidaEm)) ? '' : el('indDest', '0'),
+          el('valores', [el('trib', [el('CST', e.ibscbs.cClassTrib.slice(0, 3)), el('cClassTrib', e.ibscbs.cClassTrib)])]),
+        ])
+      : '',
   ].join('');
   return { id, xml: `<?xml version="1.0" encoding="UTF-8"?><DPS xmlns="${NFSE_NS}" versao="${VERSAO_LEIAUTE}"><infDPS Id="${id}">${corpo}</infDPS></DPS>` };
 }

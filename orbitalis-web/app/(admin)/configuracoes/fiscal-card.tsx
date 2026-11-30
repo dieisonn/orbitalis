@@ -16,7 +16,7 @@ export function FiscalCard({ config }: { config: ConfigFiscal }) {
     cnpj: config.cnpj ?? '', inscricaoMunicipal: config.inscricaoMunicipal ?? '', codigoIbge: config.codigoIbge ?? '',
     opcaoSimples: config.opcaoSimples, apuracaoSimples: config.apuracaoSimples, aliquotaSimples: String(config.aliquotaSimples).replace('.', ','),
     serie: String(config.serie), ambiente: config.ambiente, codTribNacPadrao: config.codTribNacPadrao ?? '', nbsPadrao: config.nbsPadrao ?? '',
-    infoComplementar: config.infoComplementar ?? '', ultimoNumero: String(config.ultimoNumero),
+    infoComplementar: config.infoComplementar ?? '', ibsCbsAntecipar: config.ibsCbsAntecipar, ultimoNumero: String(config.ultimoNumero),
   })
   const [pendente, iniciar] = useTransition()
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null)
@@ -34,7 +34,7 @@ export function FiscalCard({ config }: { config: ConfigFiscal }) {
         cnpj: soDigitos(f.cnpj), inscricaoMunicipal: f.inscricaoMunicipal.trim(), codigoIbge: soDigitos(f.codigoIbge), opcaoSimples: f.opcaoSimples,
         apuracaoSimples: f.apuracaoSimples, aliquotaSimples: Number(f.aliquotaSimples.replace(',', '.')) || 0, serie: Number(f.serie) || 1,
         ambiente: f.ambiente, codTribNacPadrao: f.codTribNacPadrao, nbsPadrao: f.nbsPadrao,
-        infoComplementar: f.infoComplementar.trim(), ultimoNumero: Number(f.ultimoNumero) || 0,
+        infoComplementar: f.infoComplementar.trim(), ibsCbsAntecipar: f.ibsCbsAntecipar, ultimoNumero: Number(f.ultimoNumero) || 0,
       })
       aviso(r.ok, r.ok ? 'Dados fiscais salvos.' : r.erro)
     })
@@ -86,7 +86,11 @@ export function FiscalCard({ config }: { config: ConfigFiscal }) {
         <Campo rotulo="Código de serviço padrão (6 dígitos)" dica="Usado quando o serviço do catálogo não tem código."><CodigoSugestao lista="servico" value={f.codTribNacPadrao} onChange={(v) => set('codTribNacPadrao', v)} /></Campo>
         <Campo rotulo="NBS padrão (9 dígitos, opcional)"><CodigoSugestao lista="nbs" value={f.nbsPadrao} onChange={(v) => set('nbsPadrao', v)} /></Campo>
         <div className="sm:col-span-2"><Campo rotulo="Informações complementares (saem em toda nota)" dica="Ex.: valor aproximado dos tributos (Lei 12.741/2012), descrição padrão do serviço.">
-          <textarea value={f.infoComplementar} onChange={(e) => set('infoComplementar', e.target.value)} rows={3} maxLength={2000} className={`${inputCls} resize-none`} /></Campo></div>
+          <textarea value={f.infoComplementar} onChange={(e) => set('infoComplementar', e.target.value)} rows={3} maxLength={2000} className={`${inputCls} resize-none`} /></Campo>
+        <label className="flex items-start gap-2 text-xs text-gray-700 sm:col-span-2">
+          <input type="checkbox" className="mt-0.5" checked={f.ibsCbsAntecipar} onChange={(e) => set('ibsCbsAntecipar', e.target.checked)} />
+          <span>Informar IBS/CBS já agora, para testar na produção restrita. A partir de 01/01/2027 vai automaticamente em todas as notas (exige o NBS do serviço).</span>
+        </label></div>
         <Campo rotulo="Ambiente" dica={f.ambiente === 'restrita' ? 'Testes: as notas não têm valor fiscal.' : 'Produção: as notas são de verdade.'}>
           <select value={f.ambiente} onChange={(e) => set('ambiente', e.target.value as typeof f.ambiente)} className={inputCls}>
             <option value="restrita">Testes (produção restrita)</option><option value="producao">Produção (notas reais)</option>

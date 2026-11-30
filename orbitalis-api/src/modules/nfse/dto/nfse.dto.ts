@@ -15,6 +15,8 @@ export class ConfiguracaoFiscalDto {
   @IsOptional() @Transform(vazioParaNull) @Matches(/^\d{6}$/, { message: 'Código de tributação nacional: 6 dígitos' }) codTribNacPadrao?: string | null;
   @IsOptional() @Transform(vazioParaNull) @Matches(/^\d{9}$/, { message: 'NBS: 9 dígitos' }) nbsPadrao?: string | null;
   @IsOptional() @Transform(vazioParaNull) @IsString() @MaxLength(2000) infoComplementar?: string | null;
+  /** Informar IBS/CBS já agora (obrigatório só a partir de 01/01/2027); serve para testar na produção restrita */
+  @IsOptional() @IsBoolean() ibsCbsAntecipar?: boolean;
   /** Último número de DPS/RPS já emitido (vindo de outro sistema): a próxima nota usa o seguinte. Só avança. */
   @IsOptional() @IsInt() @Min(0) @Max(999_999_999) ultimoNumero?: number;
 }

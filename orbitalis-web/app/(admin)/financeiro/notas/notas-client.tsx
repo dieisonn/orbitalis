@@ -5,15 +5,16 @@ import { FileText, FileCode, XCircle, RotateCcw, Trash2, Plus } from 'lucide-rea
 import { Modal, Campo, inputCls } from '@/components/ui/modal'
 import { Paginacao } from '@/components/ui/paginacao'
 import { brl, dataBr } from '@/lib/financeiro'
-import { NOTA_STATUS_COR, NOTA_STATUS_LABEL, docBr, type NotaFiscal } from '@/lib/nfse'
+import { NOTA_STATUS_COR, NOTA_STATUS_LABEL, docBr, type NotaFiscal, type StatusEmissao } from '@/lib/nfse'
 import { cancelarNota, excluirNota, reenviarNota } from './actions'
+import { AvisoIbsCbs } from './aviso-ibs-cbs'
 import { EmitirNotaModal } from './emitir-nota-modal'
 
 const FILTROS: [string, string][] = [['todas', 'Todas'], ['autorizada', 'Autorizadas'], ['pendente', 'Não emitidas'], ['desconhecido', 'Aguardando'], ['rejeitada', 'Rejeitadas'], ['cancelada', 'Canceladas']]
 
-export function NotasClient({ itens, total, pagina, limite, status, q, clientes, configurada, ambiente }: {
+export function NotasClient({ itens, total, pagina, limite, status, q, clientes, configurada, ambiente, ibsCbs }: {
   itens: NotaFiscal[]; total: number; pagina: number; limite: number; status: string; q: string
-  clientes: { id: string; nome: string; documento: string | null; email?: string | null; telefone?: string | null }[]; configurada: boolean; ambiente: 'restrita' | 'producao'
+  clientes: { id: string; nome: string; documento: string | null; email?: string | null; telefone?: string | null }[]; configurada: boolean; ambiente: 'restrita' | 'producao'; ibsCbs: StatusEmissao['ibsCbs'] | null
 }) {
   const router = useRouter(); const path = usePathname(); const sp = useSearchParams()
   const [pendente, iniciar] = useTransition()
@@ -34,6 +35,7 @@ export function NotasClient({ itens, total, pagina, limite, status, q, clientes,
 
   return (
     <div className="space-y-4">
+      {ibsCbs && <AvisoIbsCbs info={ibsCbs} />}
       {ambiente === 'restrita' && (
         <p className="text-xs bg-amber-50 border border-amber-200 text-amber-900 rounded-lg px-3 py-2">
           Ambiente de testes (produção restrita): as notas emitidas <strong>não têm valor fiscal</strong>. Troque para produção em Configurações → Fiscal quando estiver tudo certo.

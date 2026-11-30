@@ -9,7 +9,7 @@ type R = { ok: true } | { ok: false; erro: string }
 
 export type DadosFiscais = {
   cnpj: string; inscricaoMunicipal: string; codigoIbge: string; opcaoSimples: ConfigFiscal['opcaoSimples']; apuracaoSimples: ConfigFiscal['apuracaoSimples']
-  aliquotaSimples: number; serie: number; ambiente: ConfigFiscal['ambiente']; codTribNacPadrao: string; nbsPadrao: string; infoComplementar: string; ultimoNumero: number
+  aliquotaSimples: number; serie: number; ambiente: ConfigFiscal['ambiente']; codTribNacPadrao: string; nbsPadrao: string; infoComplementar: string; ibsCbsAntecipar: boolean; ultimoNumero: number
 }
 
 export async function salvarFiscal(d: DadosFiscais): Promise<R> {

@@ -1,3 +1,4 @@
+import { escolherIbsCbs } from './ibscbs';
 import { gerarDanfse } from './danfse';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -52,6 +53,18 @@ describe('DPS', () => {
       expect(x).toContain('<cLocPrestacao>3106200</cLocPrestacao>');
       expect(validar(x, amb)).toContain('validates');
     }
+  });
+
+  it('grupo IBS/CBS: escolhe cIndOp pela tabela e valida no XSD da restrita', () => {
+    const esc = escolherIbsCbs('120011000', '140101', '2027-01-05');
+    expect(esc).toMatchObject({ cIndOp: '050102', cClassTrib: '000001' });
+    expect(escolherIbsCbs('999999999', '140101', '2027-01-05')).toBeNull();
+    const x = montarDps(base('restrita', { ibscbs: esc })).xml;
+    expect(x).toContain('<IBSCBS><cIndOp>050102</cIndOp><indDest>0</indDest><valores><trib><CST>000</CST><cClassTrib>000001</cClassTrib></trib></valores></IBSCBS>');
+    expect(validar(x, 'restrita')).toContain('validates');
+    const novo = montarDps(base('restrita', { ibscbs: esc, indDest: undefined })).xml;
+    expect(novo).toMatch(/<\/toma><indDest>0<\/indDest><serv>/);
+    expect(novo).toContain('<IBSCBS><cIndOp>050102</cIndOp><valores>');
   });
 
   it('pacote novo da NT 009: indDest logo após o tomador, por data e ambiente', () => {
