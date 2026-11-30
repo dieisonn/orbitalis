@@ -3,6 +3,8 @@
  * sem espaços entre as tags, sem tags autofechadas, texto escapado e namespace só na raiz.
  * A assinatura (assinatura.ts) depende dessa forma.
  */
+import { codigoRetPisCofins, type Tributos } from './tributos';
+
 export type Ambiente = 'producao' | 'restrita';
 
 export interface Prestador {
@@ -17,6 +19,8 @@ export interface Prestador {
   apuracaoSimples?: '1' | '2' | '3';
   /** ME/EPP: alíquota aproximada do Simples (ex.: "6.00"). */
   aliquotaSimples?: string;
+  /** Regime especial de tributação do ISS (TSRegEspTrib): '0' nenhum. */
+  regimeEspecial?: string;
 }
 
 export interface Tomador {
@@ -37,6 +41,8 @@ export interface Tomador {
 export const usaIndDest = (ambiente: Ambiente, emitidaEm: Date) => dataBrasilia(emitidaEm) >= (ambiente === 'restrita' ? '2026-11-25' : '2026-12-01');
 
 export interface DpsEntrada {
+  /** Tributos e retenções já calculados (tributos.ts). Sem isto a DPS segue o padrão do Simples (ISS não retido). */
+  tributos?: Tributos | null;
   /** Grupo IBS/CBS (obrigatório a partir de 01/01/2027 para o Simples). CST = 3 primeiros dígitos da classificação. */
   ibscbs?: { cIndOp: string; cClassTrib: string } | null;
   /** Desconto incondicionado em centavos. */
@@ -113,7 +119,7 @@ export function montarDps(e: DpsEntrada): { id: string; xml: string } {
       el('regTrib', [
         el('opSimpNac', p.opcaoSimples),
         meEpp ? el('regApTribSN', p.apuracaoSimples ?? '1') : '',
-        el('regEspTrib', '0'),
+        el('regEspTrib', p.regimeEspecial || '0'),
       ]),
     ]),
     el('toma', [
@@ -148,7 +154,13 @@ export function montarDps(e: DpsEntrada): { id: string; xml: string } {
       el('vServPrest', [el('vServ', decimal(e.valorCentavos))]),
       e.descontoCentavos ? el('vDescCondIncond', [el('vDescIncond', decimal(e.descontoCentavos))]) : '',
       el('trib', [
-        el('tribMun', [el('tribISSQN', '1'), el('tpRetISSQN', '1')]),
+        el('tribMun', [
+          el('tribISSQN', '1'),
+          el('tpRetISSQN', e.tributos?.iss.retido ? '2' : '1'),
+          // vazio = o município aderente ao padrão nacional informa a alíquota parametrizada
+          !meEpp && p.opcaoSimples === '1' && e.tributos?.iss.aliquota != null ? el('pAliq', e.tributos.iss.aliquota.toFixed(2)) : '',
+        ]),
+        tribFederal(e.tributos, !meEpp && p.opcaoSimples === '1'),
         // ME/EPP informa a alíquota aproximada do Simples; MEI e não optante usam indTotTrib.
         meEpp ? el('totTrib', [el('pTotTribSN', e.prestador.aliquotaSimples ?? '0')]) : el('totTrib', [el('indTotTrib', '0')]),
       ]),
@@ -200,3 +212,27 @@ export const desescapar = (t: string) =>
 
 /** Primeiro `<tag>valor</tag>` do XML. */
 export const valorXml = (xml: string, tag: string): string | undefined => xml.match(new RegExp(`<${tag}>([^<]*)</${tag}>`))?.[1];
+
+
+/** Grupo `tribFed`: PIS/COFINS próprios e retenções (CP, IRRF, CSLL). Só no regime normal; fora dele, só retenções, se houver. */
+function tribFederal(t: Tributos | null | undefined, regimeNormal: boolean): string {
+  if (!t) return '';
+  const pc =
+    regimeNormal && t.pis && t.cofins && (t.pis.valor > 0 || t.cofins.valor > 0)
+      ? el('piscofins', [
+          el('CST', '01'),
+          el('vBCPisCofins', decimal(t.baseCentavos)),
+          el('pAliqPis', t.pis.aliquota.toFixed(2)),
+          el('pAliqCofins', t.cofins.aliquota.toFixed(2)),
+          el('vPis', decimal(t.pis.valor)),
+          el('vCofins', decimal(t.cofins.valor)),
+          el('tpRetPisCofins', codigoRetPisCofins(t)),
+        ])
+      : '';
+  const ret = [
+    t.inss.retido ? el('vRetCP', decimal(t.inss.valor)) : '',
+    t.irrf.retido ? el('vRetIRRF', decimal(t.irrf.valor)) : '',
+    t.csll.retido ? el('vRetCSLL', decimal(t.csll.valor)) : '',
+  ].join('');
+  return pc || ret ? el('tribFed', [pc, ret]) : '';
+}

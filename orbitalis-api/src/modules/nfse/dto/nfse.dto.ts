@@ -10,6 +10,15 @@ export class ConfiguracaoFiscalDto {
   @IsOptional() @IsIn(['1', '2', '3']) opcaoSimples?: '1' | '2' | '3';
   @IsOptional() @IsIn(['1', '2', '3']) apuracaoSimples?: '1' | '2' | '3';
   @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(100) aliquotaSimples?: number;
+  /** Regime especial de tributação do ISS (0 = nenhum) */
+  @IsOptional() @IsIn(['0', '1', '2', '3', '4', '5', '6', '9']) regimeEspecial?: string;
+  /** Alíquota padrão do ISS (%, até 5); vazio = a do município no sistema nacional */
+  @IsOptional() @Transform(vazioParaNull) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(5) issAliquota?: number | null;
+  @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(100) pisAliquota?: number;
+  @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(100) cofinsAliquota?: number;
+  @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(100) irrfAliquota?: number;
+  @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(100) csllAliquota?: number;
+  @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(100) inssAliquota?: number;
   @IsOptional() @IsInt() @Min(1) @Max(49999) serie?: number;
   @IsOptional() @IsIn(['restrita', 'producao']) ambiente?: 'restrita' | 'producao';
   @IsOptional() @Transform(vazioParaNull) @Matches(/^\d{6}$/, { message: 'Código de tributação nacional: 6 dígitos' }) codTribNacPadrao?: string | null;
@@ -48,6 +57,15 @@ export class CriarNotaDto {
   /** IBGE do município onde o serviço foi prestado (padrão: o do prestador) */
   @IsOptional() @Transform(vazioParaNull) @Matches(/^\d{7}$/, { message: 'Código IBGE do local da prestação: 7 dígitos' }) localPrestacaoIbge?: string | null;
   @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(999_999_999.99) desconto?: number;
+  /** ISS retido pelo tomador (tpRetISSQN = 2) */
+  @IsOptional() @IsBoolean() issRetido?: boolean;
+  /** Alíquota do ISS desta nota (%, até 5); vazio = a padrão da configuração */
+  @IsOptional() @Transform(vazioParaNull) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(5) issAliquota?: number | null;
+  /** Retenções federais pelo tomador (regime normal) */
+  @IsOptional() @IsBoolean() retPisCofins?: boolean;
+  @IsOptional() @IsBoolean() retIrrf?: boolean;
+  @IsOptional() @IsBoolean() retCsll?: boolean;
+  @IsOptional() @IsBoolean() retInss?: boolean;
   /** Grava o CPF/CNPJ informado no cadastro do cliente (só se ele ainda não tiver um) */
   @IsOptional() @IsBoolean() salvarDocumentoNoCliente?: boolean;
   @IsString() @MinLength(5) @MaxLength(2000) descricao!: string;

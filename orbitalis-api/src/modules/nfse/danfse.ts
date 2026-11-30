@@ -47,6 +47,14 @@ export async function gerarDanfse(xml: string, opts: { chave: string; cancelada?
   const homolog = campo(dps, 'tpAmb') === '2' || campo(xml, 'ambGer') === '2';
   const vServ = campo(valoresDps, 'vServ');
   const vLiq = campo(valoresNota, 'vLiq') || vServ;
+  // O governo informa vTotalRet na NFS-e; se faltar, soma o que a DPS declarou como retido
+  const tribFed = bloco(valoresDps, 'tribFed');
+  const nNum = (t: string) => Number((t || '0').replace(',', '.')) || 0;
+  const retPc = ['1', '3', '4', '5', '6', '7'].includes(campo(tribFed, 'tpRetPisCofins'));
+  const somaRet = nNum(campo(tribFed, 'vRetCP')) + nNum(campo(tribFed, 'vRetIRRF')) + nNum(campo(tribFed, 'vRetCSLL'))
+    + (retPc ? nNum(campo(tribFed, 'vPis')) + nNum(campo(tribFed, 'vCofins')) : 0)
+    + (campo(tribMun, 'tpRetISSQN') === '2' ? nNum(campo(valoresNota, 'vISSQN')) : 0);
+  const totalRet = campo(valoresNota, 'vTotalRet') || (somaRet > 0 ? somaRet.toFixed(2) : '');
   const pTot = campo(valoresDps, 'pTotTribSN');
   const infoCompl = [campo(serv, 'xInfComp'), pTot ? `Alíquota aproximada dos tributos (Simples Nacional): ${num2(pTot)}%` : ''].filter(Boolean).join(' | ');
   const chave = opts.chave;
@@ -138,7 +146,7 @@ export async function gerarDanfse(xml: string, opts: { chave: string; cancelada?
   linha([['BC ISSQN', num2(campo(valoresNota, 'vBC') || vServ)], ['Alíquota aplicada', campo(valoresNota, 'pAliqAplic') ? `${num2(campo(valoresNota, 'pAliqAplic'))}%` : '-'], ['Retenção do ISSQN', campo(tribMun, 'tpRetISSQN') === '1' ? 'Não retido' : campo(tribMun, 'tpRetISSQN') ? 'Retido' : '-'], ['ISSQN apurado', num2(campo(valoresNota, 'vISSQN')) || '-']]);
 
   // ── Valores
-  linha([['VALOR TOTAL DA NFS-E', 'Valores', 1], ['Valor da operação / serviço', brl(vServ), 1], ['Total das retenções', '-', 1], ['Valor líquido da NFS-e', brl(vLiq), 1]], { fundo: '#f6f8fb' });
+  linha([['VALOR TOTAL DA NFS-E', 'Valores', 1], ['Valor da operação / serviço', brl(vServ), 1], ['Total das retenções', totalRet ? brl(totalRet) : '-', 1], ['Valor líquido da NFS-e', brl(vLiq), 1]], { fundo: '#f6f8fb' });
 
   // ── Informações complementares
   faixa('INFORMAÇÕES COMPLEMENTARES');

@@ -7,6 +7,7 @@ import { getTenantId } from '../../common/tenant.context';
 import { apenasDigitos, cnpjValido, cpfValido } from '../../common/documento';
 import { PrismaService } from '../../prisma/prisma.service';
 import { calcularTotais } from '../orcamentos/orcamento-totais';
+import { calcularTributos, type Tributos } from './tributos';
 import { cifrar, decifrar, lerPfx, type CertificadoLido } from './certificado';
 import {
   dataBrasilia, desescapar, hosts, montarCancelamento, montarDps, usaIndDest, valorXml, type Ambiente, type Prestador,
@@ -68,6 +69,13 @@ export class NfseService {
       nbsPadrao: resto.nbsPadrao ?? null,
       infoComplementar: resto.infoComplementar ?? null,
       ibsCbsAntecipar: resto.ibsCbsAntecipar ?? false,
+      regimeEspecial: resto.regimeEspecial ?? '0',
+      issAliquota: resto.issAliquota == null ? null : num(resto.issAliquota),
+      pisAliquota: resto.pisAliquota == null ? 0.65 : num(resto.pisAliquota),
+      cofinsAliquota: resto.cofinsAliquota == null ? 3 : num(resto.cofinsAliquota),
+      irrfAliquota: resto.irrfAliquota == null ? 1.5 : num(resto.irrfAliquota),
+      csllAliquota: resto.csllAliquota == null ? 1 : num(resto.csllAliquota),
+      inssAliquota: resto.inssAliquota == null ? 11 : num(resto.inssAliquota),
       ultimoNumero: await this.ultimoNumero(resto.ambiente ?? 'restrita', resto.serie ?? 1),
       certificado: certificado
         ? { presente: true, validade: resto.certValidade, titular: resto.certTitular, vencido: resto.certValidade ? new Date(resto.certValidade) < new Date() : false }
@@ -91,6 +99,13 @@ export class NfseService {
     }
     return {
       configurada: !!cfg?.certificado, ambiente: (cfg?.ambiente ?? 'restrita') as Ambiente,
+      // Para a tela de emissão calcular a prévia de ISS e retenções
+      regime: {
+        normal: cfg?.opcaoSimples === '1',
+        issAliquota: cfg?.issAliquota == null ? null : num(cfg.issAliquota),
+        pis: num(cfg?.pisAliquota ?? 0.65), cofins: num(cfg?.cofinsAliquota ?? 3), irrf: num(cfg?.irrfAliquota ?? 1.5),
+        csll: num(cfg?.csllAliquota ?? 1), inss: num(cfg?.inssAliquota ?? 11),
+      },
       ibsCbs: { inicio: INICIO_IBS_CBS, ativo: !!cfg?.ibsCbsAntecipar || hoje >= INICIO_IBS_CBS, antecipar: !!cfg?.ibsCbsAntecipar, semNbs: semNbs.slice(0, 20), semTabela: semTabela.slice(0, 20), nbsPadrao: !!cfg?.nbsPadrao },
     };
   }
@@ -103,10 +118,13 @@ export class NfseService {
 
   async salvarConfig(dto: ConfiguracaoFiscalDto) {
     const dados: Prisma.ConfiguracaoFiscalUncheckedUpdateInput = {};
-    for (const k of ['cnpj', 'inscricaoMunicipal', 'codigoIbge', 'opcaoSimples', 'apuracaoSimples', 'serie', 'ambiente', 'codTribNacPadrao', 'nbsPadrao', 'infoComplementar', 'ibsCbsAntecipar'] as const) {
+    for (const k of ['cnpj', 'inscricaoMunicipal', 'codigoIbge', 'opcaoSimples', 'apuracaoSimples', 'serie', 'ambiente', 'codTribNacPadrao', 'nbsPadrao', 'infoComplementar', 'ibsCbsAntecipar', 'regimeEspecial'] as const) {
       if (dto[k] !== undefined) (dados as any)[k] = dto[k];
     }
     if (dto.aliquotaSimples !== undefined) dados.aliquotaSimples = dto.aliquotaSimples;
+    for (const k of ['issAliquota', 'pisAliquota', 'cofinsAliquota', 'irrfAliquota', 'csllAliquota', 'inssAliquota'] as const) {
+      if (dto[k] !== undefined) (dados as any)[k] = dto[k];
+    }
     if (dto.cnpj && !cnpjValido(dto.cnpj)) throw new BadRequestException('CNPJ inválido');
     const atual = await this.cfgBruta();
     if (atual) await this.prisma.configuracaoFiscal.update({ where: { id: atual.id }, data: dados });
@@ -157,11 +175,10 @@ export class NfseService {
     if (!cnpj || !cnpjValido(cnpj)) throw new BadRequestException('Informe o CNPJ da empresa em Configurações → Fiscal.');
     if (!ibge) throw new BadRequestException('Informe o código IBGE do município em Configurações → Fiscal.');
     if (!cfg) throw new BadRequestException('Configure os dados fiscais da empresa antes de emitir.');
-    if (cfg.opcaoSimples === '1') throw new BadRequestException('Por enquanto o Orbitalis emite NFS-e apenas para MEI e ME/EPP do Simples Nacional.');
     const prestador: Prestador = {
       cnpj, codigoIbge: ibge, inscricaoMunicipal: cfg.inscricaoMunicipal,
       opcaoSimples: cfg.opcaoSimples as Prestador['opcaoSimples'], apuracaoSimples: cfg.apuracaoSimples as Prestador['apuracaoSimples'],
-      aliquotaSimples: num(cfg.aliquotaSimples).toFixed(2),
+      aliquotaSimples: num(cfg.aliquotaSimples).toFixed(2), regimeEspecial: cfg.regimeEspecial,
     };
     return { cfg, prestador, ambiente: cfg.ambiente as Ambiente };
   }
@@ -177,7 +194,8 @@ export class NfseService {
 
   private fmt<T extends { valor: any; competencia: Date; xmlNfse?: string | null }>(n: T) {
     const { xmlNfse, ...resto } = n as any;
-    return { ...resto, valor: num(n.valor), desconto: num((n as any).desconto ?? 0), competencia: n.competencia.toISOString().slice(0, 10), temXml: !!xmlNfse };
+    const trib = ((n as any).tributos ?? null) as Tributos | null;
+    return { ...resto, valor: num(n.valor), desconto: num((n as any).desconto ?? 0), tributos: trib, valorLiquido: trib ? trib.liquidoCentavos / 100 : num(n.valor) - num((n as any).desconto ?? 0), competencia: n.competencia.toISOString().slice(0, 10), temXml: !!xmlNfse };
   }
 
   async listar(f: { status?: string; q?: string; orcamentoId?: string; ordemServicoId?: string; pagina?: number; limite?: number }) {
@@ -258,6 +276,18 @@ export class NfseService {
     if (campos.some(Boolean) && !campos.every(Boolean)) {
       throw new BadRequestException('Endereço do tomador incompleto: informe CEP, logradouro, número, bairro e município (ou deixe tudo em branco).');
     }
+    const regimeNormal = cfg.opcaoSimples === '1';
+    const issAliq = !regimeNormal ? null : dto.issAliquota !== undefined ? dto.issAliquota : cfg.issAliquota == null ? null : num(cfg.issAliquota);
+    const tributos = calcularTributos({
+      valorCentavos: centavos(dto.valor), descontoCentavos: centavos(dto.desconto ?? 0),
+      issAliquota: issAliq, issRetido: !!dto.issRetido, regimeNormal,
+      pisAliquota: num(cfg.pisAliquota), cofinsAliquota: num(cfg.cofinsAliquota), irrfAliquota: num(cfg.irrfAliquota),
+      csllAliquota: num(cfg.csllAliquota), inssAliquota: num(cfg.inssAliquota),
+      retPisCofins: !!dto.retPisCofins, retIrrf: !!dto.retIrrf, retCsll: !!dto.retCsll, retInss: !!dto.retInss,
+    });
+    if (!regimeNormal && (dto.retPisCofins || dto.retIrrf || dto.retCsll || dto.retInss)) {
+      throw new BadRequestException('Retenções de PIS/COFINS, IRRF, CSLL e INSS valem para empresas fora do Simples Nacional. No Simples, só o ISS pode ser retido.');
+    }
     const nDps = await this.proximoDps(ambiente, cfg.serie);
     const nota = await this.prisma.notaFiscalServico.create({
       data: {
@@ -270,6 +300,7 @@ export class NfseService {
         tomadorComplemento: dto.tomadorComplemento ?? null, tomadorBairro: dto.tomadorBairro ?? null, tomadorCidade: dto.tomadorCidade ?? null,
         tomadorUf: dto.tomadorUf?.toUpperCase() ?? null, tomadorCodMunicipio: dto.tomadorCodMunicipio ?? null,
         localPrestacaoIbge: dto.localPrestacaoIbge ?? null, desconto: dto.desconto ?? 0,
+        tributos: tributos as unknown as Prisma.InputJsonValue,
         codTribNac: dto.codTribNac, nbs: dto.nbs ?? null, descricao: dto.descricao.trim(), valor: dto.valor,
         competencia: new Date(`${competencia}T00:00:00Z`), criadoPorId: usuarioId,
       },
@@ -348,6 +379,7 @@ export class NfseService {
             ? { codMunicipio: nota.tomadorCodMunicipio, cep: nota.tomadorCep, logradouro: nota.tomadorLogradouro, numero: nota.tomadorNumero, complemento: nota.tomadorComplemento, bairro: nota.tomadorBairro }
             : null,
         },
+        tributos: (nota.tributos as unknown as Tributos | null) ?? null,
         descontoCentavos: centavos(num(nota.desconto)), localPrestacaoIbge: nota.localPrestacaoIbge,
         codTribNac: nota.codTribNac, nbs: nota.nbs, descricao: nota.descricao, valorCentavos: centavos(num(nota.valor)), infoComplementar: cfg.infoComplementar, indDest, ibscbs,
       });

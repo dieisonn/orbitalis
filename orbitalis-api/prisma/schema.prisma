@@ -1229,6 +1229,15 @@ model ConfiguracaoFiscal {
   infoComplementar String? @map("info_complementar") @db.VarChar(2000)
   /** Informar IBS/CBS antes de 01/01/2027 (para testar no ambiente restrito) */
   ibsCbsAntecipar Boolean @default(false) @map("ibs_cbs_antecipar")
+  // Regime normal (Lucro Presumido/Real): regime especial de tributação do ISS ('0' nenhum) e alíquotas padrão.
+  // issAliquota vazio = usar a alíquota parametrizada pelo município no sistema nacional.
+  regimeEspecial String   @default("0") @map("regime_especial") @db.VarChar(1)
+  issAliquota    Decimal? @map("iss_aliquota") @db.Decimal(4, 2)
+  pisAliquota    Decimal  @default(0.65) @map("pis_aliquota") @db.Decimal(5, 2)
+  cofinsAliquota Decimal  @default(3) @map("cofins_aliquota") @db.Decimal(5, 2)
+  irrfAliquota   Decimal  @default(1.5) @map("irrf_aliquota") @db.Decimal(5, 2)
+  csllAliquota   Decimal  @default(1) @map("csll_aliquota") @db.Decimal(5, 2)
+  inssAliquota   Decimal  @default(11) @map("inss_aliquota") @db.Decimal(5, 2)
   // Certificado A1 (.pfx) e senha, criptografados (AES-256-GCM); nunca saem pela API
   certificado      Bytes?
   certificadoSenha String? @map("certificado_senha") @db.Text
@@ -1271,6 +1280,8 @@ model NotaFiscalServico {
   /** IBGE do local da prestação; vazio = município do prestador */
   localPrestacaoIbge String? @map("local_prestacao_ibge") @db.VarChar(7)
   desconto    Decimal @default(0) @db.Decimal(12, 2)
+  /** Tributos e retenções calculados na criação (ISS, PIS, COFINS, IRRF, CSLL, INSS) e valor líquido; ver tributos.ts */
+  tributos    Json?
 
   codTribNac  String   @map("cod_trib_nac") @db.VarChar(6)
   nbs         String?  @db.VarChar(9)

@@ -23,6 +23,8 @@ export type ConfigFiscal = {
   opcaoSimples: '1' | '2' | '3'; apuracaoSimples: '1' | '2' | '3'; aliquotaSimples: number; serie: number
   ambiente: 'restrita' | 'producao'; codTribNacPadrao: string | null; nbsPadrao: string | null
   infoComplementar: string | null; ultimoNumero: number; ibsCbsAntecipar: boolean
+  regimeEspecial: string; issAliquota: number | null
+  pisAliquota: number; cofinsAliquota: number; irrfAliquota: number; csllAliquota: number; inssAliquota: number
   certificado: { presente: false } | { presente: true; validade: string | null; titular: string | null; vencido: boolean }
 }
 

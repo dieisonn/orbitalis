@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as forge from 'node-forge';
 import { assinarXml } from './assinatura';
+import { calcularTributos, type EntradaTributos } from './tributos';
 import { cifrar, decifrar, lerPfx } from './certificado';
 import { dataBrasilia, dpsId, montarCancelamento, montarDps, type DpsEntrada, type Prestador } from './dps';
 
@@ -182,3 +183,59 @@ describe('criptografia do certificado: chave própria', () => {
   });
 });
 
+describe('regime normal (Lucro Presumido): tributos e DPS', () => {
+  const ent = (extra: Partial<EntradaTributos> = {}): EntradaTributos => ({
+    valorCentavos: 100000, descontoCentavos: 0, issAliquota: 2.5, issRetido: false, regimeNormal: true,
+    pisAliquota: 0.65, cofinsAliquota: 3, irrfAliquota: 1.5, csllAliquota: 1, inssAliquota: 11,
+    retPisCofins: false, retIrrf: false, retCsll: false, retInss: false, ...extra,
+  });
+
+  it('calcula ISS, PIS e COFINS sobre o valor menos o desconto, sem reter por padrão', () => {
+    const t = calcularTributos(ent({ descontoCentavos: 10000 }));
+    expect(t.baseCentavos).toBe(90000);
+    expect(t.iss.valor).toBe(2250);
+    expect(t.pis!.valor).toBe(585);
+    expect(t.cofins!.valor).toBe(2700);
+    expect(t.totalRetidoCentavos).toBe(0);
+    expect(t.liquidoCentavos).toBe(90000);
+  });
+
+  it('desconta do líquido só o que o tomador retém', () => {
+    const t = calcularTributos(ent({ issRetido: true, retPisCofins: true, retCsll: true, retIrrf: true }));
+    // ISS 25,00 + PIS 6,50 + COFINS 30,00 + CSLL 10,00 + IRRF 15,00 = 86,50
+    expect(t.totalRetidoCentavos).toBe(8650);
+    expect(t.liquidoCentavos).toBe(100000 - 8650);
+  });
+
+  it('dispensa retenção federal pequena (até R$ 10,00) e IRRF abaixo de R$ 10,00', () => {
+    const t = calcularTributos(ent({ valorCentavos: 20000, retPisCofins: true, retCsll: true, retIrrf: true }));
+    // PIS 1,30 + COFINS 6,00 + CSLL 2,00 = 9,30 → dispensado; IRRF 3,00 → dispensado
+    expect(t.totalRetidoCentavos).toBe(0);
+    expect(t.avisos.length).toBe(2);
+  });
+
+  it('DPS de regime normal valida no XSD (ISS retido, alíquota, PIS/COFINS e retenções)', () => {
+    const t = calcularTributos(ent({ valorCentavos: 123456, issRetido: true, retPisCofins: true, retCsll: true, retIrrf: true, retInss: true }));
+    const normal: Prestador = { cnpj: '11222333000181', codigoIbge: '5103403', opcaoSimples: '1', regimeEspecial: '0' };
+    for (const amb of ['producao', 'restrita'] as const) {
+      const x = montarDps({ ...base(amb), prestador: normal, tributos: t }).xml;
+      expect(x).toContain('<opSimpNac>1</opSimpNac><regEspTrib>0</regEspTrib>');
+      expect(x).toContain('<tribMun><tribISSQN>1</tribISSQN><tpRetISSQN>2</tpRetISSQN><pAliq>2.50</pAliq></tribMun>');
+      expect(x).toContain('<tribFed><piscofins><CST>01</CST><vBCPisCofins>1234.56</vBCPisCofins><pAliqPis>0.65</pAliqPis><pAliqCofins>3.00</pAliqCofins>');
+      expect(x).toContain('<tpRetPisCofins>3</tpRetPisCofins></piscofins><vRetCP>');
+      expect(x).toContain('<totTrib><indTotTrib>0</indTotTrib></totTrib>');
+      expect(validar(x, amb)).toContain('validates');
+    }
+  });
+
+  it('Simples com ISS retido valida e não leva alíquota nem PIS/COFINS', () => {
+    const t = calcularTributos(ent({ regimeNormal: false, issAliquota: null, issRetido: true }));
+    for (const amb of ['producao', 'restrita'] as const) {
+      const x = montarDps({ ...base(amb), tributos: t }).xml;
+      expect(x).toContain('<tpRetISSQN>2</tpRetISSQN></tribMun>');
+      expect(x).not.toContain('pAliq>');
+      expect(x).not.toContain('piscofins');
+      expect(validar(x, amb)).toContain('validates');
+    }
+  });
+});

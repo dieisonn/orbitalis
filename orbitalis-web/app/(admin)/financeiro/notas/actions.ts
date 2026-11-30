@@ -1,5 +1,7 @@
 'use server'
 
+import type { Regime } from '@/lib/tributos'
+
 import { revalidatePath } from 'next/cache'
 import { api } from '@/lib/api'
 import type { NotaFiscal } from '@/lib/nfse'
@@ -11,6 +13,11 @@ export type DadosNota = {
   clienteId: string; orcamentoId?: string; tomadorDocumento?: string; tomadorNome?: string; salvarDocumentoNoCliente?: boolean; descricao: string; valor: number; codTribNac: string; nbs?: string; competencia?: string
   tomadorIm?: string; tomadorEmail?: string; tomadorTelefone?: string; tomadorCep?: string; tomadorLogradouro?: string; tomadorNumero?: string; tomadorComplemento?: string
   tomadorBairro?: string; tomadorCidade?: string; tomadorUf?: string; tomadorCodMunicipio?: string; localPrestacaoIbge?: string; desconto?: number
+  issRetido?: boolean; issAliquota?: number | null; retPisCofins?: boolean; retIrrf?: boolean; retCsll?: boolean; retInss?: boolean
+}
+/** Regime e alíquotas da empresa, para a prévia de tributos na emissão. */
+export async function regimeFiscal(): Promise<Regime | null> {
+  try { return (await api.get<{ regime: Regime }>('/fiscal/status')).regime ?? null } catch { return null }
 }
 export type ResultadoNota = { ok: true; nota: NotaFiscal } | { ok: false; erro: string; nota?: NotaFiscal }
 
