@@ -51,7 +51,7 @@ export async function gerarDanfse(xml: string, opts: { chave: string; cancelada?
   const infoCompl = [campo(serv, 'xInfComp'), pTot ? `Alíquota aproximada dos tributos (Simples Nacional): ${num2(pTot)}%` : ''].filter(Boolean).join(' | ');
   const chave = opts.chave;
 
-  const doc = new PDFDocument({ size: 'A4', margin: 0, info: { Title: `NFS-e ${campo(xml, 'nNFSe')}` } });
+  const doc = new PDFDocument({ size: 'A4', margin: 0, bufferPages: true, info: { Title: `NFS-e ${campo(xml, 'nNFSe')}` } });
   const partes: Buffer[] = [];
   doc.on('data', (c: Buffer) => partes.push(c));
   const fim = new Promise<Buffer>((ok) => doc.on('end', () => ok(Buffer.concat(partes))));
@@ -127,7 +127,11 @@ export async function gerarDanfse(xml: string, opts: { chave: string; cancelada?
   // ── Serviço
   linha([['SERVIÇO PRESTADO', 'Serviço', 1], ['Código de tributação nacional', codTrib(campo(serv, 'cTribNac')), 1.3], ['Código da NBS', nbsFmt(campo(serv, 'cNBS')), 1], ['Local da prestação / UF', `${campo(xml, 'xLocPrestacao')} / ${campo(enderEmit, 'UF')}`, 1.3]], { fundo: '#f6f8fb' });
   if (campo(xml, 'xTribNac')) linha([['Atividade (código de tributação nacional)', campo(xml, 'xTribNac')]]);
-  linha([['Descrição do serviço', campo(serv, 'xDescServ')]], { minH: 120 });
+  // A nota cabe em uma página: a descrição usa o espaço que sobra (mínimo 40, máximo 120).
+  doc.font('Helvetica-Bold').fontSize(8.5);
+  const hInfo = infoCompl ? 12 + doc.heightOfString(infoCompl, { width: W - 8 }) + 4 : 26;
+  const reservado = 28 + 26 * 2 + 30 + 28 + 17 + Math.max(hInfo, 40) + 44 + 18;
+  linha([['Descrição do serviço', campo(serv, 'xDescServ')]], { minH: Math.max(40, Math.min(120, doc.page.height - 28 - y - reservado)) });
 
   // ── Tributação municipal
   linha([['TRIBUTAÇÃO MUNICIPAL (ISSQN)', 'ISSQN', 1], ['Tipo de tributação do ISSQN', campo(tribMun, 'tribISSQN') === '1' ? 'Operação tributável' : '-', 1], ['Município de incidência', `${campo(xml, 'xLocIncid') || campo(xml, 'xLocPrestacao')} / ${campo(enderEmit, 'UF')}`, 1.3]], { fundo: '#f6f8fb' });
@@ -138,16 +142,20 @@ export async function gerarDanfse(xml: string, opts: { chave: string; cancelada?
 
   // ── Informações complementares
   faixa('INFORMAÇÕES COMPLEMENTARES');
-  linha([['', infoCompl]], { minH: 70 });
+  linha([['', infoCompl]], { minH: 40 });
 
   // ── Rodapé
   linha([['Data da cientificação', '', 1], ['Identificação e assinatura', '', 1.4], ['Nº NFS-e / chave', `${campo(xml, 'nNFSe')}\n${chave}`, 1.6]], { minH: 44 });
   doc.font('Helvetica-Oblique').fontSize(6.5).fillColor('#666').text('Documento gerado pelo Orbitalis a partir do XML da NFS-e autorizada.', L, y + 4, { width: W, align: 'right' });
 
   if (homolog || opts.cancelada) {
-    doc.save().rotate(-35, { origin: [doc.page.width / 2, doc.page.height / 2] }).fillColor('#b91c1c').opacity(0.12).font('Helvetica-Bold').fontSize(54);
-    doc.text(opts.cancelada ? 'CANCELADA' : 'SEM VALIDADE JURÍDICA', 0, doc.page.height / 2 - 30, { width: doc.page.width, align: 'center', lineBreak: false });
-    doc.restore();
+    const { start, count } = doc.bufferedPageRange();
+    for (let i = start; i < start + count; i++) {
+      doc.switchToPage(i);
+      doc.save().rotate(-35, { origin: [doc.page.width / 2, doc.page.height / 2] }).fillColor('#b91c1c').opacity(0.12).font('Helvetica-Bold').fontSize(54);
+      doc.text(opts.cancelada ? 'CANCELADA' : 'SEM VALIDADE JURÍDICA', 0, doc.page.height / 2 - 30, { width: doc.page.width, align: 'center', lineBreak: false });
+      doc.restore();
+    }
   }
   doc.end();
   return fim;
