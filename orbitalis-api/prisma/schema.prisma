@@ -137,6 +137,13 @@ model Usuario {
   permissoes    String[]    @default([])
   // true depois que um administrador redefine a senha: a pessoa deve trocá-la no primeiro acesso
   senhaProvisoria Boolean   @default(false) @map("senha_provisoria")
+  // Verificação em duas etapas (TOTP). O segredo é cifrado (AES-256-GCM); códigos de recuperação guardados só como hash.
+  totpSegredo       String?   @map("totp_segredo") @db.Text
+  totpAtivo         Boolean   @default(false) @map("totp_ativo")
+  totpUltimoPasso   BigInt?   @map("totp_ultimo_passo")
+  totpTentativas    Int       @default(0) @map("totp_tentativas")
+  totpBloqueadoAte  DateTime? @map("totp_bloqueado_ate")
+  totpRecuperacao   String[]  @default([]) @map("totp_recuperacao")
 
   cliente                        Cliente?
   ordensComoTecnico              OrdemServico[]    @relation("TecnicoOrdens")

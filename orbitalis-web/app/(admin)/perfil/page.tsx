@@ -1,6 +1,7 @@
 import { api } from '@/lib/api'
 import { PerfilForm } from './perfil-form'
 import { SenhaForm } from './senha-form'
+import { DoisFatores } from './dois-fatores'
 
 type Perfil = {
   id: string
@@ -73,6 +74,12 @@ export default async function PerfilPage() {
         <h2 className="text-sm font-semibold text-gray-900 mb-1">Segurança</h2>
         <p className="text-xs text-gray-400 mb-4">A nova senha deve ter no mínimo 6 caracteres.</p>
         <SenhaForm />
+      </div>
+
+      {/* Verificação em duas etapas */}
+      <div className="bg-white rounded-xl p-6 border border-border">
+        <h2 className="text-sm font-semibold text-gray-900 mb-3">Verificação em duas etapas</h2>
+        <DoisFatores />
       </div>
     </div>
   )

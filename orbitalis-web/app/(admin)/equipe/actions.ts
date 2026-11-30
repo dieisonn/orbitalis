@@ -12,6 +12,15 @@ export async function redefinirSenhaMembro(userId: string) {
   }
 }
 
+export async function resetarDoisFatoresMembro(userId: string) {
+  try {
+    await api.post(`/equipe/${userId}/resetar-2fa`, {})
+    return { ok: true as const }
+  } catch (e) {
+    return { ok: false as const, error: e instanceof Error ? e.message : 'Erro ao redefinir a verificação' }
+  }
+}
+
 export async function removerMembro(userId: string, transferirPara?: string) {
   try {
     await api.delete(`/equipe/${userId}${transferirPara ? `?transferirPara=${transferirPara}` : ''}`)

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { KeyRound, Copy, Check, X } from 'lucide-react'
-import { redefinirSenhaMembro } from './actions'
+import { redefinirSenhaMembro, resetarDoisFatoresMembro } from './actions'
 
 // Gera uma senha temporária para a pessoa; ela aparece uma única vez e deve ser trocada no primeiro acesso
 export function RedefinirSenha({ userId, nome }: { userId: string; nome: string }) {
@@ -26,8 +26,19 @@ export function RedefinirSenha({ userId, nome }: { userId: string; nome: string 
     try { await navigator.clipboard.writeText(resultado.senhaTemporaria); setCopiado(true) } catch { /* copie à mão */ }
   }
 
+  function resetar2fa() {
+    if (!window.confirm(`Desligar a verificação em duas etapas de ${nome}? Na próxima entrada só a senha será pedida, até a pessoa ativar de novo.`)) return
+    iniciar(async () => {
+      const r = await resetarDoisFatoresMembro(userId)
+      window.alert(r.ok ? 'Verificação em duas etapas desligada.' : r.error)
+    })
+  }
+
   return (
     <>
+      <button type="button" onClick={resetar2fa} disabled={pendente} className="inline-flex items-center gap-1 text-xs font-semibold text-gray-500 hover:underline mr-3">
+        Resetar 2FA
+      </button>
       <button type="button" onClick={() => setAberto(true)} className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
         <KeyRound size={12} /> Redefinir senha
       </button>

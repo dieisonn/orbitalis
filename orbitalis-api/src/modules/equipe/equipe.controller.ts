@@ -67,6 +67,13 @@ export class EquipeController {
     return this.svc.redefinirSenha(userId, user);
   }
 
+  // POST /equipe/:userId/resetar-2fa — desliga a verificação em duas etapas de um colega
+  @Post(':userId/resetar-2fa')
+  @HttpCode(HttpStatus.OK)
+  resetarDoisFatores(@Param('userId', ParseUUIDPipe) userId: string, @CurrentUser() user: AuthUser) {
+    return this.svc.resetarDoisFatores(userId, user);
+  }
+
   // GET /equipe/:userId/carga — O.S./planos que o membro ainda tem em aberto
   @Get(':userId/carga')
   carga(@Param('userId') userId: string, @Query() filtro: FiltroTransferenciaDto) {

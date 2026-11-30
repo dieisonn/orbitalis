@@ -17,27 +17,10 @@ function gravarAcesso(store: CookieStore, permissoes: string[] | null | undefine
   })
 }
 
-// Em produção o Next esconde o texto de erros lançados por server actions; por isso as falhas voltam como valor.
-export async function login(
-  email: string,
-  password: string,
-  empresaId?: string,
-): Promise<{ error: string; empresas?: { id: string; nome: string }[] } | undefined> {
-  const res = await fetch(`${BASE}/auth/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, senha: password, ...(empresaId ? { empresaId } : {}) }),
-    cache: 'no-store',
-  })
+type RespostaSessao = { access_token: string; role: string; permissoes?: string[] | null; senhaProvisoria?: boolean }
 
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}))
-    const msg = Array.isArray(body.message) ? body.message[0] : (body.message ?? 'Credenciais inválidas')
-    if (Array.isArray(body.empresas) && body.empresas.length > 0) return { error: msg, empresas: body.empresas }
-    return { error: msg }
-  }
-
-  const { access_token, role, permissoes, senhaProvisoria } = await res.json()
+/** Grava os cookies da sessão e leva a pessoa à tela certa (não retorna: redireciona). */
+async function abrirSessao({ access_token, role, permissoes, senhaProvisoria }: RespostaSessao): Promise<never> {
   const store = await cookies()
 
   store.set('orbitalis_token', access_token, {
@@ -66,6 +49,48 @@ export async function login(
     role === 'tecnico' ? '/minhas-os' :
     '/dashboard',
   )
+}
+
+// Em produção o Next esconde o texto de erros lançados por server actions; por isso as falhas voltam como valor.
+export async function login(
+  email: string,
+  password: string,
+  empresaId?: string,
+): Promise<{ error: string; empresas?: { id: string; nome: string }[] } | { requer2fa: true; desafio: string } | undefined> {
+  const res = await fetch(`${BASE}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, senha: password, ...(empresaId ? { empresaId } : {}) }),
+    cache: 'no-store',
+  })
+
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}))
+    const msg = Array.isArray(body.message) ? body.message[0] : (body.message ?? 'Credenciais inválidas')
+    if (Array.isArray(body.empresas) && body.empresas.length > 0) return { error: msg, empresas: body.empresas }
+    return { error: msg }
+  }
+
+  const corpo = await res.json()
+  // Verificação em duas etapas: a senha sozinha não abre a sessão
+  if (corpo.requer2fa === true && typeof corpo.desafio === 'string') return { requer2fa: true, desafio: corpo.desafio }
+  return abrirSessao(corpo)
+}
+
+/** Segunda etapa do login: código do aplicativo autenticador (ou de recuperação). */
+export async function login2fa(desafio: string, codigo: string): Promise<{ error: string; expirou?: boolean } | undefined> {
+  const res = await fetch(`${BASE}/auth/login/2fa`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ desafio, codigo }),
+    cache: 'no-store',
+  })
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}))
+    const msg = Array.isArray(body.message) ? body.message[0] : (body.message ?? 'Código inválido')
+    return { error: msg, expirou: /expirada|inválida/i.test(msg) && /Sessão/.test(msg) }
+  }
+  return abrirSessao(await res.json())
 }
 
 export async function registrar(

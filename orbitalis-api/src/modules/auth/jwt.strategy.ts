@@ -27,7 +27,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   private readonly cache = new Map<string, { ate: number; v: { id: string; email: string; role: string; empresaId?: string; permissoes: string[] | null; assinaturaBloqueada: boolean } }>();
 
   async validate(payload: JwtPayload) {
-    if (!payload.sub) throw new UnauthorizedException();
+    // Token de desafio da 2ª etapa do login não é sessão: só serve para /auth/login/2fa
+    if (!payload.sub || (payload as { purpose?: string }).purpose) throw new UnauthorizedException();
 
     const agora = Date.now();
     const hit = this.cache.get(payload.sub);

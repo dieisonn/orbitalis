@@ -241,6 +241,20 @@ export class EquipeService {
     return { senhaTemporaria, nome: alvo.nome ?? alvo.email, email: alvo.email };
   }
 
+  /** Desliga a verificação em duas etapas de um colega (perdeu o celular e os códigos). Mesmas regras da redefinição de senha. */
+  async resetarDoisFatores(userId: string, quem: Quem) {
+    if (userId === quem.id) throw new BadRequestException('Para a sua própria conta, use o Perfil (precisa da senha e de um código).');
+    const alvo = await this.prisma.usuario.findFirst({ where: { id: userId }, select: { id: true, nome: true, email: true, tipo: true, perfilAcesso: true } });
+    if (!alvo) throw new NotFoundException('Pessoa não encontrada');
+    if (alvo.tipo === UsuarioTipo.admin && (!alvo.perfilAcesso || alvo.perfilAcesso === 'administrador') && Array.isArray(quem.permissoes)) {
+      throw new ForbiddenException('Apenas um administrador com acesso total pode redefinir a verificação de outro administrador');
+    }
+    await this.prisma.$executeRaw`
+      UPDATE usuarios SET totp_ativo = false, totp_segredo = NULL, totp_ultimo_passo = NULL, totp_tentativas = 0,
+        totp_bloqueado_ate = NULL, totp_recuperacao = ARRAY[]::text[] WHERE id = ${alvo.id}::uuid`;
+    return { nome: alvo.nome ?? alvo.email };
+  }
+
   async removerMembro(userId: string, quem: Quem, transferirPara?: string) {
     if (userId === quem.id) {
       throw new BadRequestException('Você não pode remover a si mesmo');

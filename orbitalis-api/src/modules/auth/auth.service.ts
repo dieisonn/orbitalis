@@ -18,6 +18,7 @@ import { NotificacoesService } from '../notificacoes/notificacoes.service';
 import { LoginDto } from './dto/login.dto';
 import { RedefinirSenhaDto, TrocarSenhaDto } from './dto/senha.dto';
 import { RegistrarDto } from './dto/registrar.dto';
+import { DoisFatoresService } from './dois-fatores.service';
 
 @Injectable()
 export class AuthService {
@@ -26,6 +27,7 @@ export class AuthService {
     private readonly jwt: JwtService,
     private readonly checklists: ModelosChecklistService,
     private readonly notificacoes: NotificacoesService,
+    private readonly doisFatores: DoisFatoresService,
   ) {}
 
   async login(dto: LoginDto) {
@@ -33,8 +35,8 @@ export class AuthService {
     // e fica com as que batem com a senha informada.
     const email = dto.email.trim().toLowerCase();
     const candidatos = await this.prisma.$queryRaw<
-      { id: string; email: string; senhaHash: string; tipo: UsuarioTipo; empresaId: string | null; perfilAcesso: string | null; permissoes: string[]; senhaProvisoria: boolean }[]
-    >`SELECT id, email, senha_hash AS "senhaHash", tipo, empresa_id AS "empresaId", perfil_acesso AS "perfilAcesso", permissoes, senha_provisoria AS "senhaProvisoria"
+      { id: string; email: string; senhaHash: string; tipo: UsuarioTipo; empresaId: string | null; perfilAcesso: string | null; permissoes: string[]; senhaProvisoria: boolean; totpAtivo: boolean }[]
+    >`SELECT id, email, senha_hash AS "senhaHash", tipo, empresa_id AS "empresaId", perfil_acesso AS "perfilAcesso", permissoes, senha_provisoria AS "senhaProvisoria", totp_ativo AS "totpAtivo"
       FROM usuarios WHERE lower(email) = ${email} AND empresa_id IS NOT NULL`;
 
     if (candidatos.length === 0) throw new UnauthorizedException('Credenciais inválidas');
@@ -78,6 +80,36 @@ export class AuthService {
       if (!ativo) throw new UnauthorizedException('Acesso desativado. Fale com a empresa de manutenção.');
     }
 
+    // Verificação em duas etapas: a senha sozinha não abre a sessão; devolve um desafio curto (5 min) para o código
+    if (usuario.totpAtivo) {
+      return { requer2fa: true as const, desafio: this.jwt.sign({ sub: usuario.id, purpose: '2fa' }, { expiresIn: '5m' }) };
+    }
+    return this.emitirSessao(usuario);
+  }
+
+  /** Segunda etapa do login: desafio (emitido após a senha) + código do aplicativo ou de recuperação. */
+  async entrarComDoisFatores(desafio: string, codigo: string) {
+    let p: { sub?: string; purpose?: string };
+    try { p = this.jwt.verify(desafio); } catch { throw new UnauthorizedException('Sessão de verificação expirada. Entre novamente.'); }
+    if (p.purpose !== '2fa' || !p.sub) throw new UnauthorizedException('Sessão de verificação inválida.');
+    const r = await this.prisma.$queryRaw<
+      { id: string; email: string; tipo: UsuarioTipo; empresaId: string | null; perfilAcesso: string | null; permissoes: string[]; senhaProvisoria: boolean }[]
+    >`SELECT id, email, tipo, empresa_id AS "empresaId", perfil_acesso AS "perfilAcesso", permissoes, senha_provisoria AS "senhaProvisoria"
+      FROM usuarios WHERE id = ${p.sub}::uuid AND empresa_id IS NOT NULL`;
+    const usuario = r[0];
+    if (!usuario) throw new UnauthorizedException();
+    const emp = await this.prisma.empresa.findUnique({ where: { id: usuario.empresaId as string }, select: { ativo: true } });
+    if (!emp?.ativo) throw new UnauthorizedException('Conta da empresa suspensa. Fale com o suporte do Orbitalis.');
+    try {
+      await this.doisFatores.validarNoLogin(usuario.id, codigo);
+    } catch (e) {
+      await this.registrarAcesso(usuario, 'login_falha', 'Código de verificação em duas etapas incorreto');
+      throw e;
+    }
+    return this.emitirSessao(usuario);
+  }
+
+  private async emitirSessao(usuario: { id: string; email: string; tipo: UsuarioTipo; empresaId: string | null; perfilAcesso: string | null; permissoes: string[]; senhaProvisoria: boolean }) {
     const payload = {
       sub: usuario.id,
       email: usuario.email,

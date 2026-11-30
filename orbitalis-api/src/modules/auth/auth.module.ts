@@ -4,6 +4,7 @@ import { PassportModule } from '@nestjs/passport';
 import { getJwtSecret } from '../../common/jwt-secret';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { DoisFatoresService } from './dois-fatores.service';
 import { JwtStrategy } from './jwt.strategy';
 import { ModelosChecklistModule } from '../modelos-checklist/modelos-checklist.module';
 import { NotificacoesModule } from '../notificacoes/notificacoes.module';
@@ -19,7 +20,7 @@ import { NotificacoesModule } from '../notificacoes/notificacoes.module';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy],
-  exports: [JwtModule],
+  providers: [AuthService, DoisFatoresService, JwtStrategy],
+  exports: [JwtModule, DoisFatoresService],
 })
 export class AuthModule {}

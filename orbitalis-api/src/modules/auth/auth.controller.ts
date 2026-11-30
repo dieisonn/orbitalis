@@ -1,16 +1,22 @@
 import { RateLimit } from '../../common/guards/rate-limit.guard';
 import { PermiteSemAssinatura } from '../../common/decorators/assinatura.decorator';
-import { Body, Controller, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser, AuthUser } from '../../common/decorators/current-user.decorator';
 import { EsqueciSenhaDto, RedefinirSenhaDto, TrocarSenhaDto } from './dto/senha.dto';
 import { AuthService } from './auth.service';
+import { DoisFatoresService } from './dois-fatores.service';
+import { IsString, MaxLength } from 'class-validator';
+
+class CodigoDto { @IsString() @MaxLength(20) codigo: string }
+class EntrarDoisFatoresDto { @IsString() @MaxLength(2000) desafio: string; @IsString() @MaxLength(20) codigo: string }
+class DesativarDto { @IsString() @MaxLength(200) senha: string; @IsString() @MaxLength(20) codigo: string }
 import { LoginDto } from './dto/login.dto';
 import { RegistrarDto } from './dto/registrar.dto';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(private readonly authService: AuthService, private readonly doisFatores: DoisFatoresService) {}
 
   // POST /api/v1/auth/login
   @Post('login')
@@ -19,6 +25,37 @@ export class AuthController {
   login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
   }
+
+  // POST /api/v1/auth/login/2fa — segunda etapa do login (desafio recebido após a senha + código)
+  @Post('login/2fa')
+  @RateLimit(10, 300)
+  @HttpCode(HttpStatus.OK)
+  entrarComDoisFatores(@Body() dto: EntrarDoisFatoresDto) {
+    return this.authService.entrarComDoisFatores(dto.desafio, dto.codigo);
+  }
+
+  // Gestão da própria verificação em duas etapas
+  @Get('2fa')
+  @UseGuards(JwtAuthGuard)
+  statusDoisFatores(@CurrentUser() user: AuthUser) { return this.doisFatores.status(user.id); }
+
+  @Post('2fa/iniciar')
+  @UseGuards(JwtAuthGuard)
+  @RateLimit(10, 600)
+  @HttpCode(HttpStatus.OK)
+  iniciarDoisFatores(@CurrentUser() user: AuthUser) { return this.doisFatores.iniciar(user.id); }
+
+  @Post('2fa/ativar')
+  @UseGuards(JwtAuthGuard)
+  @RateLimit(10, 600)
+  @HttpCode(HttpStatus.OK)
+  ativarDoisFatores(@CurrentUser() user: AuthUser, @Body() dto: CodigoDto) { return this.doisFatores.ativar(user.id, dto.codigo); }
+
+  @Post('2fa/desativar')
+  @UseGuards(JwtAuthGuard)
+  @RateLimit(10, 600)
+  @HttpCode(HttpStatus.OK)
+  desativarDoisFatores(@CurrentUser() user: AuthUser, @Body() dto: DesativarDto) { return this.doisFatores.desativar(user.id, dto.senha, dto.codigo); }
 
   // POST /api/v1/auth/trocar-senha — quem está logado troca a própria senha
   @Post('trocar-senha')
