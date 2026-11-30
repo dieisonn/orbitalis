@@ -1,3 +1,4 @@
+import { baixarLogo } from './logo';
 import { gerarDanfse } from './danfse';
 import { BadGatewayException, BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -383,7 +384,8 @@ export class NfseService {
       if (r.alcancou && r.status === 200 && r.pdf) return { nome, pdf: r.pdf };
     } catch { /* cai no PDF gerado aqui */ }
     if (!nota.xmlNfse) throw new BadGatewayException('O PDF do governo não está disponível agora e a nota não tem XML guardado.');
-    return { nome, pdf: await gerarDanfse(nota.xmlNfse, { chave: nota.chaveAcesso, cancelada: nota.status === 'cancelada' }) };
+    const emp = await this.prisma.configuracaoEmpresa.findFirst({ select: { logoUrl: true, nomeEmpresa: true } });
+    return { nome, pdf: await gerarDanfse(nota.xmlNfse, { chave: nota.chaveAcesso, cancelada: nota.status === 'cancelada', logo: await baixarLogo(emp?.logoUrl), nomeEmpresa: emp?.nomeEmpresa }) };
   }
 
   /** Útil nos testes e na tela: texto limpo de um campo da nota. */
