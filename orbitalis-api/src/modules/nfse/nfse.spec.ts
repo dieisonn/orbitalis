@@ -1,3 +1,4 @@
+import { gerarDanfse } from './danfse';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -125,5 +126,13 @@ describe('certificado e assinatura', () => {
     const assinado = assinarXml(montarDps(base('producao')).xml, c.chavePem, c.certB64).replace('<vServ>1234.56</vServ>', '<vServ>9999.99</vServ>');
     const inf = assinado.match(/<infDPS Id="[^"]+">[\s\S]*<\/infDPS>/)![0].replace('<infDPS Id=', '<infDPS xmlns="http://www.sped.fazenda.gov.br/nfse" Id=');
     expect(execFileSync('openssl', ['dgst', '-sha256', '-binary'], { input: inf }).toString('base64')).not.toBe(assinado.match(/<DigestValue>([^<]+)</)![1]);
+  });
+
+  it('gera o PDF (DANFSE) a partir do XML autorizado', async () => {
+    const dps = montarDps(base('restrita')).xml.replace(/^<\?xml[^>]*\?>/, '').replace(/<DPS[^>]*>/, '<DPS>');
+    const xml = `<NFSe><infNFSe><xLocEmi>Patos de Minas</xLocEmi><xLocPrestacao>Patos de Minas</xLocPrestacao><nNFSe>1</nNFSe><tpAmb>2</tpAmb><dhProc>2026-11-30T09:00:00-03:00</dhProc><emit><CNPJ>52829829000103</CNPJ><xNome>ACCO SOLUCOES</xNome></emit>${dps.replace('<DPS>','<DPS>')}</infNFSe></NFSe>`;
+    const pdf = await gerarDanfse(xml, { chave: '3'.repeat(50) });
+    expect(pdf.subarray(0, 4).toString()).toBe('%PDF');
+    expect(pdf.length).toBeGreaterThan(2000);
   });
 });

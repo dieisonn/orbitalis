@@ -1,3 +1,4 @@
+import { gerarDanfse } from './danfse';
 import { BadGatewayException, BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { getTenantId } from '../../common/tenant.context';
@@ -370,15 +371,19 @@ export class NfseService {
     return { nome: `nfse-${nota.numeroNfse ?? nota.nDps}.xml`, xml: nota.xmlNfse };
   }
 
-  /** DANFSE do governo (PDF). */
+  /** DANFSE: tenta o do governo (instável); se não vier, gera o PDF a partir do XML autorizado. */
   async pdf(id: string): Promise<{ nome: string; pdf: Buffer }> {
     const nota = await this.obter(id);
     if (!nota.chaveAcesso) throw new NotFoundException('A nota ainda não foi autorizada');
-    const { cfg } = await this.carregarEmissor();
-    const cert = this.carregarCertificado(cfg);
-    const r: RespostaGov = await this.gov.consultar(hosts[nota.ambiente as Ambiente].adn, `/danfse/${nota.chaveAcesso}`, cert);
-    if (!r.alcancou || r.status !== 200 || !r.pdf) throw new BadGatewayException('O PDF (DANFSE) não está disponível agora. Baixe o XML ou tente de novo em instantes.');
-    return { nome: `nfse-${nota.numeroNfse ?? nota.nDps}.pdf`, pdf: r.pdf };
+    const nome = `nfse-${nota.numeroNfse ?? nota.nDps}.pdf`;
+    try {
+      const { cfg } = await this.carregarEmissor();
+      const cert = this.carregarCertificado(cfg);
+      const r: RespostaGov = await this.gov.consultar(hosts[nota.ambiente as Ambiente].adn, `/danfse/${nota.chaveAcesso}`, cert);
+      if (r.alcancou && r.status === 200 && r.pdf) return { nome, pdf: r.pdf };
+    } catch { /* cai no PDF gerado aqui */ }
+    if (!nota.xmlNfse) throw new BadGatewayException('O PDF do governo não está disponível agora e a nota não tem XML guardado.');
+    return { nome, pdf: await gerarDanfse(nota.xmlNfse, { chave: nota.chaveAcesso, cancelada: nota.status === 'cancelada' }) };
   }
 
   /** Útil nos testes e na tela: texto limpo de um campo da nota. */
