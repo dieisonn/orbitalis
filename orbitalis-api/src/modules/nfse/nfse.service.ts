@@ -63,6 +63,8 @@ export class NfseService {
       ambiente: resto.ambiente ?? 'restrita',
       codTribNacPadrao: resto.codTribNacPadrao ?? null,
       nbsPadrao: resto.nbsPadrao ?? null,
+      infoComplementar: resto.infoComplementar ?? null,
+      ultimoNumero: await this.ultimoNumero(resto.ambiente ?? 'restrita', resto.serie ?? 1),
       certificado: certificado
         ? { presente: true, validade: resto.certValidade, titular: resto.certTitular, vencido: resto.certValidade ? new Date(resto.certValidade) < new Date() : false }
         : { presente: false },
@@ -75,9 +77,15 @@ export class NfseService {
     return { configurada: !!cfg?.certificado, ambiente: (cfg?.ambiente ?? 'restrita') as Ambiente };
   }
 
+  /** Último número de DPS usado na série/ambiente (0 se nenhum). */
+  private async ultimoNumero(ambiente: string, serie: number): Promise<number> {
+    const r = await this.prisma.$queryRaw<{ valor: number }[]>(Prisma.sql`SELECT valor FROM contadores_empresa WHERE empresa_id = ${getTenantId()}::uuid AND nome = ${`dps_${ambiente}_${serie}`}`);
+    return r[0]?.valor ?? 0;
+  }
+
   async salvarConfig(dto: ConfiguracaoFiscalDto) {
     const dados: Prisma.ConfiguracaoFiscalUncheckedUpdateInput = {};
-    for (const k of ['cnpj', 'inscricaoMunicipal', 'codigoIbge', 'opcaoSimples', 'apuracaoSimples', 'serie', 'ambiente', 'codTribNacPadrao', 'nbsPadrao'] as const) {
+    for (const k of ['cnpj', 'inscricaoMunicipal', 'codigoIbge', 'opcaoSimples', 'apuracaoSimples', 'serie', 'ambiente', 'codTribNacPadrao', 'nbsPadrao', 'infoComplementar'] as const) {
       if (dto[k] !== undefined) (dados as any)[k] = dto[k];
     }
     if (dto.aliquotaSimples !== undefined) dados.aliquotaSimples = dto.aliquotaSimples;
@@ -85,6 +93,14 @@ export class NfseService {
     const atual = await this.cfgBruta();
     if (atual) await this.prisma.configuracaoFiscal.update({ where: { id: atual.id }, data: dados });
     else await this.prisma.configuracaoFiscal.create({ data: dados as Prisma.ConfiguracaoFiscalUncheckedCreateInput });
+    if (dto.ultimoNumero !== undefined) {
+      const cfg = (await this.cfgBruta())!;
+      const atualUlt = await this.ultimoNumero(cfg.ambiente, cfg.serie);
+      if (dto.ultimoNumero < atualUlt) throw new BadRequestException(`O último número só pode avançar (hoje está em ${atualUlt}), para não repetir notas já emitidas.`);
+      await this.prisma.$executeRaw(Prisma.sql`
+        INSERT INTO contadores_empresa (empresa_id, nome, valor) VALUES (${getTenantId()}::uuid, ${`dps_${cfg.ambiente}_${cfg.serie}`}, ${dto.ultimoNumero})
+        ON CONFLICT (empresa_id, nome) DO UPDATE SET valor = GREATEST(contadores_empresa.valor, EXCLUDED.valor)`);
+    }
     return this.obterConfig();
   }
 
@@ -284,7 +300,7 @@ export class NfseService {
       const { id: dpsId, xml } = montarDps({
         ambiente, prestador, serie: nota.serie, numero: nota.nDps, emitidaEm, competencia: competencia > hojeBr ? hojeBr : competencia,
         tomador: { documento: nota.tomadorDoc, nome: nota.tomadorNome, email: nota.tomadorEmail, telefone: nota.tomadorTelefone },
-        codTribNac: nota.codTribNac, nbs: nota.nbs, descricao: nota.descricao, valorCentavos: centavos(num(nota.valor)),
+        codTribNac: nota.codTribNac, nbs: nota.nbs, descricao: nota.descricao, valorCentavos: centavos(num(nota.valor)), infoComplementar: cfg.infoComplementar,
       });
       nota = await this.salvar(nota.id, { dpsId, status: 'desconhecido' });
       const r = await this.gov.enviarDps(sefin, xml, cert);

@@ -43,6 +43,8 @@ export interface DpsEntrada {
   descricao: string;
   /** Valor em centavos. */
   valorCentavos: number;
+  /** Texto fixo que sai em toda nota (xInfComp). */
+  infoComplementar?: string | null;
 }
 
 export const NFSE_NS = 'http://www.sped.fazenda.gov.br/nfse';
@@ -112,6 +114,7 @@ export function montarDps(e: DpsEntrada): { id: string; xml: string } {
           ? [el('cTribNac', e.codTribNac), opt('cNBS', e.nbs), el('xDescServ', descricao)]
           : [el('cTribNac', e.codTribNac), el('xDescServ', descricao), opt('cNBS', e.nbs)],
       ),
+      e.infoComplementar?.trim() ? el('infoCompl', [el('xInfComp', corta(e.infoComplementar, 2000))]) : '',
     ]),
     el('valores', [
       el('vServPrest', [el('vServ', decimal(e.valorCentavos))]),

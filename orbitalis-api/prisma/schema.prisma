@@ -1225,6 +1225,8 @@ model ConfiguracaoFiscal {
   ambiente   String  @default("restrita") @db.VarChar(10)
   codTribNacPadrao String? @map("cod_trib_nac_padrao") @db.VarChar(6)
   nbsPadrao        String? @map("nbs_padrao") @db.VarChar(9)
+  // Texto que sai em toda NFS-e (xInfComp)
+  infoComplementar String? @map("info_complementar") @db.VarChar(2000)
   // Certificado A1 (.pfx) e senha, criptografados (AES-256-GCM); nunca saem pela API
   certificado      Bytes?
   certificadoSenha String? @map("certificado_senha") @db.Text

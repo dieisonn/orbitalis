@@ -61,6 +61,14 @@ describe('DPS', () => {
     expect(xml).toContain('<vServ>1234.56</vServ>');
     expect(xml).toContain('<dhEmi>2026-11-30T09:00:00-03:00</dhEmi>');
   });
+  it('informações complementares fixas validam no XSD (produção e restrita)', () => {
+    const extra = { infoComplementar: '%TOTAL APROX. DOS TRIBUTOS FEDERAIS E MUNICIPAIS 6% - LEI 12.741/2012 - FONTE IBPT' };
+    for (const amb of ['producao', 'restrita'] as const) {
+      const { xml } = montarDps(base(amb, extra));
+      expect(xml).toContain('<infoCompl><xInfComp>%TOTAL APROX.');
+      expect(validar(xml, amb)).toContain('validates');
+    }
+  });
   it('data de Brasília e id do cancelamento', () => {
     expect(dataBrasilia(new Date('2026-12-01T02:30:00Z'))).toBe('2026-11-30');
     expect(dpsId(prestador, 7, 3)).toMatch(/00007000000000000003$/);

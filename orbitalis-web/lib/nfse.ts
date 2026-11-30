@@ -22,6 +22,7 @@ export type ConfigFiscal = {
   cnpj: string | null; inscricaoMunicipal: string | null; codigoIbge: string | null; cidade: string | null; uf: string | null
   opcaoSimples: '1' | '2' | '3'; apuracaoSimples: '1' | '2' | '3'; aliquotaSimples: number; serie: number
   ambiente: 'restrita' | 'producao'; codTribNacPadrao: string | null; nbsPadrao: string | null
+  infoComplementar: string | null; ultimoNumero: number
   certificado: { presente: false } | { presente: true; validade: string | null; titular: string | null; vencido: boolean }
 }
 
