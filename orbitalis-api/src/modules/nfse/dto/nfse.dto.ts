@@ -32,6 +32,20 @@ export class CriarNotaDto {
   /** Tomador diferente do cadastro do cliente (outro CPF/CNPJ do mesmo cliente) ou cliente ainda sem documento */
   @IsOptional() @Matches(/^\d{11}(\d{3})?$/, { message: 'CPF (11) ou CNPJ (14 dígitos), só números' }) tomadorDocumento?: string;
   @IsOptional() @IsString() @MinLength(2) @MaxLength(300) tomadorNome?: string;
+  @IsOptional() @Transform(vazioParaNull) @IsString() @MaxLength(15) tomadorIm?: string | null;
+  @IsOptional() @Transform(vazioParaNull) @IsString() @MaxLength(80) tomadorEmail?: string | null;
+  @IsOptional() @Transform(vazioParaNull) @Matches(/^\d{8,13}$/, { message: 'Telefone: só números, com DDD' }) tomadorTelefone?: string | null;
+  @IsOptional() @Transform(vazioParaNull) @Matches(/^\d{8}$/, { message: 'CEP: 8 dígitos' }) tomadorCep?: string | null;
+  @IsOptional() @Transform(vazioParaNull) @IsString() @MaxLength(255) tomadorLogradouro?: string | null;
+  @IsOptional() @Transform(vazioParaNull) @IsString() @MaxLength(60) tomadorNumero?: string | null;
+  @IsOptional() @Transform(vazioParaNull) @IsString() @MaxLength(156) tomadorComplemento?: string | null;
+  @IsOptional() @Transform(vazioParaNull) @IsString() @MaxLength(60) tomadorBairro?: string | null;
+  @IsOptional() @Transform(vazioParaNull) @IsString() @MaxLength(60) tomadorCidade?: string | null;
+  @IsOptional() @Transform(vazioParaNull) @Matches(/^[A-Za-z]{2}$/, { message: 'UF: 2 letras' }) tomadorUf?: string | null;
+  @IsOptional() @Transform(vazioParaNull) @Matches(/^\d{7}$/, { message: 'Código IBGE do município: 7 dígitos' }) tomadorCodMunicipio?: string | null;
+  /** IBGE do município onde o serviço foi prestado (padrão: o do prestador) */
+  @IsOptional() @Transform(vazioParaNull) @Matches(/^\d{7}$/, { message: 'Código IBGE do local da prestação: 7 dígitos' }) localPrestacaoIbge?: string | null;
+  @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(999_999_999.99) desconto?: number;
   /** Grava o CPF/CNPJ informado no cadastro do cliente (só se ele ainda não tiver um) */
   @IsOptional() @IsBoolean() salvarDocumentoNoCliente?: boolean;
   @IsString() @MinLength(5) @MaxLength(2000) descricao!: string;

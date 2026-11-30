@@ -9,6 +9,8 @@ const atualizar = () => { revalidatePath('/financeiro', 'layout'); revalidatePat
 
 export type DadosNota = {
   clienteId: string; orcamentoId?: string; tomadorDocumento?: string; tomadorNome?: string; salvarDocumentoNoCliente?: boolean; descricao: string; valor: number; codTribNac: string; nbs?: string; competencia?: string
+  tomadorIm?: string; tomadorEmail?: string; tomadorTelefone?: string; tomadorCep?: string; tomadorLogradouro?: string; tomadorNumero?: string; tomadorComplemento?: string
+  tomadorBairro?: string; tomadorCidade?: string; tomadorUf?: string; tomadorCodMunicipio?: string; localPrestacaoIbge?: string; desconto?: number
 }
 export type ResultadoNota = { ok: true; nota: NotaFiscal } | { ok: false; erro: string; nota?: NotaFiscal }
 

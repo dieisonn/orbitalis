@@ -39,6 +39,21 @@ function criarPfx(senha: string, cn = 'ACCO TESTE LTDA:11222333000181') {
 }
 
 describe('DPS', () => {
+  it('tomador com endereço, IM, desconto e local da prestação validam no XSD', () => {
+    const extra: Partial<DpsEntrada> = {
+      descontoCentavos: 5000, localPrestacaoIbge: '3106200',
+      tomador: { documento: '11222333000181', nome: 'Empresa X', inscricaoMunicipal: '998', email: 'x@y.com', telefone: '3133334444',
+        endereco: { codMunicipio: '3106200', cep: '30130-000', logradouro: 'Av. Afonso Pena', numero: '100', complemento: 'sala 2', bairro: 'Centro' } },
+    };
+    for (const amb of ['producao', 'restrita'] as const) {
+      const x = montarDps(base(amb, extra)).xml;
+      expect(x).toContain('<IM>998</IM><xNome>Empresa X</xNome><end><endNac><cMun>3106200</cMun><CEP>30130000</CEP></endNac>');
+      expect(x).toContain('<vDescCondIncond><vDescIncond>50.00</vDescIncond></vDescCondIncond>');
+      expect(x).toContain('<cLocPrestacao>3106200</cLocPrestacao>');
+      expect(validar(x, amb)).toContain('validates');
+    }
+  });
+
   it('pacote novo da NT 009: indDest logo após o tomador, por data e ambiente', () => {
     const x = montarDps(base('restrita', { indDest: undefined })).xml;
     expect(x).toMatch(/<\/toma><indDest>0<\/indDest><serv>/);

@@ -1257,6 +1257,18 @@ model NotaFiscalServico {
   tomadorNome     String  @map("tomador_nome") @db.VarChar(300)
   tomadorEmail    String? @map("tomador_email") @db.VarChar(80)
   tomadorTelefone String? @map("tomador_telefone") @db.VarChar(20)
+  tomadorIm          String? @map("tomador_im") @db.VarChar(20)
+  tomadorCep         String? @map("tomador_cep") @db.VarChar(8)
+  tomadorLogradouro  String? @map("tomador_logradouro") @db.VarChar(255)
+  tomadorNumero      String? @map("tomador_numero") @db.VarChar(60)
+  tomadorComplemento String? @map("tomador_complemento") @db.VarChar(156)
+  tomadorBairro      String? @map("tomador_bairro") @db.VarChar(60)
+  tomadorCidade      String? @map("tomador_cidade") @db.VarChar(60)
+  tomadorUf          String? @map("tomador_uf") @db.VarChar(2)
+  tomadorCodMunicipio String? @map("tomador_cod_municipio") @db.VarChar(7)
+  /** IBGE do local da prestação; vazio = município do prestador */
+  localPrestacaoIbge String? @map("local_prestacao_ibge") @db.VarChar(7)
+  desconto    Decimal @default(0) @db.Decimal(12, 2)
 
   codTribNac  String   @map("cod_trib_nac") @db.VarChar(6)
   nbs         String?  @db.VarChar(9)

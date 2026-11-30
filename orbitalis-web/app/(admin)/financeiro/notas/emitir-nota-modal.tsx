@@ -9,11 +9,12 @@ import { emitirNota, reenviarNota } from './actions'
 export type PrefillNota = {
   clienteId: string; clienteNome: string; clienteDocumento: string | null; orcamentoId?: string
   descricao: string; valor: number; codTribNac: string; nbs: string; aviso?: string | null
+  clienteEmail?: string | null; clienteTelefone?: string | null
 }
 
 /** Confere o que vai na nota e envia ao governo. A nota é do cliente (tomador) informado e fica ligada ao orçamento, se houver. */
 export function EmitirNotaModal({ prefill, clientes, onFechar, onEmitida }: {
-  prefill: PrefillNota; clientes?: { id: string; nome: string; documento: string | null }[]; onFechar: () => void; onEmitida?: (n: NotaFiscal) => void
+  prefill: PrefillNota; clientes?: { id: string; nome: string; documento: string | null; email?: string | null; telefone?: string | null }[]; onFechar: () => void; onEmitida?: (n: NotaFiscal) => void
 }) {
   const [clienteId, setClienteId] = useState(prefill.clienteId)
   const [descricao, setDescricao] = useState(prefill.descricao)
@@ -25,6 +26,13 @@ export function EmitirNotaModal({ prefill, clientes, onFechar, onEmitida }: {
   const [tomDoc, setTomDoc] = useState(soDigitos(prefill.clienteDocumento ?? ''))
   const [tomNome, setTomNome] = useState(prefill.clienteNome)
   const [salvarNoCliente, setSalvarNoCliente] = useState(true)
+  const [tomIm, setTomIm] = useState('')
+  const [tomEmail, setTomEmail] = useState(prefill.clienteEmail ?? '')
+  const [tomTel, setTomTel] = useState(soDigitos(prefill.clienteTelefone ?? ''))
+  const [end, setEnd] = useState<Endereco>(ENDERECO_VAZIO)
+  const [desconto, setDesconto] = useState('')
+  const [outroLocal, setOutroLocal] = useState(false)
+  const [local, setLocal] = useState<Endereco>(ENDERECO_VAZIO)
   const [pendente, iniciar] = useTransition()
   const [erro, setErro] = useState<string | null>(null)
   const [notaPendente, setNotaPendente] = useState<NotaFiscal | null>(null)
@@ -35,72 +43,114 @@ export function EmitirNotaModal({ prefill, clientes, onFechar, onEmitida }: {
   function escolherCliente(id: string) {
     setClienteId(id)
     const c = clientes?.find((x) => x.id === id)
-    setTomDoc(soDigitos(c?.documento ?? '')); setTomNome(c?.nome ?? ''); setSalvarNoCliente(true)
+    setTomDoc(soDigitos(c?.documento ?? '')); setTomNome(c?.nome ?? ''); setSalvarNoCliente(true); setTomEmail(c?.email ?? ''); setTomTel(soDigitos(c?.telefone ?? ''))
   }
   const docValido = cpfCnpjValido(tomDoc)
   const outroDoc = docValido && !!docCliente && tomDoc !== docCliente
   const valorNum = Number(valor.replace(/\./g, '').replace(',', '.'))
-  const valido = !!clienteId && docValido && tomNome.trim().length >= 2 && descricao.trim().length >= 5 && valorNum > 0 && /^\d{6}$/.test(codigo) && (nbs === '' || /^\d{9}$/.test(nbs))
+  const descNum = Number(desconto.replace(/\./g, '').replace(',', '.')) || 0
+  const liquido = Math.max(valorNum - descNum, 0)
+  const algumEnd = !!(end.cep || end.logradouro || end.numero || end.bairro)
+  const endOk = !algumEnd || (end.cep.length === 8 && !!end.logradouro.trim() && !!end.numero.trim() && !!end.bairro.trim() && end.ibge.length === 7)
+  const localOk = !outroLocal || local.ibge.length === 7
+  const valido = endOk && localOk && descNum >= 0 && descNum < (valorNum || 0) && !!clienteId && docValido && tomNome.trim().length >= 2 && descricao.trim().length >= 5 && valorNum > 0 && /^\d{6}$/.test(codigo) && (nbs === '' || /^\d{9}$/.test(nbs))
 
   function enviar() {
     setErro(null)
     iniciar(async () => {
       const r = notaPendente
         ? await reenviarNota(notaPendente.id)
-        : await emitirNota({ clienteId, orcamentoId: prefill.orcamentoId, tomadorDocumento: tomDoc, tomadorNome: tomNome.trim(), salvarDocumentoNoCliente: !docCliente && salvarNoCliente, descricao: descricao.trim(), valor: valorNum, codTribNac: codigo, nbs: nbs || undefined, competencia })
+        : await emitirNota({ clienteId, orcamentoId: prefill.orcamentoId, tomadorDocumento: tomDoc, tomadorNome: tomNome.trim(), tomadorIm: tomIm.trim() || undefined, tomadorEmail: tomEmail.trim() || undefined, tomadorTelefone: tomTel || undefined,
+          ...(algumEnd ? { tomadorCep: end.cep, tomadorLogradouro: end.logradouro.trim(), tomadorNumero: end.numero.trim(), tomadorComplemento: end.complemento.trim() || undefined, tomadorBairro: end.bairro.trim(), tomadorCidade: end.cidade || undefined, tomadorUf: end.uf || undefined, tomadorCodMunicipio: end.ibge } : {}),
+          localPrestacaoIbge: outroLocal ? local.ibge : undefined, desconto: descNum || undefined, salvarDocumentoNoCliente: !docCliente && salvarNoCliente, descricao: descricao.trim(), valor: valorNum, codTribNac: codigo, nbs: nbs || undefined, competencia })
       if (r.ok) { onEmitida?.(r.nota); onFechar(); return }
       setErro(r.erro)
       if (r.nota) setNotaPendente(r.nota)
     })
   }
 
+  const bloqueado = !!notaPendente
   return (
-    <Modal titulo="Emitir NFS-e" onFechar={onFechar} largura="max-w-xl">
+    <Modal titulo="Emitir NFS-e" onFechar={onFechar} largura="max-w-5xl">
       <div className="space-y-4">
         {prefill.aviso && <p className="text-xs bg-amber-50 border border-amber-200 text-amber-900 rounded-lg px-3 py-2">{prefill.aviso}</p>}
-        {clientes ? (
-          <Campo rotulo="Cliente (tomador) *">
-            <select value={clienteId} onChange={(e) => escolherCliente(e.target.value)} className={inputCls}>
-              <option value="">Escolha…</option>
-              {clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-            </select>
-          </Campo>
-        ) : (
-          <p className="text-sm"><span className="text-gray-500">Tomador:</span> <strong>{nome}</strong></p>
-        )}
-        {clienteId && (
-          <div className="rounded-lg border border-border p-3 space-y-3">
-            <p className="text-xs font-medium text-gray-700">Quem recebe a nota (tomador)</p>
-            <div className="grid grid-cols-2 gap-3">
-              <Campo rotulo="CPF ou CNPJ *">
-                <input inputMode="numeric" value={docBr(tomDoc)} onChange={(e) => setTomDoc(soDigitos(e.target.value).slice(0, 14))} className={inputCls} disabled={!!notaPendente} placeholder="só números" />
-              </Campo>
-              <Campo rotulo="Nome / razão social *"><input value={tomNome} onChange={(e) => setTomNome(e.target.value)} maxLength={300} className={inputCls} disabled={!!notaPendente} /></Campo>
-            </div>
-            {tomDoc.length > 0 && !docValido && <p role="alert" className="text-xs text-red-600">CPF/CNPJ inválido, confira os números.</p>}
-            {!docCliente && docValido && (
-              <label className="flex items-center gap-2 text-xs text-gray-700">
-                <input type="checkbox" checked={salvarNoCliente} onChange={(e) => setSalvarNoCliente(e.target.checked)} /> Salvar este CPF/CNPJ no cadastro do cliente
-              </label>
-            )}
-            {!docCliente && !tomDoc && <p className="text-xs text-gray-500">Este cliente ainda não tem CPF/CNPJ. Digite aqui: a nota já sai e, se marcar abaixo, o cadastro é atualizado.</p>}
-            {outroDoc && <p className="text-xs text-gray-500">Este CPF/CNPJ vale só para esta nota; o cadastro do cliente não muda.</p>}
+
+        <Secao titulo="Dados gerais" sub="Data da prestação e local de incidência do ISS">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Campo rotulo="Nº da DPS" dica="Automático: segue a sequência da série."><input value="Automático" disabled className={`${inputCls} bg-gray-50`} /></Campo>
+            <Campo rotulo="Data da prestação *"><input type="date" max={hojeIso()} value={competencia} onChange={(e) => setCompetencia(e.target.value)} className={inputCls} disabled={bloqueado} /></Campo>
+            <Campo rotulo="Data e hora de emissão" dica="Registradas no momento do envio."><input value="Agora" disabled className={`${inputCls} bg-gray-50`} /></Campo>
           </div>
-        )}
-        <Campo rotulo="Descrição do serviço *" dica="Sai na nota. Descreva o que foi feito.">
-          <textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={3} maxLength={2000} className={`${inputCls} resize-none`} disabled={!!notaPendente} />
-        </Campo>
-        <div className="grid grid-cols-2 gap-3">
-          <Campo rotulo="Valor (R$) *"><input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} className={inputCls} placeholder="0,00" disabled={!!notaPendente} /></Campo>
-          <Campo rotulo="Data da prestação *"><input type="date" max={hojeIso()} value={competencia} onChange={(e) => setCompetencia(e.target.value)} className={inputCls} disabled={!!notaPendente} /></Campo>
-          <Campo rotulo="Código de tributação nacional *" dica="Digite o número ou uma palavra (ex.: manutenção) e escolha na lista.">
-            <CodigoSugestao lista="servico" value={codigo} onChange={setCodigo} disabled={!!notaPendente} />
+          <label className="mt-3 flex items-center gap-2 text-xs text-gray-700">
+            <input type="checkbox" checked={outroLocal} onChange={(e) => setOutroLocal(e.target.checked)} disabled={bloqueado} /> Informar local da prestação (padrão: município da empresa)
+          </label>
+          {outroLocal && <div className="mt-2 max-w-md"><EnderecoCep valor={local} onChange={setLocal} somenteCidade desabilitado={bloqueado} /></div>}
+        </Secao>
+
+        <Secao titulo="Para quem será emitida" sub="Tomador do serviço. O endereço é opcional, mas se preencher, preencha completo.">
+          {clientes ? (
+            <Campo rotulo="Cliente *">
+              <select value={clienteId} onChange={(e) => escolherCliente(e.target.value)} className={inputCls} disabled={bloqueado}>
+                <option value="">Escolha…</option>
+                {clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+              </select>
+            </Campo>
+          ) : (
+            <p className="text-sm"><span className="text-gray-500">Cliente:</span> <strong>{nome}</strong></p>
+          )}
+          {clienteId && (
+            <div className="mt-3 space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <Campo rotulo="Tipo"><input value={tomDoc.length === 14 ? 'Pessoa jurídica' : tomDoc.length === 11 ? 'Pessoa física' : '—'} disabled className={`${inputCls} bg-gray-50`} /></Campo>
+                <Campo rotulo="CPF ou CNPJ *"><input inputMode="numeric" value={docBr(tomDoc)} onChange={(e) => setTomDoc(soDigitos(e.target.value).slice(0, 14))} className={inputCls} disabled={bloqueado} placeholder="só números" /></Campo>
+                <Campo rotulo="Nome / razão social *" className="sm:col-span-2"><input value={tomNome} onChange={(e) => setTomNome(e.target.value)} maxLength={300} className={inputCls} disabled={bloqueado} /></Campo>
+              </div>
+              {tomDoc.length > 0 && !docValido && <p role="alert" className="text-xs text-red-600">CPF/CNPJ inválido, confira os números.</p>}
+              {!docCliente && docValido && (
+                <label className="flex items-center gap-2 text-xs text-gray-700">
+                  <input type="checkbox" checked={salvarNoCliente} onChange={(e) => setSalvarNoCliente(e.target.checked)} /> Salvar este CPF/CNPJ no cadastro do cliente
+                </label>
+              )}
+              {!docCliente && !tomDoc && <p className="text-xs text-gray-500">Este cliente ainda não tem CPF/CNPJ. Digite aqui: a nota já sai e, se marcar acima, o cadastro é atualizado.</p>}
+              {outroDoc && <p className="text-xs text-gray-500">Este CPF/CNPJ vale só para esta nota; o cadastro do cliente não muda.</p>}
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <Campo rotulo="Inscrição municipal"><input value={tomIm} onChange={(e) => setTomIm(e.target.value)} maxLength={15} className={inputCls} disabled={bloqueado} /></Campo>
+                <Campo rotulo="Telefone"><input inputMode="tel" value={tomTel} onChange={(e) => setTomTel(soDigitos(e.target.value).slice(0, 13))} className={inputCls} disabled={bloqueado} placeholder="com DDD" /></Campo>
+                <Campo rotulo="E-mail" className="sm:col-span-2"><input type="email" value={tomEmail} onChange={(e) => setTomEmail(e.target.value)} maxLength={80} className={inputCls} disabled={bloqueado} /></Campo>
+              </div>
+              <EnderecoCep valor={end} onChange={setEnd} desabilitado={bloqueado} />
+              {algumEnd && !endOk && <p className="text-xs text-amber-700">Para o endereço seguir na nota, falta: CEP válido, logradouro, número, bairro e município (o CEP preenche o município).</p>}
+            </div>
+          )}
+        </Secao>
+
+        <Secao titulo="Serviço" sub="O que foi prestado e como é classificado">
+          <Campo rotulo="Descrição do serviço *" dica="Sai na nota. Descreva o que foi feito.">
+            <textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={4} maxLength={2000} className={`${inputCls} resize-none`} disabled={bloqueado} />
           </Campo>
-          <Campo rotulo="NBS (se o contador pedir)" dica="Opcional. Digite o número ou uma palavra e escolha na lista.">
-            <CodigoSugestao lista="nbs" value={nbs} onChange={setNbs} disabled={!!notaPendente} />
-          </Campo>
-        </div>
-        {valorNum > 0 && <p className="text-sm text-gray-600">Valor da nota: <strong>{brl(valorNum)}</strong></p>}
+          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Campo rotulo="Código de tributação nacional *" dica="Digite o número ou uma palavra (ex.: manutenção) e escolha na lista.">
+              <CodigoSugestao lista="servico" value={codigo} onChange={setCodigo} disabled={bloqueado} />
+            </Campo>
+            <Campo rotulo="Código NBS" dica="Opcional. Digite o número ou uma palavra e escolha na lista.">
+              <CodigoSugestao lista="nbs" value={nbs} onChange={setNbs} disabled={bloqueado} />
+            </Campo>
+          </div>
+        </Secao>
+
+        <Secao titulo="Valores" sub="No Simples Nacional o ISS e os tributos federais são recolhidos no DAS: não há alíquota nem retenções a informar aqui.">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
+            <Campo rotulo="Valor dos serviços (R$) *"><input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} className={inputCls} placeholder="0,00" disabled={bloqueado} /></Campo>
+            <Campo rotulo="Desconto (R$)" dica="Incondicionado: reduz o valor da nota."><input inputMode="decimal" value={desconto} onChange={(e) => setDesconto(e.target.value)} className={inputCls} placeholder="0,00" disabled={bloqueado} /></Campo>
+            <div className="rounded-lg bg-gray-50 border border-border px-4 py-3">
+              <p className="text-[11px] uppercase tracking-wide text-gray-500">Total líquido</p>
+              <p className="text-2xl font-semibold text-gray-900">{brl(liquido)}</p>
+              <p className="text-xs text-gray-500">Serviços {brl(valorNum || 0)} · Desconto {brl(descNum)}</p>
+            </div>
+          </div>
+          {descNum > 0 && descNum >= valorNum && <p role="alert" className="mt-2 text-xs text-red-600">O desconto precisa ser menor que o valor do serviço.</p>}
+        </Secao>
+
         {erro && <p role="alert" className="text-sm text-red-600">{erro}</p>}
         {notaPendente && <p className="text-xs text-gray-600">A nota já foi criada ({notaPendente.status === 'desconhecido' ? 'aguardando confirmação do governo' : 'rejeitada'}). “Tentar de novo” confere o governo antes de reenviar, sem duplicar.</p>}
         <div className="flex justify-end gap-3 pt-1">
@@ -111,5 +161,57 @@ export function EmitirNotaModal({ prefill, clientes, onFechar, onEmitida }: {
         </div>
       </div>
     </Modal>
+  )
+}
+
+type Endereco = { cep: string; logradouro: string; numero: string; complemento: string; bairro: string; cidade: string; uf: string; ibge: string }
+const ENDERECO_VAZIO: Endereco = { cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', uf: '', ibge: '' }
+
+function Secao({ titulo, sub, children }: { titulo: string; sub?: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-xl border border-border">
+      <header className="px-4 py-2.5 border-b border-border bg-gray-50 rounded-t-xl">
+        <h3 className="text-sm font-semibold text-gray-900">{titulo}</h3>
+        {sub && <p className="text-[11px] text-gray-500">{sub}</p>}
+      </header>
+      <div className="p-4">{children}</div>
+    </section>
+  )
+}
+
+/** CEP busca rua, bairro, cidade/UF e o código IBGE do município; o resto pode ser corrigido na mão. */
+function EnderecoCep({ valor, onChange, somenteCidade, desabilitado }: { valor: Endereco; onChange: (e: Endereco) => void; somenteCidade?: boolean; desabilitado?: boolean }) {
+  const [msg, setMsg] = useState<string | null>(null)
+  const [buscando, setBuscando] = useState(false)
+  const set = (k: keyof Endereco, v: string) => onChange({ ...valor, [k]: v })
+  async function buscar(cep: string) {
+    setMsg(null); setBuscando(true)
+    try {
+      const r = await fetch(`/api/cep/${cep}`)
+      const d = await r.json()
+      if (!r.ok) { setMsg(d.message ?? 'CEP não encontrado'); return }
+      onChange({ ...valor, cep, logradouro: valor.logradouro || d.logradouro, bairro: valor.bairro || d.bairro, cidade: d.cidade, uf: d.uf, ibge: d.ibge })
+    } catch { setMsg('Não foi possível consultar o CEP agora') } finally { setBuscando(false) }
+  }
+  const cepFmt = valor.cep.length > 5 ? `${valor.cep.slice(0, 5)}-${valor.cep.slice(5)}` : valor.cep
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+        <Campo rotulo="CEP" dica={buscando ? 'Buscando…' : msg ?? (valor.ibge ? `${valor.cidade} / ${valor.uf} (IBGE ${valor.ibge})` : 'Digite o CEP para preencher o endereço')}>
+          <input inputMode="numeric" value={cepFmt} disabled={desabilitado}
+            onChange={(e) => { const c = soDigitos(e.target.value).slice(0, 8); onChange({ ...valor, cep: c, ...(c.length < 8 ? { ibge: '', cidade: '', uf: '' } : {}) }); if (c.length === 8) void buscar(c) }}
+            className={inputCls} placeholder="00000-000" />
+        </Campo>
+        {!somenteCidade && (
+          <>
+            <Campo rotulo="Logradouro" className="sm:col-span-2"><input value={valor.logradouro} onChange={(e) => set('logradouro', e.target.value)} maxLength={255} className={inputCls} disabled={desabilitado} /></Campo>
+            <Campo rotulo="Número"><input value={valor.numero} onChange={(e) => set('numero', e.target.value)} maxLength={60} className={inputCls} disabled={desabilitado} placeholder="ou S/N" /></Campo>
+            <Campo rotulo="Complemento"><input value={valor.complemento} onChange={(e) => set('complemento', e.target.value)} maxLength={156} className={inputCls} disabled={desabilitado} /></Campo>
+            <Campo rotulo="Bairro"><input value={valor.bairro} onChange={(e) => set('bairro', e.target.value)} maxLength={60} className={inputCls} disabled={desabilitado} /></Campo>
+            <Campo rotulo="Cidade / UF"><input value={valor.cidade ? `${valor.cidade} / ${valor.uf}` : ''} disabled className={`${inputCls} bg-gray-50`} placeholder="vem do CEP" /></Campo>
+          </>
+        )}
+      </div>
+    </div>
   )
 }

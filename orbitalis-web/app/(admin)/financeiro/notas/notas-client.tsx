@@ -13,7 +13,7 @@ const FILTROS: [string, string][] = [['todas', 'Todas'], ['autorizada', 'Autoriz
 
 export function NotasClient({ itens, total, pagina, limite, status, q, clientes, configurada, ambiente }: {
   itens: NotaFiscal[]; total: number; pagina: number; limite: number; status: string; q: string
-  clientes: { id: string; nome: string; documento: string | null }[]; configurada: boolean; ambiente: 'restrita' | 'producao'
+  clientes: { id: string; nome: string; documento: string | null; email?: string | null; telefone?: string | null }[]; configurada: boolean; ambiente: 'restrita' | 'producao'
 }) {
   const router = useRouter(); const path = usePathname(); const sp = useSearchParams()
   const [pendente, iniciar] = useTransition()

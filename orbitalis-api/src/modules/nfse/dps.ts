@@ -25,6 +25,9 @@ export interface Tomador {
   nome: string;
   telefone?: string | null;
   email?: string | null;
+  inscricaoMunicipal?: string | null;
+  /** Endereço nacional; só vai na DPS se estiver completo. */
+  endereco?: { codMunicipio: string; cep: string; logradouro: string; numero: string; complemento?: string | null; bairro: string } | null;
 }
 
 /**
@@ -34,6 +37,10 @@ export interface Tomador {
 export const usaIndDest = (ambiente: Ambiente, emitidaEm: Date) => dataBrasilia(emitidaEm) >= (ambiente === 'restrita' ? '2026-11-25' : '2026-12-01');
 
 export interface DpsEntrada {
+  /** Desconto incondicionado em centavos. */
+  descontoCentavos?: number;
+  /** IBGE do local da prestação (padrão: município do prestador). */
+  localPrestacaoIbge?: string | null;
   /** Força (ou proíbe) o `indDest`; se omitido, vale a data de corte do ambiente. */
   indDest?: boolean;
   ambiente: Ambiente;
@@ -109,13 +116,23 @@ export function montarDps(e: DpsEntrada): { id: string; xml: string } {
     ]),
     el('toma', [
       el(doc.length === 14 ? 'CNPJ' : 'CPF', doc),
+      opt('IM', e.tomador.inscricaoMunicipal ? corta(e.tomador.inscricaoMunicipal, 15) : null),
       el('xNome', corta(e.tomador.nome, 300)),
+      e.tomador.endereco
+        ? el('end', [
+            el('endNac', [el('cMun', e.tomador.endereco.codMunicipio), el('CEP', digitos(e.tomador.endereco.cep))]),
+            el('xLgr', corta(e.tomador.endereco.logradouro, 255)),
+            el('nro', corta(e.tomador.endereco.numero, 60)),
+            opt('xCpl', e.tomador.endereco.complemento ? corta(e.tomador.endereco.complemento, 156) : null),
+            el('xBairro', corta(e.tomador.endereco.bairro, 60)),
+          ])
+        : '',
       opt('fone', e.tomador.telefone ? digitos(e.tomador.telefone) : null),
       opt('email', e.tomador.email ? corta(e.tomador.email, 80) : null),
     ]),
     e.indDest ?? usaIndDest(e.ambiente, e.emitidaEm) ? el('indDest', '0') : '',
     el('serv', [
-      el('locPrest', [el('cLocPrestacao', p.codigoIbge)]),
+      el('locPrest', [el('cLocPrestacao', e.localPrestacaoIbge || p.codigoIbge)]),
       // 1.01 (produção): cNBS depois da descrição; produção restrita (NT 009): antes.
       el(
         'cServ',
@@ -127,6 +144,7 @@ export function montarDps(e: DpsEntrada): { id: string; xml: string } {
     ]),
     el('valores', [
       el('vServPrest', [el('vServ', decimal(e.valorCentavos))]),
+      e.descontoCentavos ? el('vDescCondIncond', [el('vDescIncond', decimal(e.descontoCentavos))]) : '',
       el('trib', [
         el('tribMun', [el('tribISSQN', '1'), el('tpRetISSQN', '1')]),
         // ME/EPP informa a alíquota aproximada do Simples; MEI e não optante usam indTotTrib.

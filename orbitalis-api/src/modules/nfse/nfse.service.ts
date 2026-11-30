@@ -161,7 +161,7 @@ export class NfseService {
 
   private fmt<T extends { valor: any; competencia: Date; xmlNfse?: string | null }>(n: T) {
     const { xmlNfse, ...resto } = n as any;
-    return { ...resto, valor: num(n.valor), competencia: n.competencia.toISOString().slice(0, 10), temXml: !!xmlNfse };
+    return { ...resto, valor: num(n.valor), desconto: num((n as any).desconto ?? 0), competencia: n.competencia.toISOString().slice(0, 10), temXml: !!xmlNfse };
   }
 
   async listar(f: { status?: string; q?: string; orcamentoId?: string; ordemServicoId?: string; pagina?: number; limite?: number }) {
@@ -237,13 +237,23 @@ export class NfseService {
     const competencia = dto.competencia?.slice(0, 10) ?? hoje;
     if (competencia > hoje) throw new BadRequestException('A data da prestação não pode ser futura.');
     const ambiente = cfg.ambiente;
+    if (dto.desconto && dto.desconto >= dto.valor) throw new BadRequestException('O desconto precisa ser menor que o valor do serviço.');
+    const campos = [dto.tomadorCep, dto.tomadorLogradouro, dto.tomadorNumero, dto.tomadorBairro, dto.tomadorCodMunicipio];
+    if (campos.some(Boolean) && !campos.every(Boolean)) {
+      throw new BadRequestException('Endereço do tomador incompleto: informe CEP, logradouro, número, bairro e município (ou deixe tudo em branco).');
+    }
     const nDps = await this.proximoDps(ambiente, cfg.serie);
     const nota = await this.prisma.notaFiscalServico.create({
       data: {
         ambiente, serie: cfg.serie, nDps,
         clienteId: cliente.id, orcamentoId: dto.orcamentoId ?? null, ordemServicoId: dto.ordemServicoId ?? null,
         tomadorDoc: doc, tomadorNome: (dto.tomadorNome?.trim() || cliente.razaoSocial || '').slice(0, 300),
-        tomadorEmail: cliente.email?.slice(0, 80) ?? null, tomadorTelefone: apenasDigitos(cliente.celular || cliente.telefone).slice(0, 20) || null,
+        tomadorEmail: (dto.tomadorEmail !== undefined ? dto.tomadorEmail : cliente.email)?.slice(0, 80) ?? null,
+        tomadorTelefone: (dto.tomadorTelefone !== undefined ? dto.tomadorTelefone : apenasDigitos(cliente.celular || cliente.telefone).slice(0, 20)) || null,
+        tomadorIm: dto.tomadorIm ?? null, tomadorCep: dto.tomadorCep ?? null, tomadorLogradouro: dto.tomadorLogradouro ?? null, tomadorNumero: dto.tomadorNumero ?? null,
+        tomadorComplemento: dto.tomadorComplemento ?? null, tomadorBairro: dto.tomadorBairro ?? null, tomadorCidade: dto.tomadorCidade ?? null,
+        tomadorUf: dto.tomadorUf?.toUpperCase() ?? null, tomadorCodMunicipio: dto.tomadorCodMunicipio ?? null,
+        localPrestacaoIbge: dto.localPrestacaoIbge ?? null, desconto: dto.desconto ?? 0,
         codTribNac: dto.codTribNac, nbs: dto.nbs ?? null, descricao: dto.descricao.trim(), valor: dto.valor,
         competencia: new Date(`${competencia}T00:00:00Z`), criadoPorId: usuarioId,
       },
@@ -309,7 +319,13 @@ export class NfseService {
       const competencia = nota.competencia.toISOString().slice(0, 10);
       const { id: dpsId, xml } = montarDps({
         ambiente, prestador: semIM ? { ...prestador, inscricaoMunicipal: null } : prestador, serie: nota.serie, numero: nota.nDps, emitidaEm, competencia: competencia > hojeBr ? hojeBr : competencia,
-        tomador: { documento: nota.tomadorDoc, nome: nota.tomadorNome, email: nota.tomadorEmail, telefone: nota.tomadorTelefone },
+        tomador: {
+          documento: nota.tomadorDoc, nome: nota.tomadorNome, email: nota.tomadorEmail, telefone: nota.tomadorTelefone, inscricaoMunicipal: nota.tomadorIm,
+          endereco: nota.tomadorCep && nota.tomadorLogradouro && nota.tomadorNumero && nota.tomadorBairro && nota.tomadorCodMunicipio
+            ? { codMunicipio: nota.tomadorCodMunicipio, cep: nota.tomadorCep, logradouro: nota.tomadorLogradouro, numero: nota.tomadorNumero, complemento: nota.tomadorComplemento, bairro: nota.tomadorBairro }
+            : null,
+        },
+        descontoCentavos: centavos(num(nota.desconto)), localPrestacaoIbge: nota.localPrestacaoIbge,
         codTribNac: nota.codTribNac, nbs: nota.nbs, descricao: nota.descricao, valorCentavos: centavos(num(nota.valor)), infoComplementar: cfg.infoComplementar, indDest,
       });
       nota = await this.salvar(nota.id, { dpsId, status: 'desconhecido' });
