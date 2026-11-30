@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsDateString, IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 
 export class CreateOrcamentoItemDto {
   @IsString() @IsNotEmpty()
@@ -51,8 +51,12 @@ export class CreateOrcamentoDto {
   @IsOptional() @IsUUID()
   ambienteId?: string | null;
 
-  @IsOptional() @IsIn(['preventiva', 'corretiva'])
-  tipoOs?: 'preventiva' | 'corretiva';
+  @IsOptional() @IsIn(['preventiva', 'corretiva', 'nao_se_aplica'])
+  tipoOs?: 'preventiva' | 'corretiva' | 'nao_se_aplica';
+
+  // false = venda de produtos: ao aprovar não abre O.S.
+  @IsOptional() @IsBoolean()
+  geraOs?: boolean;
 
   @IsOptional() @IsUUID()
   tipoServicoId?: string | null;

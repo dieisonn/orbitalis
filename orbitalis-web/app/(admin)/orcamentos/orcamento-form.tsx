@@ -5,6 +5,7 @@ import { Plus, Trash2, Loader2, Search, Package, Wrench, AlertTriangle, Calendar
 import { ChecklistSelect } from '@/components/ui/checklist-select'
 import { TIPO_OS_LABEL, type ModeloResumo, type TipoOs } from '@/lib/checklist'
 import { ClienteSelect } from '@/components/ui/cliente-select'
+import { ClienteRapidoModal } from '@/components/ui/cliente-rapido-modal'
 import { calcularTotais, FORMAS_PAGAMENTO, gerarParcelas, somaParcelas, type OrcamentoCompleto } from '@/lib/orcamento'
 
 type Cliente = { id: string; razaoSocial: string; nomeFantasia: string | null }
@@ -19,6 +20,16 @@ const inputCls = 'w-full px-3 py-2 text-sm bg-surface border border-border round
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const hojeMais = (dias: number) => new Date(Date.now() - 3 * 3600_000 + dias * 86_400_000).toISOString().slice(0, 10)
 let seq = 1
+
+/** Aceita só números com vírgula ou ponto e no máximo `casas` decimais (digitar 3 casas era o que quebrava o valor). */
+const limparDecimal = (v: string, casas: number) => {
+  const s = v.replace(',', '.').replace(/[^0-9.]/g, '')
+  const [int, ...resto] = s.split('.')
+  return resto.length ? `${int}.${resto.join('').slice(0, casas)}` : int
+}
+const mostrar = (v: string) => v.replace('.', ',')
+const doisDec = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100
+type TipoOsOrc = TipoOs | 'nao_se_aplica'
 
 export function OrcamentoForm({
   clientes, ambientes, tiposServico, modelos, visitas = [], produtos, servicos, inicial, prefill,
@@ -42,7 +53,11 @@ export function OrcamentoForm({
   const [validadeDias, setValidadeDias] = useState(String(inicial?.validadeDias ?? 30))
   const [ambienteId, setAmbienteId] = useState(inicial?.ambienteId ?? prefill?.ambienteId ?? '')
   const [visitaOrigemId, setVisitaOrigemId] = useState(inicial?.visitaOrigemId ?? prefill?.visitaOrigemId ?? '')
-  const [tipoOs, setTipoOs] = useState<TipoOs>(inicial?.tipoOs ?? 'corretiva')
+  const [tipoOs, setTipoOs] = useState<TipoOsOrc>(inicial?.tipoOs ?? 'corretiva')
+  const [geraOs, setGeraOs] = useState(inicial?.geraOs ?? true)
+  const [novoCliente, setNovoCliente] = useState<string | null>(null)
+  const [clientesExtras, setClientesExtras] = useState<Cliente[]>([])
+  const [ambientesExtras, setAmbientesExtras] = useState<Ambiente[]>([])
   const [tipoServicoId, setTipoServicoId] = useState(inicial?.tipoServicoId ?? '')
   const [modeloChecklistId, setModeloChecklistId] = useState(inicial?.modeloChecklistId ?? '')
   const [observacoes, setObservacoes] = useState(inicial?.observacoes ?? '')
@@ -71,8 +86,9 @@ export function OrcamentoForm({
   const [aberto, setAberto] = useState(false)
   const buscaRef = useRef<HTMLInputElement>(null)
 
+  const todosClientes = [...clientes, ...clientesExtras]
   const visitasDoCliente = visitas.filter((v) => v.clienteId === clienteId)
-  const ambientesDoCliente = ambientes.filter((a) => a.clienteId === clienteId)
+  const ambientesDoCliente = [...ambientes, ...ambientesExtras].filter((a) => a.clienteId === clienteId)
   const prodPorId = useMemo(() => new Map(produtos.map((p) => [p.id, p])), [produtos])
 
   const resultados = useMemo(() => {
@@ -124,6 +140,7 @@ export function OrcamentoForm({
         ambienteId: ambienteId || (editando ? null : undefined),
         visitaOrigemId: visitaOrigemId || (editando ? null : undefined),
         tipoOs,
+        geraOs,
         tipoServicoId: tipoServicoId || (editando ? null : undefined),
         modeloChecklistId: modeloChecklistId || (editando ? null : undefined),
         validadeDias: parseInt(validadeDias) || 30,
@@ -133,7 +150,7 @@ export function OrcamentoForm({
         formaPagamento: formaPagamento || (editando ? '' : undefined),
         parcelas: parcelas.length || editando ? parcelas.map((p) => ({ vencimento: p.vencimento, valor: parseFloat(p.valor) || 0 })) : undefined,
         itens: itens.map((it) => ({
-          descricao: it.descricao.trim(), unidade: it.unidade || 'un', quantidade: parseFloat(it.quantidade) || 1,
+          descricao: it.descricao.trim(), unidade: it.unidade || 'un', quantidade: doisDec(parseFloat(it.quantidade)) || 1,
           precoUnitario: parseFloat(it.precoUnitario), categoria: it.categoria,
           produtoId: it.produtoId, servicoId: it.servicoId,
         })),
@@ -172,9 +189,17 @@ export function OrcamentoForm({
             {editando ? (
               <p className="px-3 py-2 text-sm bg-surface border border-border rounded-lg text-gray-700">{inicial!.cliente.nomeFantasia ?? inicial!.cliente.razaoSocial}</p>
             ) : (
-              <ClienteSelect clientes={clientes} value={clienteId} required ariaLabel="Cliente" onChange={(id) => { setClienteId(id); setAmbienteId(''); setVisitaOrigemId('') }} />
+              <ClienteSelect clientes={todosClientes} value={clienteId} required ariaLabel="Cliente" onCriar={(busca) => setNovoCliente(busca)} onChange={(id) => { setClienteId(id); setAmbienteId(''); setVisitaOrigemId('') }} />
             )}
           </div>
+          {novoCliente !== null && (
+            <ClienteRapidoModal nomeInicial={novoCliente} comAmbiente onFechar={() => setNovoCliente(null)}
+              onCriado={({ cliente, ambiente }) => {
+                setClientesExtras((l) => [...l, { id: cliente.id, razaoSocial: cliente.razaoSocial, nomeFantasia: null }])
+                if (ambiente) { setAmbientesExtras((l) => [...l, { id: ambiente.id, nome: ambiente.nome, clienteId: cliente.id }]); setAmbienteId(ambiente.id) } else setAmbienteId('')
+                setClienteId(cliente.id); setVisitaOrigemId(''); setNovoCliente(null)
+              }} />
+          )}
           <div>
             <label className="block text-xs font-medium text-gray-500 mb-1">Validade (dias)</label>
             <input type="number" min="1" value={validadeDias} onChange={(e) => setValidadeDias(e.target.value)} className={inputCls} />
@@ -234,7 +259,7 @@ export function OrcamentoForm({
               <div className="col-span-1">Un.</div><div className="col-span-2">Preço unit.</div><div className="col-span-2 text-right">Total</div>
             </div>
             {itens.map((item, i) => {
-              const subtotal = (parseFloat(item.quantidade) || 0) * (parseFloat(item.precoUnitario) || 0)
+              const subtotal = doisDec((parseFloat(item.quantidade) || 0) * (parseFloat(item.precoUnitario) || 0))
               const prod = item.produtoId ? prodPorId.get(item.produtoId) : undefined
               const faltaEstoque = prod?.controlaEstoque && inicial?.status !== 'aprovado' && (parseFloat(item.quantidade) || 0) > prod.saldo
               return (
@@ -244,9 +269,9 @@ export function OrcamentoForm({
                     <select aria-label={`Categoria do item ${i + 1}`} value={item.categoria} onChange={(e) => updateItem(item.key, 'categoria', e.target.value)} className={`col-span-4 md:col-span-2 ${inputCls}`}>
                       <option value="servico">Serviço</option><option value="peca">Peça</option>
                     </select>
-                    <input type="number" min="0.001" step="0.001" aria-label={`Quantidade do item ${i + 1}`} value={item.quantidade} onChange={(e) => updateItem(item.key, 'quantidade', e.target.value)} className={`col-span-4 md:col-span-1 ${inputCls}`} />
+                    <input type="text" inputMode="decimal" autoComplete="off" aria-label={`Quantidade do item ${i + 1}`} value={mostrar(item.quantidade)} onChange={(e) => updateItem(item.key, 'quantidade', limparDecimal(e.target.value, 2))} className={`col-span-4 md:col-span-1 ${inputCls}`} />
                     <input aria-label={`Unidade do item ${i + 1}`} value={item.unidade} onChange={(e) => updateItem(item.key, 'unidade', e.target.value)} className={`col-span-4 md:col-span-1 ${inputCls}`} />
-                    <input type="number" min="0" step="0.01" placeholder="0,00" aria-label={`Preço unitário do item ${i + 1}`} value={item.precoUnitario} onChange={(e) => updateItem(item.key, 'precoUnitario', e.target.value)} className={`col-span-8 md:col-span-2 ${inputCls}`} />
+                    <input type="text" inputMode="decimal" autoComplete="off" placeholder="0,00" aria-label={`Preço unitário do item ${i + 1}`} value={mostrar(item.precoUnitario)} onChange={(e) => updateItem(item.key, 'precoUnitario', limparDecimal(e.target.value, 2))} className={`col-span-8 md:col-span-2 ${inputCls}`} />
                     <div className="col-span-4 md:col-span-2 flex items-center justify-end gap-1">
                       <span className="text-xs text-gray-500">{brl(subtotal)}</span>
                       <button type="button" aria-label={`Remover item ${i + 1}`} onClick={() => removeItem(item.key)} className="p-1 text-gray-500 hover:text-red-500 transition-colors"><Trash2 size={13} /></button>
@@ -353,7 +378,15 @@ export function OrcamentoForm({
             <p className="text-[11px] text-gray-400 mt-1">Liga este orçamento à visita que o originou, para medir quantas visitas viram serviço fechado.</p>
           </div>
         )}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label className="block text-xs font-medium text-gray-500 mb-1">Ao aprovar o orçamento</label>
+          <select value={geraOs ? 'os' : 'venda'} onChange={(e) => setGeraOs(e.target.value === 'os')} className={inputCls}>
+            <option value="os">Abrir uma O.S. de serviço</option>
+            <option value="venda">Não abrir O.S. (venda de produtos)</option>
+          </select>
+          {!geraOs && <p className="text-[11px] text-gray-400 mt-1">Ideal para venda de produtos: a aprovação só baixa o estoque e libera o financeiro. Se precisar, dá para gerar a O.S. depois.</p>}
+        </div>
+        {geraOs && <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="block text-xs font-medium text-gray-500 mb-1">Ambiente</label>
             <select value={ambienteId} onChange={(e) => setAmbienteId(e.target.value)} disabled={!clienteId} className={`${inputCls} disabled:opacity-50`}>
@@ -363,8 +396,9 @@ export function OrcamentoForm({
           </div>
           <div>
             <label className="block text-xs font-medium text-gray-500 mb-1">Tipo de manutenção</label>
-            <select value={tipoOs} onChange={(e) => setTipoOs(e.target.value as TipoOs)} className={inputCls}>
+            <select value={tipoOs} onChange={(e) => setTipoOs(e.target.value as TipoOsOrc)} className={inputCls}>
               {(Object.keys(TIPO_OS_LABEL) as TipoOs[]).map((t) => <option key={t} value={t}>{TIPO_OS_LABEL[t]}</option>)}
+              <option value="nao_se_aplica">Não se aplica (sem manutenção)</option>
             </select>
           </div>
           <div>
@@ -376,9 +410,9 @@ export function OrcamentoForm({
           </div>
           <div>
             <label className="block text-xs font-medium text-gray-500 mb-1">Checklist da O.S.</label>
-            <ChecklistSelect modelos={modelos} tipo={tipoOs} tipoServicoId={tipoServicoId || null} value={modeloChecklistId} onChange={setModeloChecklistId} className={inputCls} />
+            <ChecklistSelect modelos={modelos} tipo={tipoOs === 'nao_se_aplica' ? null : tipoOs} tipoServicoId={tipoServicoId || null} value={modeloChecklistId} onChange={setModeloChecklistId} className={inputCls} />
           </div>
-        </div>
+        </div>}
       </div>
 
       {erro && <p role="alert" className="text-sm text-red-500">{erro}</p>}

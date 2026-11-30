@@ -11,7 +11,7 @@ export function calcularTotais(
   desconto: Numerico = 0,
   frete: Numerico = 0,
 ) {
-  const subtotal = centavos(itens.reduce((t, i) => t + Number(i.quantidade) * Number(i.precoUnitario), 0));
+  const subtotal = centavos(itens.reduce((t, i) => t + centavos(Number(i.quantidade) * Number(i.precoUnitario)), 0));
   const d = Math.max(0, Number(desconto) || 0);
   // desconto nunca passa do subtotal (total não fica negativo por causa dele)
   const descontoValor = centavos(Math.min(subtotal, descontoTipo === 'percentual' ? (subtotal * Math.min(d, 100)) / 100 : d));

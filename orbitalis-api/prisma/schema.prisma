@@ -594,6 +594,8 @@ model Orcamento {
   // Como a O.S. será gerada quando o orçamento for aprovado
   ambienteId        String? @map("ambiente_id") @db.Uuid
   tipoOs            OsTipo  @default(corretiva) @map("tipo_os")
+  // false = venda de produtos: aprovar não abre O.S. (dá para gerar manualmente depois)
+  geraOs            Boolean @default(true) @map("gera_os")
   tipoServicoId     String? @map("tipo_servico_id") @db.Uuid
   modeloChecklistId String? @map("modelo_checklist_id") @db.Uuid
   // O.S. gerada a partir deste orçamento (preenchida na aprovação)

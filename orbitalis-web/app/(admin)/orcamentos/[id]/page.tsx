@@ -1,13 +1,13 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { api } from '@/lib/api'
-import { FileText, ExternalLink, Printer } from 'lucide-react'
+import { FileText, ExternalLink, Printer, Download } from 'lucide-react'
 import { ReceberPanel } from './receber-panel'
 import { NfsePanel } from './nfse-panel'
 import type { NotaFiscal, SugestaoNota } from '@/lib/nfse'
 import { OrcamentoActions, GerarOsPanel, StatusSelect, AnexosPanel } from './actions'
 import { STATUS_COLOR, STATUS_LABEL, fmtData, type OrcamentoCompleto } from '@/lib/orcamento'
-import { TIPO_OS_LABEL, type TipoOs } from '@/lib/checklist'
+import { TIPO_OS_GRAVADO_LABEL, type TipoOs } from '@/lib/checklist'
 
 type Orcamento = OrcamentoCompleto
 
@@ -66,11 +66,17 @@ export default async function OrcamentoPage({ params, searchParams }: Props) {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <a
+            href={`/api/orcamentos/${orc.id}/arquivo`}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-primary text-white rounded-lg hover:opacity-90 transition-opacity"
+          >
+            <Download size={13} /> Baixar PDF
+          </a>
           <Link
             href={`/orcamentos/${orc.id}/pdf`}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-border text-gray-900 rounded-lg hover:bg-muted/50 transition-colors"
           >
-            <Printer size={13} /> PDF
+            <Printer size={13} /> Imprimir
           </Link>
           <OrcamentoActions orc={{ id: orc.id, status: orc.status, tokenPublico: orc.tokenPublico }} />
         </div>
@@ -155,7 +161,7 @@ export default async function OrcamentoPage({ params, searchParams }: Props) {
       <div className="bg-white border border-border rounded-lg p-5 grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
         <div>
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Manutenção</p>
-          <p className="text-gray-900">{TIPO_OS_LABEL[orc.tipoOs] ?? '—'}</p>
+          <p className="text-gray-900">{orc.geraOs === false ? 'Venda de produtos (sem O.S.)' : (TIPO_OS_GRAVADO_LABEL[orc.tipoOs] ?? '—')}</p>
         </div>
         <div>
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Serviço</p>

@@ -11,6 +11,10 @@ import { CurrentUser, AuthUser } from '../../common/decorators/current-user.deco
 import { AlterarStatusOrcamentoDto, AnexoOrcamentoDto, CreateOrcamentoDto, VincularVisitasDto } from './dto/create-orcamento.dto';
 import { OrcamentosService } from './orcamentos.service';
 
+/** Content-Disposition com o nome real (acentos) e uma cópia ASCII para clientes antigos. */
+const disposicaoArquivo = (nome: string, inline: boolean) =>
+  `${inline ? 'inline' : 'attachment'}; filename="${nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7e]/g, '_').replace(/"/g, '')}"; filename*=UTF-8''${encodeURIComponent(nome)}`;
+
 @Controller('orcamentos')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(UsuarioTipo.admin)
@@ -41,6 +45,12 @@ export class OrcamentosController {
   @Post('funil/vinculos')
   vincular(@Body() dto: VincularVisitasDto) {
     return this.svc.vincularVisitas(dto.itens);
+  }
+
+  @Get(':id/arquivo')
+  async arquivo(@Param('id') id: string, @Query('inline') inline?: string) {
+    const { pdf, nome } = await this.svc.arquivoPdf(id);
+    return new StreamableFile(pdf, { type: 'application/pdf', disposition: disposicaoArquivo(nome, !!inline) });
   }
 
   @Get('visitas-recentes')
@@ -121,6 +131,13 @@ export class OrcamentosPublicoController {
   @RateLimit(60, 60)
   buscarPorToken(@Param('token') token: string) {
     return this.svc.buscarPorToken(token);
+  }
+
+  @Get(':token/arquivo')
+  @RateLimit(20, 60)
+  async arquivo(@Param('token') token: string) {
+    const { pdf, nome } = await this.svc.arquivoPdfPublico(token);
+    return new StreamableFile(pdf, { type: 'application/pdf', disposition: disposicaoArquivo(nome, false) });
   }
 
   @Post(':token/aprovar')

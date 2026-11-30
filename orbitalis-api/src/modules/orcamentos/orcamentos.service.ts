@@ -1,3 +1,5 @@
+import { gerarOrcamentoPdf } from './orcamento-pdf';
+import { baixarLogo } from '../nfse/logo';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { OrcamentoStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -103,7 +105,39 @@ export class OrcamentosService {
       include: INCLUDE_PUBLICO,
     });
     if (!orc) throw new NotFoundException('Orçamento não encontrado');
-    return paraPublico(orc);
+    // A página de aprovação mostra a marca da empresa (logo e contato)
+    return { ...paraPublico(orc), empresa: await this.empresaDoOrcamento(orc.empresaId) };
+  }
+
+  /** Dados públicos da empresa dona do orçamento (nome, contato e logo) para a página de aprovação e o PDF. */
+  private async empresaDoOrcamento(empresaId: string | null) {
+    const cfg = empresaId ? await this.prisma.configuracaoEmpresa.findFirst({ where: { empresaId } }) : await this.prisma.configuracaoEmpresa.findFirst();
+    return {
+      nome: cfg?.nomeEmpresa ?? 'Empresa', fantasia: cfg?.nomeFantasia ?? null, cnpj: cfg?.cnpj ?? null, telefone: cfg?.telefone ?? null,
+      email: cfg?.email ?? null, site: cfg?.site ?? null, endereco: cfg?.endereco ?? null, cidade: cfg?.cidade ?? null, uf: cfg?.uf ?? null,
+      logoUrl: cfg?.logoUrl ?? null, corPrimaria: cfg?.corPrimaria ?? null,
+    };
+  }
+
+  /** PDF da proposta, para baixar e enviar. */
+  async arquivoPdf(id: string, empresaId?: string | null) {
+    const orc = await this.prisma.orcamento.findUnique({ where: { id }, include: INCLUDE_PUBLICO });
+    if (!orc) throw new NotFoundException('Orçamento não encontrado');
+    return this.montarPdf(orc, empresaId ?? orc.empresaId);
+  }
+
+  async arquivoPdfPublico(token: string) {
+    const orc = await this.prisma.orcamento.findUnique({ where: { tokenPublico: token }, include: INCLUDE_PUBLICO });
+    if (!orc) throw new NotFoundException('Orçamento não encontrado');
+    return this.montarPdf(orc, orc.empresaId);
+  }
+
+  private async montarPdf(orc: any, empresaId: string | null) {
+    const emp = await this.empresaDoOrcamento(empresaId);
+    const pdf = await gerarOrcamentoPdf(orc, emp, await baixarLogo(emp.logoUrl));
+    const limpa = (t: string) => t.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const nome = `${limpa(emp.fantasia || emp.nome).slice(0, 60)} - ${limpa(orc.cliente.nomeFantasia || orc.cliente.razaoSocial).slice(0, 60)} - ORC-${String(orc.numero).padStart(4, '0')}.pdf`;
+    return { pdf, nome };
   }
 
   /** Produtos e serviços do orçamento precisam existir na empresa (a consulta já é filtrada por tenant). */
@@ -159,6 +193,7 @@ export class OrcamentosService {
         criadoPorId,
         ambienteId: dto.ambienteId ?? null,
         tipoOs: dto.tipoOs ?? 'corretiva',
+        geraOs: dto.geraOs ?? true,
         tipoServicoId: dto.tipoServicoId ?? null,
         modeloChecklistId: dto.modeloChecklistId ?? null,
         visitaOrigemId: dto.visitaOrigemId ?? null,
@@ -203,6 +238,7 @@ export class OrcamentosService {
         ...(dto.ambienteId !== undefined ? { ambienteId: dto.ambienteId } : {}),
         ...(dto.visitaOrigemId !== undefined ? { visitaOrigemId: dto.visitaOrigemId } : {}),
         ...(dto.tipoOs ? { tipoOs: dto.tipoOs } : {}),
+        ...(dto.geraOs !== undefined ? { geraOs: dto.geraOs } : {}),
         ...(dto.tipoServicoId !== undefined ? { tipoServicoId: dto.tipoServicoId } : {}),
         ...(dto.modeloChecklistId !== undefined ? { modeloChecklistId: dto.modeloChecklistId } : {}),
         ...(dto.titulo    ? { titulo: dto.titulo }       : {}),
@@ -242,7 +278,8 @@ export class OrcamentosService {
       },
     });
     const avisos = await this.reconciliarEstoque(id, usuarioId);
-    if (status === 'aprovado') {
+    const geraOs = status === 'aprovado' ? (await this.prisma.orcamento.findUnique({ where: { id }, select: { geraOs: true } }))?.geraOs !== false : false;
+    if (geraOs) {
       await this.gerarOs(id).catch((err) => {
         avisos.push(`A O.S. não foi gerada automaticamente: ${err?.message ?? err}`);
       });
@@ -341,7 +378,7 @@ export class OrcamentosService {
 
     // Gera a O.S. na hora. Se não for possível (ex.: cliente com vários ambientes e nenhum
     // escolhido no orçamento), o orçamento continua aprovado e o admin gera a O.S. depois.
-    await this.gerarOs(orc.id).catch((err) => {
+    if (orc.geraOs !== false) await this.gerarOs(orc.id).catch((err) => {
       this.logger.warn(`Orçamento ${orc.id} aprovado, mas a O.S. não foi gerada: ${err?.message ?? err}`);
     });
 

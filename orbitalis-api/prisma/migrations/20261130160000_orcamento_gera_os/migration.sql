@@ -1,0 +1,1 @@
+ALTER TABLE "orcamentos" ADD COLUMN "gera_os" BOOLEAN NOT NULL DEFAULT true;

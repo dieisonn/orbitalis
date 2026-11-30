@@ -23,7 +23,7 @@ export function calcularTotais(
   desconto: number | string = 0,
   frete: number | string = 0,
 ): Totais {
-  const subtotal = centavos(itens.reduce((t, i) => t + (Number(i.quantidade) || 0) * (Number(i.precoUnitario) || 0), 0))
+  const subtotal = centavos(itens.reduce((t, i) => t + centavos((Number(i.quantidade) || 0) * (Number(i.precoUnitario) || 0)), 0))
   const d = Math.max(0, Number(desconto) || 0)
   const descontoValor = centavos(Math.min(subtotal, descontoTipo === 'percentual' ? (subtotal * Math.min(d, 100)) / 100 : d))
   const f = Math.max(0, Number(frete) || 0)
@@ -56,7 +56,8 @@ export type OrcamentoCompleto = {
   parcelas: { id: string; numero: number; vencimento: string; valor: number | string }[]
   anexos: { id: string; nome: string; tipo: string; tamanho: number; criadoEm: string }[]
   totais: Totais
-  tipoOs: 'preventiva' | 'corretiva'
+  tipoOs: 'preventiva' | 'corretiva' | 'nao_se_aplica'
+  geraOs?: boolean
   ambienteId: string | null; tipoServicoId: string | null; modeloChecklistId: string | null; visitaOrigemId: string | null
   ambiente: { id: string; nome: string } | null
   tipoServico: { id: string; sigla: string; nome: string; corHex: string } | null

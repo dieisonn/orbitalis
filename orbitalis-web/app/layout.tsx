@@ -6,6 +6,7 @@ import '@fontsource/ibm-plex-sans/latin-700.css'
 import '@fontsource/ibm-plex-sans-condensed/latin-500.css'
 import '@fontsource/ibm-plex-sans-condensed/latin-600.css'
 import './globals.css'
+import { SemScrollEmNumero } from '@/components/ui/sem-scroll-em-numero'
 import { TruncateTitles } from '@/components/ui/truncate-titles'
 import { AvisoCookies } from '@/components/ui/aviso-cookies'
 import { SPLASH_IOS } from '@/lib/splash-ios'
@@ -53,6 +54,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {children}
         <AvisoCookies />
         <Acessibilidade />
+        <SemScrollEmNumero />
         <TruncateTitles />
       </body>
     </html>
