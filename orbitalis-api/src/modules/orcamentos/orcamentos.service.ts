@@ -553,6 +553,53 @@ export class OrcamentosService {
     };
   }
 
+  /**
+   * Para cada orçamento sem visita de origem (último ano), sugere a visita concluída mais recente do mesmo cliente
+   * que aconteceu até 1 dia depois da criação do orçamento e no máximo 120 dias antes.
+   */
+  async sugerirVinculos() {
+    const desde = new Date(Date.now() - 365 * 86400_000);
+    const [orcs, visitas] = await Promise.all([
+      this.prisma.orcamento.findMany({
+        where: { visitaOrigemId: null, criadoEm: { gte: desde } },
+        orderBy: { criadoEm: 'desc' }, take: 1000,
+        select: { id: true, numero: true, titulo: true, status: true, criadoEm: true, clienteId: true,
+          cliente: { select: { razaoSocial: true, nomeFantasia: true } } },
+      }),
+      this.prisma.ordemServico.findMany({
+        where: { tipoServico: { ehVisita: true }, status: 'concluida', dataConclusao: { gte: new Date(desde.getTime() - 120 * 86400_000) } },
+        orderBy: { dataConclusao: 'desc' }, take: 2000,
+        select: { id: true, numero: true, dataConclusao: true, tipoServico: { select: { sigla: true } }, ambiente: { select: { clienteId: true } } },
+      }),
+    ]);
+    const porCliente = new Map<string, typeof visitas>();
+    for (const v of visitas) porCliente.set(v.ambiente.clienteId, [...(porCliente.get(v.ambiente.clienteId) ?? []), v]);
+    const sugestoes: Array<Record<string, unknown>> = [];
+    for (const o of orcs) {
+      const limite = o.criadoEm.getTime() + 86400_000;
+      const v = (porCliente.get(o.clienteId) ?? []).find((x) => x.dataConclusao && x.dataConclusao.getTime() <= limite && limite - x.dataConclusao.getTime() <= 120 * 86400_000);
+      if (!v) continue;
+      sugestoes.push({
+        orcamentoId: o.id, numero: o.numero, titulo: o.titulo, status: o.status, criadoEm: o.criadoEm,
+        cliente: o.cliente.nomeFantasia || o.cliente.razaoSocial,
+        visita: { id: v.id, numero: v.numero, sigla: v.tipoServico?.sigla ?? 'OS', dataConclusao: v.dataConclusao },
+      });
+    }
+    return { total: sugestoes.length, sugestoes };
+  }
+
+  async vincularVisitas(itens: { orcamentoId: string; visitaId: string }[]) {
+    let vinculados = 0;
+    for (const it of itens) {
+      const orc = await this.prisma.orcamento.findFirst({ where: { id: it.orcamentoId, visitaOrigemId: null }, select: { clienteId: true } });
+      if (!orc) continue;
+      await this.validarVisitaOrigem(it.visitaId, orc.clienteId);
+      const { count } = await this.prisma.orcamento.updateMany({ where: { id: it.orcamentoId, visitaOrigemId: null }, data: { visitaOrigemId: it.visitaId } });
+      vinculados += count;
+    }
+    return { vinculados };
+  }
+
   private async validarAmbienteDoCliente(ambienteId: string | null | undefined, clienteId: string) {
     if (!ambienteId) return;
     const ambiente = await this.prisma.ambiente.findFirst({

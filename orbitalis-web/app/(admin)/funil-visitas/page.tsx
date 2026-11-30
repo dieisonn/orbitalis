@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { api } from '@/lib/api'
 import { Filter } from 'lucide-react'
+import { VincularAntigos, type Sugestao } from './vincular-antigos'
 
 import { ThOrdenavel } from '@/components/ui/th-ordenavel'
 import { lerOrdem, ordenarLista, type Ordem } from '@/lib/ordenacao'
@@ -63,6 +64,7 @@ export default async function FunilVisitasPage({ searchParams }: Props) {
   const de = deP || iso(new Date(hoje.getTime() - 90 * 86400_000))
 
   const f = await api.get<Funil>(`/orcamentos/funil?de=${de}&ate=${ate}`).catch(() => null)
+  const vinculos = await api.get<{ sugestoes: Sugestao[] }>('/orcamentos/funil/vinculos').catch(() => ({ sugestoes: [] as Sugestao[] }))
   const lista = ordenarLista((f?.visitas ?? []).filter((v) => !r || v.resultado === r), ordem, CAMPOS_VISITA)
   const t = f?.totais
   const qs = (extra: Record<string, string>) => {
@@ -89,6 +91,8 @@ export default async function FunilVisitasPage({ searchParams }: Props) {
           <button className="px-4 py-2 text-sm font-medium bg-primary text-white rounded-lg">Filtrar</button>
         </form>
       </div>
+
+      <VincularAntigos key={vinculos.sugestoes.length} sugestoes={vinculos.sugestoes} />
 
       {!t ? (
         <div className="bg-white border border-border rounded-xl p-6 text-sm text-gray-500">Não foi possível carregar o funil agora.</div>

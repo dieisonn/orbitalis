@@ -8,7 +8,7 @@ import { Modulo } from '../../common/decorators/modulo.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { CurrentUser, AuthUser } from '../../common/decorators/current-user.decorator';
-import { AlterarStatusOrcamentoDto, AnexoOrcamentoDto, CreateOrcamentoDto } from './dto/create-orcamento.dto';
+import { AlterarStatusOrcamentoDto, AnexoOrcamentoDto, CreateOrcamentoDto, VincularVisitasDto } from './dto/create-orcamento.dto';
 import { OrcamentosService } from './orcamentos.service';
 
 @Controller('orcamentos')
@@ -30,6 +30,17 @@ export class OrcamentosController {
   @Get('funil')
   funil(@Query('de') de?: string, @Query('ate') ate?: string) {
     return this.svc.funil(de, ate);
+  }
+
+  // Orçamentos antigos sem visita de origem + a visita que provavelmente os originou (mesmo cliente, visita concluída antes)
+  @Get('funil/vinculos')
+  sugerirVinculos() {
+    return this.svc.sugerirVinculos();
+  }
+
+  @Post('funil/vinculos')
+  vincular(@Body() dto: VincularVisitasDto) {
+    return this.svc.vincularVisitas(dto.itens);
   }
 
   @Get('visitas-recentes')

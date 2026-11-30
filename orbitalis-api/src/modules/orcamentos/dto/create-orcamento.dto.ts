@@ -110,3 +110,13 @@ export class AnexoOrcamentoDto {
   @IsString() @IsNotEmpty() @MaxLength(4_200_000)
   conteudoBase64: string;
 }
+
+export class VinculoVisitaDto {
+  @IsUUID() orcamentoId: string;
+  @IsUUID() visitaId: string;
+}
+
+export class VincularVisitasDto {
+  @IsArray() @ArrayMaxSize(500) @ValidateNested({ each: true }) @Type(() => VinculoVisitaDto)
+  itens: VinculoVisitaDto[];
+}
