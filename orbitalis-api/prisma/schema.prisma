@@ -1310,3 +1310,11 @@ model NotaFiscalServico {
   @@index([orcamentoId])
   @@map("notas_fiscais_servico")
 }
+
+/// Trava de tarefas agendadas entre réplicas da API (acesso via SQL cru; sem tenant).
+model CronLock {
+  nome String   @id
+  ate  DateTime @db.Timestamptz(6)
+
+  @@map("cron_locks")
+}

@@ -75,6 +75,7 @@ export class OrcamentosService {
         itens: { select: { quantidade: true, precoUnitario: true } },
       },
       orderBy: { criadoEm: 'desc' },
+      take: 1000, // teto de segurança: a tela lista os mais recentes; use filtros para o restante
     });
     // a lista traz só o total (não os itens)
     return lista.map(({ itens, ...o }) => ({

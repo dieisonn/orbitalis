@@ -52,12 +52,14 @@ export async function aceitarConvite(
 
   store.set('orbitalis_role', role, {
     httpOnly: false,
+    secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
     maxAge: 60 * 60 * 8,
     path: '/',
   })
   store.set('orbitalis_perm', Array.isArray(permissoes) ? permissoes.join(',') || '-' : '*', {
     httpOnly: false,
+    secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
     maxAge: 60 * 60 * 8,
     path: '/',

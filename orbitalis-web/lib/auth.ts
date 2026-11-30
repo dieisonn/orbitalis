@@ -10,6 +10,7 @@ type CookieStore = Awaited<ReturnType<typeof cookies>>
 function gravarAcesso(store: CookieStore, permissoes: string[] | null | undefined) {
   store.set('orbitalis_perm', Array.isArray(permissoes) ? permissoes.join(',') || '-' : '*', {
     httpOnly: false,
+    secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
     maxAge: 60 * 60 * 8,
     path: '/',
@@ -49,6 +50,7 @@ export async function login(
 
   store.set('orbitalis_role', role, {
     httpOnly: false, // lido no client para mostrar/ocultar elementos
+    secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
     maxAge: 60 * 60 * 8,
     path: '/',
@@ -98,6 +100,7 @@ export async function registrar(
 
   store.set('orbitalis_role', role, {
     httpOnly: false,
+    secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
     maxAge: 60 * 60 * 8,
     path: '/',

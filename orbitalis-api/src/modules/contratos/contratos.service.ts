@@ -110,6 +110,7 @@ export class ContratosService {
       where: clienteId ? { clienteId } : undefined,
       include: { cliente: { select: { razaoSocial: true, nomeFantasia: true } }, renovacoes: { select: { id: true } } },
       orderBy: { vigenciaFim: 'asc' },
+      take: 1000,
     });
     const substituidos = await idsSubstituidos(this.prisma, contratos);
     const comConsumo = await this.anexarConsumo(contratos);

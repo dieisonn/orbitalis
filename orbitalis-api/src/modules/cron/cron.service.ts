@@ -22,12 +22,36 @@ export class CronService {
     private readonly push: PushService,
   ) {}
 
+  /**
+   * Trava entre réplicas: só uma instância executa cada tarefa por janela. Atômico no Postgres
+   * (INSERT ... ON CONFLICT só vence quando a trava anterior expirou), então escalar a API para N réplicas
+   * não duplica O.S., e-mails nem avisos.
+   */
+  private async travar(nome: string, ttlSeg: number): Promise<boolean> {
+    try {
+      const r = await this.prisma.$queryRaw<{ nome: string }[]>`
+        INSERT INTO cron_locks (nome, ate) VALUES (${nome}, now() + (${ttlSeg} * interval '1 second'))
+        ON CONFLICT (nome) DO UPDATE SET ate = EXCLUDED.ate WHERE cron_locks.ate < now()
+        RETURNING nome`;
+      return r.length > 0;
+    } catch (e) {
+      this.logger.error(`Falha ao travar tarefa ${nome}: ${(e as Error).message}`);
+      return false;
+    }
+  }
+
   // Lembretes já enviados (usuário|evento|início|antecedência); evita repetir dentro da janela de tolerância
   private readonly lembretesEnviados = new Map<string, number>();
 
 
   // Executa diariamente às 00:00:01 (§US05)
   @Cron('1 0 0 * * *')
+  async cronGerarOsPreventivas() {
+    if (!(await this.travar('gerar-os-preventivas', 1800))) return;
+    return this.gerarOsPreventivas();
+  }
+
+  /** Chamado também manualmente (sem trava) pelo admin. */
   async gerarOsPreventivas() {
     this.logger.log('Cron preventivo iniciado');
 
@@ -77,6 +101,7 @@ export class CronService {
   // Executa diariamente às 08:00 — notifica admins sobre O.S. atrasadas
   @Cron('0 0 8 * * *')
   async notificarOsAtrasadas() {
+    if (!(await this.travar('os-atrasadas', 1800))) return;
     const agora = new Date();
     const adminEmail = process.env.ADMIN_EMAIL;
     if (!adminEmail) return;
@@ -113,6 +138,7 @@ export class CronService {
   // Executa diariamente às 07:00 — avalia regras de alerta
   @Cron('0 0 7 * * *')
   async avaliarAlertas() {
+    if (!(await this.travar('avaliar-alertas', 1800))) return;
     const criados = await this.alertas.avaliarRegras();
     if (criados > 0) this.logger.log(`Alertas criados: ${criados}`);
   }
@@ -120,6 +146,7 @@ export class CronService {
   // Executa diariamente às 08:30 — notifica clientes sobre O.S. agendadas para amanhã
   @Cron('0 30 8 * * *')
   async notificarOsProximas() {
+    if (!(await this.travar('os-proximas', 1800))) return;
     const amanha = new Date();
     amanha.setDate(amanha.getDate() + 1);
     const inicioDia = new Date(amanha.getFullYear(), amanha.getMonth(), amanha.getDate(), 0, 0, 0);
@@ -164,6 +191,7 @@ export class CronService {
   // Executa diariamente às 08:45 — notifica clientes sobre contratos vencendo
   @Cron('0 45 8 * * *')
   async notificarContratosVencendo() {
+    if (!(await this.travar('contratos-vencendo', 1800))) return;
     const agora = new Date();
     const em30Dias = new Date(agora);
     em30Dias.setDate(em30Dias.getDate() + 30);
@@ -209,6 +237,7 @@ export class CronService {
    */
   @Cron('0 * * * * *')
   async lembretesDeEventos() {
+    if (!(await this.travar('lembretes-eventos', 45))) return;
     try {
       const agora = Date.now();
       for (const [k, t] of this.lembretesEnviados) if (t < agora - 3 * 3600_000) this.lembretesEnviados.delete(k);

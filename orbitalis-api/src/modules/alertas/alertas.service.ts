@@ -11,6 +11,7 @@ export class AlertasService {
     return this.prisma.alertaOcorrencia.findMany({
       where: resolvido !== undefined ? { resolvido } : undefined,
       orderBy: [{ resolvido: 'asc' }, { criadoEm: 'desc' }],
+      take: 500,
     });
   }
 
