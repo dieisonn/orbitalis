@@ -34,6 +34,7 @@ import { OrcamentosModule } from './modules/orcamentos/orcamentos.module';
 import { FinanceiroModule } from './modules/financeiro/financeiro.module';
 import { NfseModule } from './modules/nfse/nfse.module';
 import { CobrancaModule } from './modules/cobranca/cobranca.module';
+import { ArmazenamentoModule } from './modules/armazenamento/armazenamento.module';
 import { ConvitesModule } from './modules/convites/convites.module';
 import { PerfilModule } from './modules/perfil/perfil.module';
 import { EquipeModule } from './modules/equipe/equipe.module';
@@ -76,6 +77,7 @@ import { OnboardingModule } from './modules/onboarding/onboarding.module';
     FinanceiroModule,
     NfseModule,
     CobrancaModule,
+    ArmazenamentoModule,
     ConvitesModule,
     PerfilModule,
     EquipeModule,

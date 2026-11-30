@@ -691,7 +691,8 @@ model OrcamentoAnexo {
   nome        String    @db.VarChar(255)
   tipo        String    @db.VarChar(100)
   tamanho     Int
-  conteudo    Bytes
+  conteudo    Bytes?
+  storageKey  String?   @map("storage_key") @db.VarChar(300)
   criadoEm    DateTime  @default(now()) @map("criado_em")
   orcamentoId String    @map("orcamento_id") @db.Uuid
   orcamento   Orcamento @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
@@ -1035,7 +1036,8 @@ model OrdemServicoFoto {
   momento         String   @default("outra") @db.VarChar(10)
   legenda         String?  @db.VarChar(200)
   mime            String   @default("image/jpeg") @db.VarChar(40)
-  dados           Bytes
+  dados           Bytes?
+  storageKey      String?  @map("storage_key") @db.VarChar(300)
   criadoPor       String?  @map("criado_por") @db.Uuid
   criadoEm        DateTime @default(now()) @map("criado_em")
   empresaId       String?  @map("empresa_id") @db.Uuid
@@ -1355,4 +1357,13 @@ model WebhookEvento {
   recebidoEm DateTime @default(now()) @map("recebido_em")
 
   @@map("webhook_eventos")
+}
+
+/// Fila de objetos do bucket cujas linhas foram excluídas (preenchida por gatilho no banco; esvaziada pela rotina de limpeza).
+model ArquivoOrfao {
+  id       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  chave    String   @db.VarChar(300)
+  criadoEm DateTime @default(now()) @map("criado_em")
+
+  @@map("arquivos_orfaos")
 }

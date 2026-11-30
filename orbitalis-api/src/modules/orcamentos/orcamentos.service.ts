@@ -1,4 +1,7 @@
 import { gerarOrcamentoPdf } from './orcamento-pdf';
+import { randomUUID } from 'crypto';
+import { ArmazenamentoService, chaveAnexo } from '../armazenamento/armazenamento.service';
+import { getTenantId } from '../../common/tenant.context';
 import { baixarLogo } from '../nfse/logo';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { OrcamentoStatus, Prisma } from '@prisma/client';
@@ -61,6 +64,7 @@ export class OrcamentosService {
     private readonly prisma: PrismaService,
     private readonly agenda: AgendaService,
     private readonly produtos: ProdutosService,
+    private readonly armazenamento: ArmazenamentoService,
   ) {}
 
   async listar(clienteId?: string, status?: OrcamentoStatus) {
@@ -751,7 +755,7 @@ export class OrcamentosService {
     return { ok: true };
   }
 
-  // ─── Anexos (guardados no banco; até 5 MB cada) ───
+  // ─── Anexos (no bucket de arquivos, ou no banco se o bucket não estiver configurado; até 3 MB cada) ───
   async anexar(id: string, dto: AnexoOrcamentoDto) {
     const orc = await this.prisma.orcamento.findUnique({ where: { id }, select: { id: true } });
     if (!orc) throw new NotFoundException('Orçamento não encontrado');
@@ -763,10 +767,23 @@ export class OrcamentosService {
     if ((await this.prisma.orcamentoAnexo.count({ where: { orcamentoId: id } })) >= MAX_ANEXOS)
       throw new BadRequestException(`Limite de ${MAX_ANEXOS} anexos por orçamento`);
     const nome = dto.nome.replace(/[\\/\r\n"]/g, '_').slice(0, 255);
-    return this.prisma.orcamentoAnexo.create({
-      data: { orcamentoId: id, nome, tipo: dto.tipo, tamanho: conteudo.length, conteudo },
-      select: { id: true, nome: true, tipo: true, tamanho: true, criadoEm: true },
-    });
+    const anexoId = randomUUID();
+    let chave: string | null = null;
+    if (this.armazenamento?.ativo()) {
+      const empresaId = getTenantId();
+      if (!empresaId) throw new BadRequestException('Empresa não identificada');
+      chave = chaveAnexo(empresaId, anexoId);
+      await this.armazenamento.guardar(chave, conteudo, dto.tipo);
+    }
+    try {
+      return await this.prisma.orcamentoAnexo.create({
+        data: { id: anexoId, orcamentoId: id, nome, tipo: dto.tipo, tamanho: conteudo.length, conteudo: chave ? null : conteudo, storageKey: chave },
+        select: { id: true, nome: true, tipo: true, tamanho: true, criadoEm: true },
+      });
+    } catch (e) {
+      if (chave) await this.armazenamento.apagarSilencioso(chave);
+      throw e;
+    }
   }
 
   async baixarAnexo(id: string, anexoId: string) {
@@ -775,11 +792,16 @@ export class OrcamentosService {
     if (!orc) throw new NotFoundException('Orçamento não encontrado');
     const anexo = await this.prisma.orcamentoAnexo.findFirst({ where: { id: anexoId, orcamentoId: id } });
     if (!anexo) throw new NotFoundException('Anexo não encontrado');
-    return anexo;
+    const conteudo = anexo.storageKey ? await this.armazenamento.ler(anexo.storageKey) : Buffer.from(anexo.conteudo ?? []);
+    return { ...anexo, conteudo };
   }
 
   async removerAnexo(id: string, anexoId: string) {
-    await this.baixarAnexo(id, anexoId);
+    const orc = await this.prisma.orcamento.findUnique({ where: { id }, select: { id: true } });
+    if (!orc) throw new NotFoundException('Orçamento não encontrado');
+    const anexo = await this.prisma.orcamentoAnexo.findFirst({ where: { id: anexoId, orcamentoId: id }, select: { id: true } });
+    if (!anexo) throw new NotFoundException('Anexo não encontrado');
+    // o objeto no bucket é apagado pela rotina de limpeza (gatilho do banco registra a chave)
     await this.prisma.orcamentoAnexo.delete({ where: { id: anexoId } });
     return { ok: true };
   }

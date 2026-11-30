@@ -21,6 +21,8 @@ import { PushService } from '../push/push.service';
 import { resolverChecklistItens } from '../../common/checklist-resolver';
 import { ambienteVarios } from '../cron/geracao-preventiva';
 import { AdicionarFotoDto } from './dto/foto-auxiliares.dto';
+import { randomUUID } from 'crypto';
+import { ArmazenamentoService, chaveFoto } from '../armazenamento/armazenamento.service';
 import { FOTO_MAX_BYTES, FOTOS_MAX_POR_OS, OS_ENCERRADA, bytesDeImagemValidos } from './foto-bytes';
 
 const AMBIENTE_PADRAO = 'Sem local definido';
@@ -38,6 +40,7 @@ export class OrdensServicoService {
     private readonly notificacoes: NotificacoesService,
     private readonly agenda: AgendaService,
     private readonly push: PushService,
+    private readonly armazenamento: ArmazenamentoService,
   ) {}
 
   private osNumeroFormatado(os: any): string {
@@ -1596,25 +1599,42 @@ export class OrdensServicoService {
       if (!item) throw new BadRequestException('Equipamento não pertence a esta O.S.');
     }
     const momento = ['antes', 'depois', 'problema', 'outra'].includes(dto.momento ?? '') ? dto.momento! : 'outra';
+    // Com bucket configurado, a imagem vai para lá e o banco guarda só a chave (senão, os bytes ficam no banco como antes)
+    const fotoId = randomUUID();
+    let chave: string | null = null;
+    if (this.armazenamento?.ativo()) {
+      const empresaId = getTenantId();
+      if (!empresaId) throw new BadRequestException('Empresa não identificada');
+      chave = chaveFoto(empresaId, fotoId);
+      await this.armazenamento.guardar(chave, dados, m[1]);
+    }
     // Trava por O.S.: duas fotos enviadas ao mesmo tempo não furam o limite
-    const f = await this.prisma.$transaction(async (tx) => {
+    let f: { id: string; itemId: string | null; checklistItemId: string | null; momento: string; legenda: string | null; criadoEm: Date };
+    try {
+    f = await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${id}))`;
       const total = await tx.ordemServicoFoto.count({ where: { ordemServicoId: id } });
       if (total >= FOTOS_MAX_POR_OS) throw new BadRequestException(`Limite de ${FOTOS_MAX_POR_OS} fotos por O.S.`);
       return tx.ordemServicoFoto.create({
       data: {
+        id: fotoId,
         ordemServicoId: id,
         itemId: dto.itemId || null,
         checklistItemId: dto.checklistItemId?.slice(0, 60) || null,
         momento,
         legenda: dto.legenda?.slice(0, 200) || null,
         mime: m[1],
-        dados,
+        dados: chave ? null : dados,
+        storageKey: chave,
         criadoPor: user.id,
       },
       select: { id: true, itemId: true, checklistItemId: true, momento: true, legenda: true, criadoEm: true },
       });
     });
+    } catch (e) {
+      if (chave) await this.armazenamento.apagarSilencioso(chave); // não deixa objeto solto quando o banco recusa (ex.: limite de fotos)
+      throw e;
+    }
     return f;
   }
 
@@ -1630,10 +1650,11 @@ export class OrdensServicoService {
 
   // GET /ordens-servico/fotos/:fotoId/arquivo
   async arquivoFoto(fotoId: string, user: { id: string; role: string }) {
-    const f = await this.prisma.ordemServicoFoto.findUnique({ where: { id: fotoId }, select: { mime: true, dados: true, ordemServicoId: true } });
+    const f = await this.prisma.ordemServicoFoto.findUnique({ where: { id: fotoId }, select: { mime: true, dados: true, storageKey: true, ordemServicoId: true } });
     if (!f) throw new NotFoundException('Foto não encontrada');
     await this.osAcessivel(f.ordemServicoId, user);
-    return { mime: f.mime, dados: Buffer.from(f.dados) };
+    if (f.storageKey) return { mime: f.mime, dados: await this.armazenamento.ler(f.storageKey) };
+    return { mime: f.mime, dados: Buffer.from(f.dados ?? []) };
   }
 
   // DELETE /ordens-servico/fotos/:fotoId

@@ -100,7 +100,7 @@ export class OrcamentosController {
   @Get(':id/anexos/:anexoId')
   async baixarAnexo(@Param('id') id: string, @Param('anexoId') anexoId: string) {
     const a = await this.svc.baixarAnexo(id, anexoId);
-    return new StreamableFile(Buffer.from(a.conteudo), {
+    return new StreamableFile(a.conteudo, {
       type: a.tipo,
       disposition: `attachment; filename*=UTF-8''${encodeURIComponent(a.nome)}`,
     });
