@@ -19,6 +19,7 @@ type Visita = {
 }
 type Funil = {
   periodo: { de: string; ate: string }
+  tiposVisita?: number
   totais: {
     visitas: number; comOrcamento: number; fechadas: number; emAberto: number
     perdidas: number; semOrcamento: number; taxaConversao: number | null
@@ -124,7 +125,9 @@ export default async function FunilVisitasPage({ searchParams }: Props) {
               <div className="p-8 text-center text-sm text-gray-500">
                 <Filter size={20} className="mx-auto mb-2 text-gray-400" />
                 {t.visitas === 0
-                  ? 'Nenhuma visita concluída no período. Marque o tipo de serviço de visita em "Tipos de serviço" e vincule a visita ao criar o orçamento.'
+                  ? (f?.tiposVisita === 0
+                      ? <>Nenhum tipo de serviço está marcado como <b>visita</b>. Abra <Link href="/servicos" className="text-primary underline">Serviços</Link>, edite o tipo (ex.: Visita técnica) e marque “É uma visita (avaliação antes do serviço)”. Depois, ao criar o orçamento, escolha a visita de origem.</>
+                      : 'Nenhuma visita concluída no período. Conclua a O.S. de visita e, ao criar o orçamento, escolha a visita de origem.')
                   : 'Nenhuma visita neste filtro.'}
               </div>
             ) : (

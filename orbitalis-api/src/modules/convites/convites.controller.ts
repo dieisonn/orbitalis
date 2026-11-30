@@ -1,3 +1,4 @@
+import { RateLimit } from '../../common/guards/rate-limit.guard';
 import {
   Body,
   Controller,
@@ -32,12 +33,14 @@ export class ConvitesController {
 
   // GET /api/v1/convites/:token — valida token (público)
   @Get(':token')
+  @RateLimit(30, 60)
   buscarPorToken(@Param('token') token: string) {
     return this.svc.buscarPorToken(token);
   }
 
   // POST /api/v1/convites/:token/aceitar — completa cadastro (público)
   @Post(':token/aceitar')
+  @RateLimit(10, 600)
   @HttpCode(HttpStatus.CREATED)
   aceitar(@Param('token') token: string, @Body() dto: AceitarConviteDto) {
     return this.svc.aceitar(token, dto);

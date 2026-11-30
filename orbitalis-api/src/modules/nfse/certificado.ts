@@ -48,23 +48,35 @@ export function lerPfx(pfx: Buffer, senha: string): CertificadoLido {
   };
 }
 
-/** Chave de criptografia dos certificados: FISCAL_CHAVE_CRIPTO, ou derivada do JWT_SECRET se não houver. */
-function chaveCripto(): Buffer {
-  const base = process.env.FISCAL_CHAVE_CRIPTO || process.env.JWT_SECRET;
-  if (!base) throw new Error('Defina FISCAL_CHAVE_CRIPTO (ou JWT_SECRET) para guardar certificados.');
-  return scryptSync(base, 'orbitalis-fiscal-v1', 32);
+/**
+ * Chaves de criptografia dos certificados, da mais nova para a mais antiga.
+ * Grava sempre com FISCAL_CHAVE_CRIPTO (chave própria, independente do login). Se ela não existir, cai no JWT_SECRET.
+ * Na leitura tenta todas, então ligar a chave própria não invalida certificados já guardados com o JWT_SECRET.
+ */
+function chavesCripto(): Buffer[] {
+  const bases = [process.env.FISCAL_CHAVE_CRIPTO, process.env.JWT_SECRET].filter((b): b is string => !!b);
+  if (!bases.length) throw new Error('Defina FISCAL_CHAVE_CRIPTO (ou JWT_SECRET) para guardar certificados.');
+  return bases.map((b) => scryptSync(b, 'orbitalis-fiscal-v1', 32));
 }
 
 /** AES-256-GCM: [12 bytes IV][16 bytes tag][dados]. */
 export function cifrar(dados: Buffer): Buffer {
   const iv = randomBytes(12);
-  const c = createCipheriv('aes-256-gcm', chaveCripto(), iv);
+  const c = createCipheriv('aes-256-gcm', chavesCripto()[0], iv);
   const enc = Buffer.concat([c.update(dados), c.final()]);
   return Buffer.concat([iv, c.getAuthTag(), enc]);
 }
 
 export function decifrar(blob: Buffer): Buffer {
-  const d = createDecipheriv('aes-256-gcm', chaveCripto(), blob.subarray(0, 12));
-  d.setAuthTag(blob.subarray(12, 28));
-  return Buffer.concat([d.update(blob.subarray(28)), d.final()]);
+  let ultimo: unknown;
+  for (const chave of chavesCripto()) {
+    try {
+      const d = createDecipheriv('aes-256-gcm', chave, blob.subarray(0, 12));
+      d.setAuthTag(blob.subarray(12, 28));
+      return Buffer.concat([d.update(blob.subarray(28)), d.final()]);
+    } catch (e) {
+      ultimo = e;
+    }
+  }
+  throw ultimo;
 }

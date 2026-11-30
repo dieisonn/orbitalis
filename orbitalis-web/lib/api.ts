@@ -1,4 +1,5 @@
 import { cookies } from 'next/headers'
+import { redirect } from 'next/navigation'
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000/api/v1'
 
@@ -22,6 +23,9 @@ async function apiFetch<T>(
     },
     cache: 'no-store',
   })
+
+  // Sessão vencida, usuário excluído ou empresa suspensa: limpa os cookies e volta ao login (evita tela de erro)
+  if (res.status === 401 && token && !path.startsWith('/auth/')) redirect('/api/sessao-expirada')
 
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))

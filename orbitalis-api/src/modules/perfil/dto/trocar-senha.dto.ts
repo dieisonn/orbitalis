@@ -5,6 +5,6 @@ export class TrocarSenhaDto {
   senhaAtual: string;
 
   @IsString()
-  @MinLength(6)
+  @MinLength(8)
   novaSenha: string;
 }

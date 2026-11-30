@@ -496,6 +496,7 @@ export class OrcamentosService {
         tecnico: { select: { nome: true, email: true } },
       },
     });
+    const tiposVisita = await this.prisma.tipoServico.count({ where: { ehVisita: true, ativo: true } });
     const orcs = visitas.length
       ? await this.prisma.orcamento.findMany({
           where: { visitaOrigemId: { in: visitas.map((v) => v.id) } },
@@ -535,6 +536,8 @@ export class OrcamentosService {
     const total = linhas.length;
     return {
       periodo: { de: ini.toISOString(), ate: fim.toISOString() },
+      // 0 = nenhum tipo de serviço marcado como "visita": o funil fica vazio até marcar (Serviços → editar tipo)
+      tiposVisita,
       totais: {
         visitas: total,
         comOrcamento: total - conta('sem_orcamento'),
@@ -565,11 +568,12 @@ export class OrcamentosService {
     if (orc.status !== 'enviado')
       throw new BadRequestException('Este orçamento não está disponível para resposta');
 
-    return this.prisma.orcamento.update({
-      where: { id: orc.id },
+    const { count } = await this.prisma.orcamento.updateMany({
+      where: { id: orc.id, status: 'enviado' },
       data: { status: OrcamentoStatus.rejeitado, rejeitadoEm: new Date() },
-      include: INCLUDE_PUBLICO,
-    }).then(paraPublico);
+    });
+    if (count === 0) throw new BadRequestException('Este orçamento não está disponível para resposta');
+    return this.prisma.orcamento.findUniqueOrThrow({ where: { id: orc.id }, include: INCLUDE_PUBLICO }).then(paraPublico);
   }
 
   async listarDoCliente(usuarioId: string | undefined) {

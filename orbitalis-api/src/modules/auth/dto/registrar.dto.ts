@@ -15,6 +15,6 @@ export class RegistrarDto {
   email: string;
 
   @IsString()
-  @MinLength(6, { message: 'Senha deve ter pelo menos 6 caracteres' })
+  @MinLength(8, { message: 'Senha deve ter pelo menos 8 caracteres' })
   senha: string;
 }

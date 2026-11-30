@@ -1,3 +1,4 @@
+import { RateLimit } from '../../common/guards/rate-limit.guard';
 import {
   Body, Controller, Delete, Get, Param, Patch, Post, Query, StreamableFile, UseGuards,
 } from '@nestjs/common';
@@ -106,16 +107,19 @@ export class OrcamentosPublicoController {
   constructor(private readonly svc: OrcamentosService) {}
 
   @Get(':token')
+  @RateLimit(60, 60)
   buscarPorToken(@Param('token') token: string) {
     return this.svc.buscarPorToken(token);
   }
 
   @Post(':token/aprovar')
+  @RateLimit(10, 60)
   aprovar(@Param('token') token: string) {
     return this.svc.aprovar(token);
   }
 
   @Post(':token/rejeitar')
+  @RateLimit(10, 60)
   rejeitar(@Param('token') token: string) {
     return this.svc.rejeitar(token);
   }

@@ -235,26 +235,31 @@ export class FinanceiroService {
     const pagoEm = dto.pagoEm?.slice(0, 10) ?? hojeBR();
     if (pagoEm > hojeBR()) throw new BadRequestException('A data da baixa não pode ser no futuro');
     const contaId = dto.contaId ?? l.contaId ?? (await this.contaPadrao()).id;
-    const atualizado = await this.prisma.lancamento.update({
-      where: { id },
+    // Baixa atômica: só quem encontra o título ainda aberto consegue baixar (dois cliques/abas não baixam duas vezes)
+    const { count } = await this.prisma.lancamento.updateMany({
+      where: { id, status: 'aberto' },
       data: { status: 'pago', pagoEm: diaUtc(pagoEm), valorPago: dto.valorPago ?? l.valor, contaId },
-      include: INCLUDE_LANC,
     });
-    return this.fmt(atualizado);
+    if (count === 0) throw new BadRequestException('Este lançamento já foi baixado ou alterado por outra pessoa. Atualize a tela.');
+    return this.fmt(await this.prisma.lancamento.findUniqueOrThrow({ where: { id }, include: INCLUDE_LANC }));
   }
 
   async estornar(id: string) {
     const l = await this.prisma.lancamento.findUnique({ where: { id } });
     if (!l) throw new NotFoundException('Lançamento não encontrado');
     if (l.status !== 'pago') throw new BadRequestException('Só é possível estornar lançamento baixado');
-    return this.fmt(await this.prisma.lancamento.update({ where: { id }, data: { status: 'aberto', pagoEm: null, valorPago: null }, include: INCLUDE_LANC }));
+    const { count } = await this.prisma.lancamento.updateMany({ where: { id, status: 'pago' }, data: { status: 'aberto', pagoEm: null, valorPago: null } });
+    if (count === 0) throw new BadRequestException('Este lançamento já foi alterado por outra pessoa. Atualize a tela.');
+    return this.fmt(await this.prisma.lancamento.findUniqueOrThrow({ where: { id }, include: INCLUDE_LANC }));
   }
 
   async cancelar(id: string) {
     const l = await this.prisma.lancamento.findUnique({ where: { id } });
     if (!l) throw new NotFoundException('Lançamento não encontrado');
     if (l.status === 'pago') throw new BadRequestException('Lançamento baixado: estorne a baixa antes de cancelar');
-    return this.fmt(await this.prisma.lancamento.update({ where: { id }, data: { status: l.status === 'cancelado' ? 'aberto' : 'cancelado' }, include: INCLUDE_LANC }));
+    const { count } = await this.prisma.lancamento.updateMany({ where: { id, status: l.status }, data: { status: l.status === 'cancelado' ? 'aberto' : 'cancelado' } });
+    if (count === 0) throw new BadRequestException('Este lançamento já foi alterado por outra pessoa. Atualize a tela.');
+    return this.fmt(await this.prisma.lancamento.findUniqueOrThrow({ where: { id }, include: INCLUDE_LANC }));
   }
 
   async excluir(id: string) {
@@ -371,6 +376,10 @@ export class FinanceiroService {
     const rotulo = `Orçamento #${String(orc.numero).padStart(4, '0')} — ${orc.titulo}`.slice(0, 240);
 
     const criados = await this.prisma.$transaction(async (tx) => {
+      // Trava por orçamento e confere de novo dentro dela: duas requisições simultâneas não duplicam as parcelas
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'receber:' + orcamentoId}))`;
+      if ((await tx.lancamento.count({ where: { orcamentoId, status: { not: 'cancelado' } } })) > 0)
+        throw new BadRequestException('Este orçamento já tem contas a receber geradas');
       const out: Prisma.LancamentoGetPayload<{ include: typeof INCLUDE_LANC }>[] = [];
       for (let i = 0; i < base.length; i++) {
         out.push(await tx.lancamento.create({

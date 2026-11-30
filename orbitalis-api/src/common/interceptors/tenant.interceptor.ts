@@ -1,5 +1,6 @@
 import {
   CallHandler,
+  ForbiddenException,
   ExecutionContext,
   Injectable,
   NestInterceptor,
@@ -14,8 +15,10 @@ export class TenantInterceptor implements NestInterceptor {
       | { empresaId?: string }
       | undefined;
 
-    const empresaId = user?.empresaId;
-    if (!empresaId) return next.handle();
+    // Rota pública (sem usuário): segue sem empresa. Usuário autenticado sem empresa nunca roda sem filtro.
+    if (!user) return next.handle();
+    const empresaId = user.empresaId;
+    if (!empresaId) throw new ForbiddenException('Usuário sem empresa vinculada');
 
     return new Observable((subscriber) => {
       runWithTenant(empresaId, () => {

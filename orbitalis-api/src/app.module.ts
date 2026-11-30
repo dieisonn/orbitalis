@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
-import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { RateLimitGuard } from './common/guards/rate-limit.guard';
 import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter';
 import { TenantInterceptor } from './common/interceptors/tenant.interceptor';
 import { AuditoriaInterceptor } from './common/interceptors/auditoria.interceptor';
@@ -41,6 +42,7 @@ import { OnboardingModule } from './modules/onboarding/onboarding.module';
   controllers: [HealthController],
   providers: [
     { provide: APP_FILTER, useClass: PrismaExceptionFilter },
+    { provide: APP_GUARD, useClass: RateLimitGuard },
     { provide: APP_INTERCEPTOR, useClass: TenantInterceptor },
     { provide: APP_INTERCEPTOR, useClass: AuditoriaInterceptor },
   ],

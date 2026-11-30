@@ -63,6 +63,11 @@ export class AuthService {
       });
     }
 
+    const emp = usuario.empresaId
+      ? await this.prisma.empresa.findUnique({ where: { id: usuario.empresaId }, select: { ativo: true } })
+      : null;
+    if (!emp?.ativo) throw new UnauthorizedException('Conta da empresa suspensa. Fale com o suporte do Orbitalis.');
+
     // Cliente excluído (soft delete) perde o acesso ao portal
     if (usuario.tipo === UsuarioTipo.cliente) {
       const ativo = await this.prisma.cliente.findFirst({

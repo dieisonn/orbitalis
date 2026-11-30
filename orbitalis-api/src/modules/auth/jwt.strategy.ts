@@ -22,30 +22,36 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
+  // Cache curto: evita 2 consultas por requisição sem deixar uma conta desativada valendo por mais que alguns segundos
+  private readonly cache = new Map<string, { ate: number; v: { id: string; email: string; role: string; empresaId?: string; permissoes: string[] | null } }>();
+
   async validate(payload: JwtPayload) {
     if (!payload.sub) throw new UnauthorizedException();
 
-    // Tokens emitidos antes do isolamento por empresa não carregam empresaId:
-    // completa pelo cadastro do usuário para o filtro de tenant valer também para eles.
-    let empresaId = payload.empresaId;
-    if (!empresaId) {
-      const u = await this.prisma.usuario.findUnique({ where: { id: payload.sub }, select: { empresaId: true } });
-      empresaId = u?.empresaId ?? undefined;
-    }
+    const agora = Date.now();
+    const hit = this.cache.get(payload.sub);
+    if (hit && hit.ate > agora) return hit.v;
 
-    // Equipe do escritório: o acesso por módulo vale na hora (mudar o perfil não espera o token expirar)
-    let permissoes: string[] | null = null;
-    if (payload.role === 'admin') {
-      const u = await this.prisma.usuario.findUnique({ where: { id: payload.sub }, select: { perfilAcesso: true, permissoes: true } });
-      permissoes = permissoesEfetivas(u?.perfilAcesso, u?.permissoes);
-    }
+    // A conta precisa continuar existindo (e a empresa ativa): excluir o usuário ou suspender a empresa
+    // derruba o acesso mesmo com token ainda dentro da validade. Papel e permissões vêm do banco, não do token.
+    const u = await this.prisma.usuario.findUnique({
+      where: { id: payload.sub },
+      select: { email: true, tipo: true, empresaId: true, perfilAcesso: true, permissoes: true },
+    });
+    if (!u || !u.empresaId) throw new UnauthorizedException();
+    const empresa = await this.prisma.empresa.findUnique({ where: { id: u.empresaId }, select: { ativo: true } });
+    if (!empresa?.ativo) throw new UnauthorizedException('Conta da empresa suspensa. Fale com o suporte do Orbitalis.');
 
-    return {
+    const v = {
       id: payload.sub,
-      email: payload.email,
-      role: payload.role,
-      empresaId,
-      permissoes,
+      email: u.email,
+      role: u.tipo as string,
+      empresaId: u.empresaId,
+      // Equipe do escritório: o acesso por módulo vale na hora (mudar o perfil não espera o token expirar)
+      permissoes: u.tipo === 'admin' ? permissoesEfetivas(u.perfilAcesso, u.permissoes) : null,
     };
+    this.cache.set(payload.sub, { ate: agora + 15_000, v });
+    if (this.cache.size > 5000) for (const [k, c] of this.cache) if (c.ate <= agora) this.cache.delete(k);
+    return v;
   }
 }

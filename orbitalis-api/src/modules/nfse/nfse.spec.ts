@@ -164,3 +164,21 @@ describe('certificado e assinatura', () => {
     expect(pdf.length).toBeGreaterThan(2000);
   });
 });
+
+describe('criptografia do certificado: chave própria', () => {
+  it('lê o que foi gravado só com JWT_SECRET depois de ligar FISCAL_CHAVE_CRIPTO, e grava com a nova', () => {
+    const antes = process.env.FISCAL_CHAVE_CRIPTO;
+    delete process.env.FISCAL_CHAVE_CRIPTO;
+    process.env.JWT_SECRET = process.env.JWT_SECRET || 'segredo-de-teste';
+    const dado = Buffer.from('pfx-de-teste');
+    const antigo = cifrar(dado);
+    process.env.FISCAL_CHAVE_CRIPTO = 'chave-propria-de-teste';
+    expect(decifrar(antigo).equals(dado)).toBe(true);
+    const novo = cifrar(dado);
+    delete process.env.JWT_SECRET;
+    expect(decifrar(novo).equals(dado)).toBe(true); // independe do JWT_SECRET
+    process.env.JWT_SECRET = 'segredo-de-teste';
+    if (antes === undefined) delete process.env.FISCAL_CHAVE_CRIPTO; else process.env.FISCAL_CHAVE_CRIPTO = antes;
+  });
+});
+
