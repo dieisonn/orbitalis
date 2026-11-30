@@ -26,7 +26,14 @@ export class OrcamentosController {
   listar(
     @Query('clienteId') clienteId?: string,
     @Query('status') status?: OrcamentoStatus,
+    @Query('q') q?: string,
+    @Query('pagina') pagina?: string,
+    @Query('limite') limite?: string,
+    @Query('ordem') ordem?: string,
+    @Query('dir') dir?: string,
   ) {
+    // com `limite` devolve { itens, total, pagina, limite }; sem ele, a lista (até 1.000) para uso interno
+    if (limite) return this.svc.listarPaginado({ q, status, clienteId }, Number(pagina) || 1, Number(limite), ordem, dir);
     return this.svc.listar(clienteId, status);
   }
 

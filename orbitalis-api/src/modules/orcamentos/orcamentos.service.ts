@@ -85,6 +85,60 @@ export class OrcamentosService {
     }));
   }
 
+  /**
+   * Lista paginada no banco, com busca (número, título, cliente), filtro de status e ordenação.
+   * Só o total (valor) não existe como coluna: ordenar por ele carrega até 5.000 propostas do filtro e ordena em memória.
+   */
+  async listarPaginado(f: { q?: string; status?: OrcamentoStatus; clienteId?: string }, pagina: number, limite: number, ordem?: string, dir?: string) {
+    const lim = Math.min(Math.max(Math.floor(limite) || 50, 10), 200);
+    const pag = Math.max(Math.floor(pagina) || 1, 1);
+    const q = f.q?.trim();
+    const num = q && /^#?\d{1,9}$/.test(q) ? Number(q.replace('#', '')) : null;
+    const where: Prisma.OrcamentoWhereInput = {
+      ...(f.clienteId ? { clienteId: f.clienteId } : {}),
+      ...(f.status && Object.values(OrcamentoStatus).includes(f.status) ? { status: f.status } : {}),
+      ...(q
+        ? {
+            OR: [
+              ...(num !== null ? [{ numero: num }] : []),
+              { titulo: { contains: q, mode: 'insensitive' as const } },
+              { cliente: { OR: [{ razaoSocial: { contains: q, mode: 'insensitive' as const } }, { nomeFantasia: { contains: q, mode: 'insensitive' as const } }] } },
+            ],
+          }
+        : {}),
+    };
+    const sentido: Prisma.SortOrder = dir === 'asc' ? 'asc' : 'desc';
+    const include = {
+      cliente: { select: { id: true, razaoSocial: true, nomeFantasia: true } },
+      ordemServico: { select: { id: true, numero: true } },
+      itens: { select: { quantidade: true, precoUnitario: true } },
+    } satisfies Prisma.OrcamentoInclude;
+    const comTotal = (lista: Array<Prisma.OrcamentoGetPayload<{ include: typeof include }>>) =>
+      lista.map(({ itens, ...o }) => ({
+        ...o,
+        _count: { itens: itens.length },
+        total: calcularTotais(itens, o.descontoTipo, Number(o.desconto), Number(o.frete)).total,
+      }));
+
+    if (ordem === 'total') {
+      const todos = comTotal(await this.prisma.orcamento.findMany({ where, include, orderBy: { criadoEm: 'desc' }, take: 5000 }));
+      todos.sort((a, b) => (sentido === 'asc' ? 1 : -1) * (a.total - b.total) || b.numero - a.numero);
+      return { itens: todos.slice((pag - 1) * lim, pag * lim), total: todos.length, pagina: pag, limite: lim };
+    }
+    const orderBy: Prisma.OrcamentoOrderByWithRelationInput[] =
+      ordem === 'titulo' ? [{ titulo: sentido }, { numero: 'desc' }]
+      : ordem === 'cliente' ? [{ cliente: { razaoSocial: sentido } }, { numero: 'desc' }]
+      : ordem === 'itens' ? [{ itens: { _count: sentido } }, { numero: 'desc' }]
+      : ordem === 'data' ? [{ criadoEm: sentido }]
+      : ordem === 'status' ? [{ status: sentido }, { numero: 'desc' }]
+      : [{ numero: ordem === 'numero' ? sentido : 'desc' }];
+    const [total, lista] = await Promise.all([
+      this.prisma.orcamento.count({ where }),
+      this.prisma.orcamento.findMany({ where, include, orderBy, skip: (pag - 1) * lim, take: lim }),
+    ]);
+    return { itens: comTotal(lista), total, pagina: pag, limite: lim };
+  }
+
   async buscarPorId(id: string) {
     const orc = await this.prisma.orcamento.findUnique({
       where: { id },

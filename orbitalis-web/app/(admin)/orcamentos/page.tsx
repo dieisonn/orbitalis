@@ -4,7 +4,9 @@ import { Plus, FileText } from 'lucide-react'
 import { ThOrdenavel } from '@/components/ui/th-ordenavel'
 import { STATUS_COLOR, STATUS_LABEL as BASE_LABEL } from '@/lib/orcamento'
 import { AcoesLinhaOrcamento } from './acoes-linha'
-import { lerOrdem, ordenarLista, type Ordem } from '@/lib/ordenacao'
+import { lerOrdem, type Ordem } from '@/lib/ordenacao'
+import { lerPaginacao } from '@/lib/paginacao'
+import { Paginacao } from '@/components/ui/paginacao'
 
 type Orcamento = {
   id: string
@@ -22,26 +24,27 @@ type Orcamento = {
 const STATUS_LABEL = { ...BASE_LABEL, enviado: 'Enviado' } as Record<string, string>
 
 const PADRAO_ORDEM: Ordem = { ordem: 'numero', dir: 'desc' }
-const CAMPOS = {
-  numero: (o: Orcamento) => o.numero,
-  titulo: (o: Orcamento) => o.titulo,
-  cliente: (o: Orcamento) => o.cliente.nomeFantasia ?? o.cliente.razaoSocial,
-  itens: (o: Orcamento) => o._count.itens,
-  total: (o: Orcamento) => Number(o.total),
-  data: (o: Orcamento) => new Date(o.criadoEm),
-  status: (o: Orcamento) => STATUS_LABEL[o.status],
-}
+const CAMPOS = ['numero', 'titulo', 'cliente', 'itens', 'total', 'data', 'status']
 
-export default async function OrcamentosPage({ searchParams }: { searchParams: Promise<{ ordem?: string; dir?: string }> }) {
-  const ordem = lerOrdem(await searchParams, Object.keys(CAMPOS), PADRAO_ORDEM)
-  const orcamentos = ordenarLista(await api.get<Orcamento[]>('/orcamentos').catch(() => [] as Orcamento[]), ordem, CAMPOS)
+export default async function OrcamentosPage({ searchParams }: { searchParams: Promise<{ ordem?: string; dir?: string; q?: string; status?: string; pagina?: string; limite?: string }> }) {
+  const sp = await searchParams
+  const ordem = lerOrdem(sp, CAMPOS, PADRAO_ORDEM)
+  const { pagina, limite } = lerPaginacao(sp.pagina, sp.limite)
+  const q = (sp.q ?? '').trim()
+  const status = sp.status && STATUS_LABEL[sp.status] ? sp.status : ''
+  const qs = new URLSearchParams({ pagina: String(pagina), limite: String(limite), ordem: ordem.ordem, dir: ordem.dir })
+  if (q) qs.set('q', q)
+  if (status) qs.set('status', status)
+  const resp = await api.get<{ itens: Orcamento[]; total: number }>(`/orcamentos?${qs}`).catch(() => ({ itens: [] as Orcamento[], total: 0 }))
+  const orcamentos = resp.itens
+  const filtrando = !!(q || status)
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-semibold text-gray-900">Orçamentos</h1>
-          <p className="text-sm text-gray-500 mt-0.5">{orcamentos.length} proposta{orcamentos.length !== 1 ? 's' : ''}</p>
+          <p className="text-sm text-gray-500 mt-0.5">{resp.total} proposta{resp.total !== 1 ? 's' : ''}{filtrando ? ' encontradas' : ''}</p>
         </div>
         <Link
           href="/orcamentos/novo"
@@ -52,11 +55,25 @@ export default async function OrcamentosPage({ searchParams }: { searchParams: P
         </Link>
       </div>
 
+      <form method="get" className="flex flex-wrap items-center gap-2">
+        <input type="search" name="q" defaultValue={q} placeholder="Buscar por número, título ou cliente" aria-label="Buscar orçamentos"
+          className="flex-1 min-w-[220px] px-3 py-2 text-sm border border-border rounded-lg bg-white" />
+        <select name="status" defaultValue={status} aria-label="Filtrar por status" className="px-3 py-2 text-sm border border-border rounded-lg bg-white">
+          <option value="">Todos os status</option>
+          {Object.entries(STATUS_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
+        <input type="hidden" name="ordem" value={ordem.ordem} />
+        <input type="hidden" name="dir" value={ordem.dir} />
+        <input type="hidden" name="limite" value={limite} />
+        <button className="px-4 py-2 text-sm font-medium border border-border rounded-lg bg-white hover:bg-surface">Filtrar</button>
+        {filtrando && <Link href="/orcamentos" className="text-sm text-gray-500 hover:underline">Limpar</Link>}
+      </form>
+
       {orcamentos.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 text-center">
           <FileText size={40} className="text-gray-400 mb-3" />
-          <p className="text-sm font-medium text-gray-500">Nenhum orçamento criado</p>
-          <p className="text-xs text-gray-400 mt-1">Crie o primeiro para enviar ao cliente</p>
+          <p className="text-sm font-medium text-gray-500">{filtrando ? 'Nenhum orçamento encontrado' : 'Nenhum orçamento criado'}</p>
+          <p className="text-xs text-gray-400 mt-1">{filtrando ? 'Tente outro termo ou limpe os filtros' : 'Crie o primeiro para enviar ao cliente'}</p>
         </div>
       ) : (
         <div className="bg-white border border-border rounded-lg overflow-hidden">
@@ -112,6 +129,7 @@ export default async function OrcamentosPage({ searchParams }: { searchParams: P
               ))}
             </tbody>
           </table>
+          <Paginacao total={resp.total} pagina={pagina} limite={limite} />
         </div>
       )}
     </div>
