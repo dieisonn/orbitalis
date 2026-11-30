@@ -112,6 +112,15 @@ export class ConfiguracaoEmpresaService {
     const existing = await this.prisma.configuracaoEmpresa.findFirst();
 
     const updateData: any = { ...rest, ...local, ...textos };
+    // O logo só entra por arquivo (data URL). Um link antigo já gravado continua valendo até ser trocado ou removido.
+    if (rest.logoUrl !== undefined) {
+      const logo = (rest.logoUrl ?? '').trim();
+      if (logo && !/^data:image\/(png|jpe?g|webp|svg\+xml|gif);base64,/i.test(logo) && logo !== existing?.logoUrl) {
+        throw new BadRequestException('Envie o logo como arquivo (PNG, JPG, WebP ou SVG).');
+      }
+      if (logo.length > 1_500_000) throw new BadRequestException('O arquivo do logo ficou grande demais. Use uma imagem menor.');
+      updateData.logoUrl = logo || null;
+    }
     if (agrupamentoOsPadrao !== undefined) updateData.agrupamentoOsPadrao = agrupamentoOsPadrao;
     if (responsavelTecnicoId !== undefined) {
       updateData.responsavelTecnicoId = responsavelTecnicoId || null;

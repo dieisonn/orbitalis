@@ -17,7 +17,7 @@ export async function salvarConfiguracao(
     await api.patch('/configuracao', {
       nomeEmpresa,
       nomeFantasia: nomeFantasia || undefined,
-      logoUrl: logoUrl || undefined,
+      logoUrl,
       corPrimaria: corPrimaria || undefined,
       cnpj: cnpj || undefined,
       telefone: telefone || undefined,
