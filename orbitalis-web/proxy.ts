@@ -42,6 +42,9 @@ export function proxy(request: NextRequest) {
   // Sem token → login
   if (!token) return NextResponse.redirect(new URL('/login', request.url))
 
+  // Assinatura vencida: todo perfil precisa conseguir chegar à tela de cobrança
+  if (pathname.startsWith('/assinatura')) return NextResponse.next()
+
   // Cliente tentando acessar rotas de admin ou técnico → seu portal
   if (role === 'cliente' && (
     ADMIN_ONLY.some((p) => pathname.startsWith(p)) ||

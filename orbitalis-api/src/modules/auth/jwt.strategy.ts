@@ -4,6 +4,7 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { getJwtSecret } from '../../common/jwt-secret';
 import { PrismaService } from '../../prisma/prisma.service';
 import { permissoesEfetivas } from '../../common/modulos';
+import { assinaturaBloqueada, type AssinaturaStatus } from '../cobranca/assinatura';
 
 export interface JwtPayload {
   sub: string;
@@ -23,7 +24,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   // Cache curto: evita 2 consultas por requisição sem deixar uma conta desativada valendo por mais que alguns segundos
-  private readonly cache = new Map<string, { ate: number; v: { id: string; email: string; role: string; empresaId?: string; permissoes: string[] | null } }>();
+  private readonly cache = new Map<string, { ate: number; v: { id: string; email: string; role: string; empresaId?: string; permissoes: string[] | null; assinaturaBloqueada: boolean } }>();
 
   async validate(payload: JwtPayload) {
     if (!payload.sub) throw new UnauthorizedException();
@@ -39,7 +40,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       select: { email: true, tipo: true, empresaId: true, perfilAcesso: true, permissoes: true },
     });
     if (!u || !u.empresaId) throw new UnauthorizedException();
-    const empresa = await this.prisma.empresa.findUnique({ where: { id: u.empresaId }, select: { ativo: true } });
+    const empresa = await this.prisma.empresa.findUnique({ where: { id: u.empresaId }, select: { ativo: true, assinaturaStatus: true, acessoAte: true } });
     if (!empresa?.ativo) throw new UnauthorizedException('Conta da empresa suspensa. Fale com o suporte do Orbitalis.');
 
     const v = {
@@ -47,6 +48,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       email: u.email,
       role: u.tipo as string,
       empresaId: u.empresaId,
+      // Assinatura do Orbitalis vencida: só as rotas de cobrança respondem (ver TenantInterceptor)
+      assinaturaBloqueada: assinaturaBloqueada({ status: empresa.assinaturaStatus as AssinaturaStatus, acessoAte: empresa.acessoAte }),
       // Equipe do escritório: o acesso por módulo vale na hora (mudar o perfil não espera o token expirar)
       permissoes: u.tipo === 'admin' ? permissoesEfetivas(u.perfilAcesso, u.permissoes) : null,
     };

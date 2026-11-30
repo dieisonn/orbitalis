@@ -27,6 +27,9 @@ async function apiFetch<T>(
   // Sessão vencida, usuário excluído ou empresa suspensa: limpa os cookies e volta ao login (evita tela de erro)
   if (res.status === 401 && token && !path.startsWith('/auth/')) redirect('/api/sessao-expirada')
 
+  // Assinatura do Orbitalis vencida: leva à tela de cobrança (a API só libera /cobranca)
+  if (res.status === 402 && token && !path.startsWith('/cobranca')) redirect('/assinatura')
+
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
     const msg = Array.isArray(body.message) ? body.message[0] : (body.message ?? `API error ${res.status}`)

@@ -4,6 +4,7 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { fimDoTrial } from '../cobranca/assinatura';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { UsuarioTipo } from '@prisma/client';
@@ -177,6 +178,9 @@ export class AuthService {
         slug: dto.slug,
         nomeEmpresa: dto.nomeEmpresa,
         plano: 'basico',
+        // Cadastro novo entra em teste grátis; depois precisa assinar (ver módulo cobranca)
+        assinaturaStatus: 'trial',
+        acessoAte: fimDoTrial(),
       },
     });
 

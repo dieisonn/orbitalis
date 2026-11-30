@@ -1,4 +1,5 @@
 import { RateLimit } from '../../common/guards/rate-limit.guard';
+import { PermiteSemAssinatura } from '../../common/decorators/assinatura.decorator';
 import { Body, Controller, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser, AuthUser } from '../../common/decorators/current-user.decorator';
@@ -21,6 +22,7 @@ export class AuthController {
 
   // POST /api/v1/auth/trocar-senha — quem está logado troca a própria senha
   @Post('trocar-senha')
+  @PermiteSemAssinatura()
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
   trocarSenha(@CurrentUser() user: AuthUser, @Body() dto: TrocarSenhaDto) {
