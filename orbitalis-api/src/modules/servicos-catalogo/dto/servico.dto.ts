@@ -1,5 +1,6 @@
 import { SelecaoSimplesDto } from '../../../common/dto/selecao.dto';
-import { IsBoolean, IsIn, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { IsBoolean, IsIn, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
 
 class CamposServico {
   @IsOptional() @IsString() @MaxLength(5000) descricao?: string;
@@ -10,6 +11,8 @@ class CamposServico {
   @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(100) comissaoPercentual?: number;
   @IsOptional() @IsString() @MaxLength(120) atividadeServico?: string;
   @IsOptional() @IsString() @MaxLength(20) nbs?: string;
+  /** Código de tributação nacional da NFS-e (cTribNac, 6 dígitos) */
+  @IsOptional() @Transform(({ value }) => (value === '' ? null : value)) @Matches(/^\d{6}$/, { message: 'Código de tributação nacional: 6 dígitos' }) codTribNac?: string | null;
   // null/'' = sem vínculo com tipo de serviço da agenda
   @ValidateIf((_, v) => v !== undefined && v !== null && v !== '') @IsUUID() tipoServicoId?: string | null;
 }

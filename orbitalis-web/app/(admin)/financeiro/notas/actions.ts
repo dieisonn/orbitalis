@@ -1,0 +1,42 @@
+'use server'
+
+import { revalidatePath } from 'next/cache'
+import { api } from '@/lib/api'
+import type { NotaFiscal } from '@/lib/nfse'
+
+const msg = (e: unknown) => (e instanceof Error ? e.message : 'Não foi possível concluir')
+const atualizar = () => { revalidatePath('/financeiro', 'layout'); revalidatePath('/orcamentos', 'layout') }
+
+export type DadosNota = {
+  clienteId: string; orcamentoId?: string; descricao: string; valor: number; codTribNac: string; nbs?: string; competencia?: string
+}
+export type ResultadoNota = { ok: true; nota: NotaFiscal } | { ok: false; erro: string; nota?: NotaFiscal }
+
+/** Cria a nota e já envia ao governo. Se o envio falhar, a nota fica salva para tentar de novo. */
+export async function emitirNota(d: DadosNota): Promise<ResultadoNota> {
+  let nota: NotaFiscal
+  try { nota = await api.post<NotaFiscal>('/notas-fiscais', d) } catch (e) { return { ok: false, erro: msg(e) } }
+  return reenviarNota(nota.id)
+}
+
+export async function reenviarNota(id: string): Promise<ResultadoNota> {
+  try {
+    const nota = await api.post<NotaFiscal>(`/notas-fiscais/${id}/emitir`, {})
+    atualizar()
+    if (nota.status === 'rejeitada') return { ok: false, erro: 'O governo rejeitou a nota. Veja o motivo na lista.', nota }
+    return { ok: true, nota }
+  } catch (e) { atualizar(); return { ok: false, erro: msg(e) } }
+}
+
+export async function cancelarNota(id: string, motivo: string, codigo: '1' | '2' | '9'): Promise<ResultadoNota> {
+  try {
+    const nota = await api.post<NotaFiscal>(`/notas-fiscais/${id}/cancelar`, { motivo, codigo })
+    atualizar()
+    if (nota.status !== 'cancelada') return { ok: false, erro: 'O governo não aceitou o cancelamento. Veja o motivo na nota.', nota }
+    return { ok: true, nota }
+  } catch (e) { return { ok: false, erro: msg(e) } }
+}
+
+export async function excluirNota(id: string): Promise<{ ok: true } | { ok: false; erro: string }> {
+  try { await api.delete(`/notas-fiscais/${id}`); atualizar(); return { ok: true } } catch (e) { return { ok: false, erro: msg(e) } }
+}

@@ -13,7 +13,7 @@ import { brl, UNIDADES, type ServicoCatalogo } from '@/lib/suprimentos'
 import { salvarServico, excluirServico, alternarServico, executarLoteServicos, type AcaoLoteServico, type DadosServico } from './actions'
 
 type Tipo = { id: string; sigla: string; nome: string }
-const VAZIO: DadosServico = { nome: '', descricao: '', unidade: 'un', valor: 0, tipoServicoId: '', codigo: '', valorCusto: 0, comissaoPercentual: 0, atividadeServico: '', nbs: '' }
+const VAZIO: DadosServico = { nome: '', descricao: '', unidade: 'un', valor: 0, tipoServicoId: '', codigo: '', valorCusto: 0, comissaoPercentual: 0, atividadeServico: '', nbs: '', codTribNac: '' }
 
 const CAMPOS_ORDEM = ['nome', 'tipo', 'valor']
 const PADRAO_ORDEM: Ordem = { ordem: 'nome', dir: 'asc' }
@@ -57,7 +57,7 @@ export function ServicosCatalogoClient({ servicos, total, pagina, limite, tipos,
     router.push(`/catalogo-servicos${p.size ? `?${p}` : ''}`)
   }
   function abrir(s?: ServicoCatalogo) {
-    setForm(s ? { nome: s.nome, descricao: s.descricao ?? '', unidade: s.unidade, valor: Number(s.valor), tipoServicoId: s.tipoServicoId ?? '', codigo: s.codigo ?? '', valorCusto: Number(s.valorCusto ?? 0), comissaoPercentual: Number(s.comissaoPercentual ?? 0), atividadeServico: s.atividadeServico ?? '', nbs: s.nbs ?? '' } : VAZIO)
+    setForm(s ? { nome: s.nome, descricao: s.descricao ?? '', unidade: s.unidade, valor: Number(s.valor), tipoServicoId: s.tipoServicoId ?? '', codigo: s.codigo ?? '', valorCusto: Number(s.valorCusto ?? 0), comissaoPercentual: Number(s.comissaoPercentual ?? 0), atividadeServico: s.atividadeServico ?? '', nbs: s.nbs ?? '', codTribNac: s.codTribNac ?? '' } : VAZIO)
     setErro(null); setModal({ id: s?.id ?? null })
   }
   function salvar() {
@@ -170,6 +170,7 @@ export function ServicosCatalogoClient({ servicos, total, pagina, limite, tipos,
             <Campo rotulo="Valor de custo (R$)" className="sm:col-span-2"><input type="number" min="0" step="0.01" value={form.valorCusto || ''} onChange={(e) => setForm({ ...form, valorCusto: e.target.value === '' ? 0 : Number(e.target.value) })} className={inputCls} /></Campo>
             <Campo rotulo="Comissão (%)" className="sm:col-span-2"><input type="number" min="0" max="100" step="0.01" value={form.comissaoPercentual || ''} onChange={(e) => setForm({ ...form, comissaoPercentual: e.target.value === '' ? 0 : Number(e.target.value) })} className={inputCls} /></Campo>
             <Campo rotulo="NBS" className="sm:col-span-2"><input value={form.nbs} onChange={(e) => setForm({ ...form, nbs: e.target.value })} className={inputCls} maxLength={20} /></Campo>
+            <Campo rotulo="Código de tributação nacional (NFS-e)" dica="6 dígitos, ex.: 140101. Usado ao emitir a nota." className="sm:col-span-2"><input inputMode="numeric" value={form.codTribNac} onChange={(e) => setForm({ ...form, codTribNac: e.target.value.replace(/\D/g, '').slice(0, 6) })} className={inputCls} maxLength={6} /></Campo>
             <Campo rotulo="Valor de venda (R$)" className="sm:col-span-3"><input type="number" min="0" step="0.01" value={form.valor || ''} onChange={(e) => setForm({ ...form, valor: e.target.value === '' ? 0 : Number(e.target.value) })} className={inputCls} /></Campo>
             <Campo rotulo="Unidade" className="sm:col-span-3">
               <select value={form.unidade} onChange={(e) => setForm({ ...form, unidade: e.target.value })} className={inputCls}>

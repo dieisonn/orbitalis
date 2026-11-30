@@ -3,6 +3,8 @@ import { ConfiguracaoForm } from './form'
 import { ResponsavelTecnicoCard } from './responsavel-tecnico-card'
 import { ConfiabilidadeCard } from './confiabilidade-card'
 import { NumeracaoCard, type Numeracao } from './numeracao-card'
+import { FiscalCard } from './fiscal-card'
+import type { ConfigFiscal } from '@/lib/nfse'
 
 type Config = {
   nomeEmpresa: string
@@ -39,6 +41,7 @@ export default async function ConfiguracoesPage({
   }
   let tecnicos: Tecnico[] = []
   let numeracoes: Numeracao[] = []
+  let fiscal: ConfigFiscal | null = null
   try {
     [config] = await Promise.all([
       api.get<Config>('/configuracao'),
@@ -46,6 +49,7 @@ export default async function ConfiguracoesPage({
     const tecnicosRes = await api.get<{ data: Tecnico[] }>('/usuarios/tecnicos?perPage=1000').catch(() => ({ data: [] as Tecnico[] }))
     tecnicos = tecnicosRes.data
     numeracoes = await api.get<Numeracao[]>('/configuracao/numeracao').catch(() => [] as Numeracao[])
+    fiscal = await api.get<ConfigFiscal>('/fiscal/config').catch(() => null)
   } catch { /* usa padrão */ }
 
   return (
@@ -66,6 +70,8 @@ export default async function ConfiguracoesPage({
         responsavelTecnicoId={config.responsavelTecnicoId ?? null}
         responsavelTecnico={config.responsavelTecnico ?? null}
       />
+
+      {fiscal && <FiscalCard config={fiscal} />}
 
       {numeracoes.length > 0 && <NumeracaoCard numeracoes={numeracoes} />}
 

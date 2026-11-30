@@ -3,6 +3,8 @@ import { notFound } from 'next/navigation'
 import { api } from '@/lib/api'
 import { FileText, ExternalLink, Printer } from 'lucide-react'
 import { ReceberPanel } from './receber-panel'
+import { NfsePanel } from './nfse-panel'
+import type { NotaFiscal, SugestaoNota } from '@/lib/nfse'
 import { OrcamentoActions, GerarOsPanel, StatusSelect, AnexosPanel } from './actions'
 import { STATUS_COLOR, STATUS_LABEL, fmtData, type OrcamentoCompleto } from '@/lib/orcamento'
 import { TIPO_OS_LABEL, type TipoOs } from '@/lib/checklist'
@@ -24,6 +26,14 @@ export default async function OrcamentoPage({ params, searchParams }: Props) {
   // Contas a receber do orçamento (oculto se o usuário não tem o módulo financeiro)
   const receber = orc.status === 'aprovado'
     ? await api.get<{ itens: any[] }>(`/financeiro/lancamentos?orcamentoId=${id}&status=todos&limite=100`).catch(() => null)
+    : null
+
+  // NFS-e do orçamento (oculto se o usuário não tem o módulo financeiro)
+  const nfse = orc.status === 'aprovado'
+    ? await Promise.all([
+        api.get<SugestaoNota>(`/notas-fiscais/sugestao/orcamento/${id}`),
+        api.get<{ itens: NotaFiscal[] }>(`/notas-fiscais?orcamentoId=${id}&limite=50`),
+      ]).then(([sugestao, r]) => ({ sugestao, notas: r.itens })).catch(() => null)
     : null
 
   // Orçamento aprovado sem O.S. (cliente com vários ambientes): admin escolhe o ambiente
@@ -110,6 +120,8 @@ export default async function OrcamentoPage({ params, searchParams }: Props) {
           )}
         </div>
       )}
+
+      {nfse && <NfsePanel orcamentoId={orc.id} clienteNome={nfse.sugestao.tomador.nome} sugestao={nfse.sugestao} notas={nfse.notas} />}
 
       {receber && <ReceberPanel orcamentoId={orc.id} lancamentos={receber.itens} />}
 

@@ -12,6 +12,7 @@ const TENANT_MODELS = new Set([
   'jornadaSemanal', 'jornadaAjuste',
   'fornecedor', 'produto', 'movimentoEstoque', 'servico', 'inventario', 'inventarioItem', 'markupRegra',
   'contaFinanceira', 'categoriaFinanceira', 'lancamento',
+  'configuracaoFiscal', 'notaFiscalServico',
 ]);
 
 // Operações em lote que aceitam where livre
@@ -50,6 +51,7 @@ const REFERENCIAS: Record<string, Record<string, string>> = {
   servico:                { tipoServicoId: 'tipoServico' },
   inventarioItem:         { inventarioId: 'inventario', produtoId: 'produto' },
   lancamento:             { contaId: 'contaFinanceira', categoriaId: 'categoriaFinanceira', clienteId: 'cliente', fornecedorId: 'fornecedor', orcamentoId: 'orcamento' },
+  notaFiscalServico:      { clienteId: 'cliente', orcamentoId: 'orcamento', ordemServicoId: 'ordemServico' },
   orcamento: {
     clienteId: 'cliente', ambienteId: 'ambiente', tipoServicoId: 'tipoServico',
     modeloChecklistId: 'modeloChecklist', ordemServicoId: 'ordemServico', criadoPorId: 'usuario',
@@ -61,7 +63,7 @@ const WRITE_OPS = new Set(['create', 'createMany', 'createManyAndReturn', 'updat
 // Modelos com numeração sequencial por empresa → nome do contador
 const NUMERADOS: Record<string, string> = {
   ordemServico: 'ordem_servico', orcamento: 'orcamento',
-  fornecedor: 'fornecedor', produto: 'produto', servico: 'servico', inventario: 'inventario', lancamento: 'lancamento',
+  fornecedor: 'fornecedor', produto: 'produto', servico: 'servico', inventario: 'inventario', lancamento: 'lancamento', notaFiscalServico: 'nota_fiscal',
 };
 
 type ProximoNumero = (empresaId: string, nome: string) => Promise<number>;

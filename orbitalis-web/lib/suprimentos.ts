@@ -35,7 +35,7 @@ export type ResumoEstoque = {
 export type ServicoCatalogo = {
   id: string; numero: number; nome: string; descricao: string | null; unidade: string
   valor: string | number; tipoServicoId: string | null; ativo: boolean
-  codigo?: string | null; valorCusto?: string | number; comissaoPercentual?: string | number; atividadeServico?: string | null; nbs?: string | null
+  codigo?: string | null; valorCusto?: string | number; comissaoPercentual?: string | number; atividadeServico?: string | null; nbs?: string | null; codTribNac?: string | null
 }
 
 export const UNIDADES = ['un', 'm', 'm²', 'kg', 'g', 'l', 'ml', 'cx', 'pç', 'par', 'jg', 'rolo', 'h', 'diária', 'visita', 'ponto']

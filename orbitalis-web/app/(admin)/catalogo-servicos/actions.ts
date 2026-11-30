@@ -4,13 +4,13 @@ import { revalidatePath } from 'next/cache'
 import { api } from '@/lib/api'
 import type { Resultado } from '@/lib/suprimentos'
 
-export type DadosServico = { nome: string; descricao: string; unidade: string; valor: number; tipoServicoId: string; codigo: string; valorCusto: number; comissaoPercentual: number; atividadeServico: string; nbs: string }
+export type DadosServico = { nome: string; descricao: string; unidade: string; valor: number; tipoServicoId: string; codigo: string; valorCusto: number; comissaoPercentual: number; atividadeServico: string; nbs: string; codTribNac: string }
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : 'Não foi possível concluir')
 
 export async function salvarServico(id: string | null, d: DadosServico): Promise<Resultado> {
   try {
-    const corpo = { nome: d.nome, descricao: d.descricao, unidade: d.unidade, valor: Number.isFinite(d.valor) ? d.valor : 0, tipoServicoId: d.tipoServicoId || null, codigo: d.codigo, valorCusto: Number.isFinite(d.valorCusto) ? d.valorCusto : 0, comissaoPercentual: Number.isFinite(d.comissaoPercentual) ? d.comissaoPercentual : 0, atividadeServico: d.atividadeServico, nbs: d.nbs }
+    const corpo = { nome: d.nome, descricao: d.descricao, unidade: d.unidade, valor: Number.isFinite(d.valor) ? d.valor : 0, tipoServicoId: d.tipoServicoId || null, codigo: d.codigo, valorCusto: Number.isFinite(d.valorCusto) ? d.valorCusto : 0, comissaoPercentual: Number.isFinite(d.comissaoPercentual) ? d.comissaoPercentual : 0, atividadeServico: d.atividadeServico, nbs: d.nbs, codTribNac: d.codTribNac }
     if (id) await api.patch(`/catalogo-servicos/${id}`, corpo)
     else await api.post('/catalogo-servicos', corpo)
     revalidatePath('/catalogo-servicos')
