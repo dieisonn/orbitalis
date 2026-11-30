@@ -171,8 +171,10 @@ export class OrcamentosService {
   /** Dados públicos da empresa dona do orçamento (nome, contato e logo) para a página de aprovação e o PDF. */
   private async empresaDoOrcamento(empresaId: string | null) {
     const cfg = empresaId ? await this.prisma.configuracaoEmpresa.findFirst({ where: { empresaId } }) : await this.prisma.configuracaoEmpresa.findFirst();
+    // Empresa que ainda não preencheu Configurações: usa o nome do cadastro (nunca um "Empresa" genérico)
+    const cadastro = cfg?.nomeEmpresa || !empresaId ? null : await this.prisma.empresa.findUnique({ where: { id: empresaId }, select: { nomeEmpresa: true, nomeFantasia: true } });
     return {
-      nome: cfg?.nomeEmpresa ?? 'Empresa', fantasia: cfg?.nomeFantasia ?? null, cnpj: cfg?.cnpj ?? null, telefone: cfg?.telefone ?? null,
+      nome: cfg?.nomeEmpresa ?? cadastro?.nomeEmpresa ?? 'Empresa', fantasia: cfg?.nomeFantasia ?? cadastro?.nomeFantasia ?? null, cnpj: cfg?.cnpj ?? null, telefone: cfg?.telefone ?? null,
       email: cfg?.email ?? null, site: cfg?.site ?? null, endereco: cfg?.endereco ?? null, cidade: cfg?.cidade ?? null, uf: cfg?.uf ?? null,
       logoUrl: cfg?.logoUrl ?? null, corPrimaria: cfg?.corPrimaria ?? null,
     };
