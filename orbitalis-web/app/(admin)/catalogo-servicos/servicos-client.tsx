@@ -1,5 +1,6 @@
 'use client'
 
+import { CodigoSugestao } from '@/components/ui/codigo-sugestao'
 import { useState, useTransition } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Plus, Pencil, Trash2, Search, Loader2 } from 'lucide-react'
@@ -170,7 +171,7 @@ export function ServicosCatalogoClient({ servicos, total, pagina, limite, tipos,
             <Campo rotulo="Valor de custo (R$)" className="sm:col-span-2"><input type="number" min="0" step="0.01" value={form.valorCusto || ''} onChange={(e) => setForm({ ...form, valorCusto: e.target.value === '' ? 0 : Number(e.target.value) })} className={inputCls} /></Campo>
             <Campo rotulo="Comissão (%)" className="sm:col-span-2"><input type="number" min="0" max="100" step="0.01" value={form.comissaoPercentual || ''} onChange={(e) => setForm({ ...form, comissaoPercentual: e.target.value === '' ? 0 : Number(e.target.value) })} className={inputCls} /></Campo>
             <Campo rotulo="NBS" className="sm:col-span-2"><input value={form.nbs} onChange={(e) => setForm({ ...form, nbs: e.target.value })} className={inputCls} maxLength={20} /></Campo>
-            <Campo rotulo="Código de tributação nacional (NFS-e)" dica="6 dígitos, ex.: 140101. Usado ao emitir a nota." className="sm:col-span-2"><input inputMode="numeric" value={form.codTribNac} onChange={(e) => setForm({ ...form, codTribNac: e.target.value.replace(/\D/g, '').slice(0, 6) })} className={inputCls} maxLength={6} /></Campo>
+            <Campo rotulo="Código de tributação nacional (NFS-e)" dica="Digite o número ou uma palavra (ex.: manutenção) e escolha na lista. Usado ao emitir a nota." className="sm:col-span-6"><CodigoSugestao lista="servico" value={form.codTribNac} onChange={(v) => setForm({ ...form, codTribNac: v })} /></Campo>
             <Campo rotulo="Valor de venda (R$)" className="sm:col-span-3"><input type="number" min="0" step="0.01" value={form.valor || ''} onChange={(e) => setForm({ ...form, valor: e.target.value === '' ? 0 : Number(e.target.value) })} className={inputCls} /></Campo>
             <Campo rotulo="Unidade" className="sm:col-span-3">
               <select value={form.unidade} onChange={(e) => setForm({ ...form, unidade: e.target.value })} className={inputCls}>

@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsDateString, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsBoolean, IsDateString, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 
 const vazioParaNull = ({ value }: { value: unknown }) => (value === '' ? null : value);
 
@@ -29,6 +29,11 @@ export class CriarNotaDto {
   @IsUUID() clienteId!: string;
   @IsOptional() @IsUUID() orcamentoId?: string;
   @IsOptional() @IsUUID() ordemServicoId?: string;
+  /** Tomador diferente do cadastro do cliente (outro CPF/CNPJ do mesmo cliente) ou cliente ainda sem documento */
+  @IsOptional() @Matches(/^\d{11}(\d{3})?$/, { message: 'CPF (11) ou CNPJ (14 dígitos), só números' }) tomadorDocumento?: string;
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(300) tomadorNome?: string;
+  /** Grava o CPF/CNPJ informado no cadastro do cliente (só se ele ainda não tiver um) */
+  @IsOptional() @IsBoolean() salvarDocumentoNoCliente?: boolean;
   @IsString() @MinLength(5) @MaxLength(2000) descricao!: string;
   @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.01) @Max(999_999_999.99) valor!: number;
   @Matches(/^\d{6}$/, { message: 'Código de tributação nacional: 6 dígitos' }) codTribNac!: string;

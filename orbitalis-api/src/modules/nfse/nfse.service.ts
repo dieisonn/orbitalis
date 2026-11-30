@@ -216,9 +216,15 @@ export class NfseService {
     const { cfg } = await this.carregarEmissor();
     const cliente = await this.prisma.cliente.findFirst({ where: { id: dto.clienteId, deletedAt: null } });
     if (!cliente) throw new NotFoundException('Cliente não encontrado');
-    const doc = apenasDigitos(cliente.documento);
+    const doc = apenasDigitos(dto.tomadorDocumento ?? cliente.documento);
     if (!(doc.length === 11 ? cpfValido(doc) : doc.length === 14 ? cnpjValido(doc) : false)) {
-      throw new BadRequestException('O cliente precisa ter um CPF ou CNPJ válido para receber NFS-e. Atualize o cadastro do cliente.');
+      throw new BadRequestException(doc ? 'CPF/CNPJ do tomador inválido.' : 'Informe o CPF ou CNPJ do tomador para emitir a NFS-e.');
+    }
+    // cliente sem documento: o que foi digitado aqui já vale no cadastro (se a pessoa quiser)
+    if (dto.salvarDocumentoNoCliente && !apenasDigitos(cliente.documento)) {
+      const dono = await this.prisma.cliente.findFirst({ where: { documento: doc, deletedAt: null, NOT: { id: cliente.id } }, select: { razaoSocial: true } });
+      if (dono) throw new ConflictException(`Esse CPF/CNPJ já está no cadastro de outro cliente (${dono.razaoSocial}).`);
+      await this.prisma.cliente.update({ where: { id: cliente.id }, data: { documento: doc } });
     }
     if (dto.orcamentoId) {
       const o = await this.prisma.orcamento.findFirst({ where: { id: dto.orcamentoId }, select: { clienteId: true } });
@@ -234,7 +240,7 @@ export class NfseService {
       data: {
         ambiente, serie: cfg.serie, nDps,
         clienteId: cliente.id, orcamentoId: dto.orcamentoId ?? null, ordemServicoId: dto.ordemServicoId ?? null,
-        tomadorDoc: doc, tomadorNome: (cliente.razaoSocial || '').slice(0, 300),
+        tomadorDoc: doc, tomadorNome: (dto.tomadorNome?.trim() || cliente.razaoSocial || '').slice(0, 300),
         tomadorEmail: cliente.email?.slice(0, 80) ?? null, tomadorTelefone: apenasDigitos(cliente.celular || cliente.telefone).slice(0, 20) || null,
         codTribNac: dto.codTribNac, nbs: dto.nbs ?? null, descricao: dto.descricao.trim(), valor: dto.valor,
         competencia: new Date(`${competencia}T00:00:00Z`), criadoPorId: usuarioId,

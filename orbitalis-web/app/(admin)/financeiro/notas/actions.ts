@@ -8,7 +8,7 @@ const msg = (e: unknown) => (e instanceof Error ? e.message : 'Não foi possíve
 const atualizar = () => { revalidatePath('/financeiro', 'layout'); revalidatePath('/orcamentos', 'layout') }
 
 export type DadosNota = {
-  clienteId: string; orcamentoId?: string; descricao: string; valor: number; codTribNac: string; nbs?: string; competencia?: string
+  clienteId: string; orcamentoId?: string; tomadorDocumento?: string; tomadorNome?: string; salvarDocumentoNoCliente?: boolean; descricao: string; valor: number; codTribNac: string; nbs?: string; competencia?: string
 }
 export type ResultadoNota = { ok: true; nota: NotaFiscal } | { ok: false; erro: string; nota?: NotaFiscal }
 

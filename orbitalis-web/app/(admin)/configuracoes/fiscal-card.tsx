@@ -1,4 +1,5 @@
 'use client'
+import { CodigoSugestao } from '@/components/ui/codigo-sugestao'
 import { useState, useTransition } from 'react'
 import { FileBadge } from 'lucide-react'
 import { dataBr } from '@/lib/financeiro'
@@ -82,8 +83,8 @@ export function FiscalCard({ config }: { config: ConfigFiscal }) {
         <Campo rotulo="Inscrição municipal" dica="Deixe vazio, a menos que o município tenha cadastrado a empresa no CNC."><input value={f.inscricaoMunicipal} onChange={(e) => set('inscricaoMunicipal', e.target.value)} className={inputCls} maxLength={20} /></Campo>
         <Campo rotulo="Série das notas" dica="Entre 1 e 49999 (a faixa da API). Quem vem de outro sistema pode manter a série que já usava."><input type="number" min={1} max={49999} value={f.serie} onChange={(e) => set('serie', e.target.value)} className={inputCls} /></Campo>
         <Campo rotulo="Último número emitido" dica="Vindo de outro sistema? Informe o último número já usado nesta série e ambiente: a próxima nota segue dele. Só avança."><input type="number" min={0} value={f.ultimoNumero} onChange={(e) => set('ultimoNumero', e.target.value)} className={inputCls} /></Campo>
-        <Campo rotulo="Código de serviço padrão (6 dígitos)" dica="Usado quando o serviço do catálogo não tem código."><input value={f.codTribNacPadrao} onChange={(e) => set('codTribNacPadrao', soDigitos(e.target.value).slice(0, 6))} className={inputCls} inputMode="numeric" /></Campo>
-        <Campo rotulo="NBS padrão (9 dígitos, opcional)"><input value={f.nbsPadrao} onChange={(e) => set('nbsPadrao', soDigitos(e.target.value).slice(0, 9))} className={inputCls} inputMode="numeric" /></Campo>
+        <Campo rotulo="Código de serviço padrão (6 dígitos)" dica="Usado quando o serviço do catálogo não tem código."><CodigoSugestao lista="servico" value={f.codTribNacPadrao} onChange={(v) => set('codTribNacPadrao', v)} /></Campo>
+        <Campo rotulo="NBS padrão (9 dígitos, opcional)"><CodigoSugestao lista="nbs" value={f.nbsPadrao} onChange={(v) => set('nbsPadrao', v)} /></Campo>
         <div className="sm:col-span-2"><Campo rotulo="Informações complementares (saem em toda nota)" dica="Ex.: valor aproximado dos tributos (Lei 12.741/2012), descrição padrão do serviço.">
           <textarea value={f.infoComplementar} onChange={(e) => set('infoComplementar', e.target.value)} rows={3} maxLength={2000} className={`${inputCls} resize-none`} /></Campo></div>
         <Campo rotulo="Ambiente" dica={f.ambiente === 'restrita' ? 'Testes: as notas não têm valor fiscal.' : 'Produção: as notas são de verdade.'}>

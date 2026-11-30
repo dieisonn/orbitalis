@@ -38,3 +38,16 @@ export function docBr(d: string | null | undefined) {
   if (x.length === 14) return x.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5')
   return d ?? ''
 }
+
+function dv(base: number[], pesos: number[]) { const r = base.reduce((t, n, i) => t + n * pesos[i], 0) % 11; return r < 2 ? 0 : 11 - r }
+/** CPF (11) ou CNPJ (14) com dígitos verificadores corretos. */
+export function cpfCnpjValido(v: string): boolean {
+  const d = soDigitos(v); if (/^(\d)\1+$/.test(d)) return false
+  const n = d.split('').map(Number)
+  if (d.length === 11) {
+    const a = (b: number[], p: number) => { const r = (b.reduce((t, x, i) => t + x * (p - i), 0) * 10) % 11; return r === 10 ? 0 : r }
+    return a(n.slice(0, 9), 10) === n[9] && a(n.slice(0, 10), 11) === n[10]
+  }
+  if (d.length === 14) return dv(n.slice(0, 12), [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]) === n[12] && dv(n.slice(0, 13), [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]) === n[13]
+  return false
+}
