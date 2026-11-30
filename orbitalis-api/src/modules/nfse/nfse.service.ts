@@ -300,12 +300,13 @@ export class NfseService {
       if (achada === 'inacessivel') throw new BadGatewayException('O governo não respondeu. Tente novamente em instantes.');
     }
     let indDest: boolean | undefined;
+    let semIM = false;
     for (let colisoes = 0; ; colisoes++) {
       const emitidaEm = new Date(Date.now() - FOLGA_RELOGIO_MS);
       const hojeBr = dataBrasilia(emitidaEm);
       const competencia = nota.competencia.toISOString().slice(0, 10);
       const { id: dpsId, xml } = montarDps({
-        ambiente, prestador, serie: nota.serie, numero: nota.nDps, emitidaEm, competencia: competencia > hojeBr ? hojeBr : competencia,
+        ambiente, prestador: semIM ? { ...prestador, inscricaoMunicipal: null } : prestador, serie: nota.serie, numero: nota.nDps, emitidaEm, competencia: competencia > hojeBr ? hojeBr : competencia,
         tomador: { documento: nota.tomadorDoc, nome: nota.tomadorNome, email: nota.tomadorEmail, telefone: nota.tomadorTelefone },
         codTribNac: nota.codTribNac, nbs: nota.nbs, descricao: nota.descricao, valorCentavos: centavos(num(nota.valor)), infoComplementar: cfg.infoComplementar, indDest,
       });
@@ -319,6 +320,12 @@ export class NfseService {
       // O governo troca o pacote do leiaute (indDest) em datas diferentes por ambiente: se recusou por isso, reenvia uma vez no outro formato.
       if (indDest === undefined && erros.some((e) => /indDest/.test(`${e.mensagem} ${e.detalhe ?? ''}`))) {
         indDest = !usaIndDest(ambiente, emitidaEm);
+        colisoes--;
+        continue;
+      }
+      // E0120: o município não tem cadastro no CNC NFS-e, então a IM não deve ir na DPS. Reenvia uma vez sem ela.
+      if (!semIM && prestador.inscricaoMunicipal && erros.some((e) => e.codigo === 'E0120')) {
+        semIM = true;
         colisoes--;
         continue;
       }
