@@ -27,7 +27,15 @@ export interface Tomador {
   email?: string | null;
 }
 
+/**
+ * Pacote de leiaute da NT 009 com `indDest` logo após o tomador (obrigatório).
+ * Produção restrita: desde 25/11/2026; produção: a partir de 01/12/2026.
+ */
+export const usaIndDest = (ambiente: Ambiente, emitidaEm: Date) => dataBrasilia(emitidaEm) >= (ambiente === 'restrita' ? '2026-11-25' : '2026-12-01');
+
 export interface DpsEntrada {
+  /** Força (ou proíbe) o `indDest`; se omitido, vale a data de corte do ambiente. */
+  indDest?: boolean;
   ambiente: Ambiente;
   prestador: Prestador;
   serie: number;
@@ -105,6 +113,7 @@ export function montarDps(e: DpsEntrada): { id: string; xml: string } {
       opt('fone', e.tomador.telefone ? digitos(e.tomador.telefone) : null),
       opt('email', e.tomador.email ? corta(e.tomador.email, 80) : null),
     ]),
+    e.indDest ?? usaIndDest(e.ambiente, e.emitidaEm) ? el('indDest', '0') : '',
     el('serv', [
       el('locPrest', [el('cLocPrestacao', p.codigoIbge)]),
       // 1.01 (produção): cNBS depois da descrição; produção restrita (NT 009): antes.

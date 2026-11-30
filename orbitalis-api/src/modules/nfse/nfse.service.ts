@@ -6,7 +6,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { calcularTotais } from '../orcamentos/orcamento-totais';
 import { cifrar, decifrar, lerPfx, type CertificadoLido } from './certificado';
 import {
-  dataBrasilia, desescapar, hosts, montarCancelamento, montarDps, valorXml, type Ambiente, type Prestador,
+  dataBrasilia, desescapar, hosts, montarCancelamento, montarDps, usaIndDest, valorXml, type Ambiente, type Prestador,
 } from './dps';
 import { GovClient, type RespostaGov } from './gov-client';
 import type { CancelarNotaDto, ConfiguracaoFiscalDto, CriarNotaDto, EnviarCertificadoDto } from './dto/nfse.dto';
@@ -299,6 +299,7 @@ export class NfseService {
       if (typeof achada === 'object') return this.fmt(await this.marcarAutorizada(nota.id, achada.chave, achada.xml));
       if (achada === 'inacessivel') throw new BadGatewayException('O governo não respondeu. Tente novamente em instantes.');
     }
+    let indDest: boolean | undefined;
     for (let colisoes = 0; ; colisoes++) {
       const emitidaEm = new Date(Date.now() - FOLGA_RELOGIO_MS);
       const hojeBr = dataBrasilia(emitidaEm);
@@ -306,7 +307,7 @@ export class NfseService {
       const { id: dpsId, xml } = montarDps({
         ambiente, prestador, serie: nota.serie, numero: nota.nDps, emitidaEm, competencia: competencia > hojeBr ? hojeBr : competencia,
         tomador: { documento: nota.tomadorDoc, nome: nota.tomadorNome, email: nota.tomadorEmail, telefone: nota.tomadorTelefone },
-        codTribNac: nota.codTribNac, nbs: nota.nbs, descricao: nota.descricao, valorCentavos: centavos(num(nota.valor)), infoComplementar: cfg.infoComplementar,
+        codTribNac: nota.codTribNac, nbs: nota.nbs, descricao: nota.descricao, valorCentavos: centavos(num(nota.valor)), infoComplementar: cfg.infoComplementar, indDest,
       });
       nota = await this.salvar(nota.id, { dpsId, status: 'desconhecido' });
       const r = await this.gov.enviarDps(sefin, xml, cert);
@@ -315,6 +316,12 @@ export class NfseService {
       if (r.status < 300 && chave) return this.fmt(await this.marcarAutorizada(nota.id, chave, r.json.nfseXml as string | undefined));
 
       const erros = errosDoGov(r.status, r.json);
+      // O governo troca o pacote do leiaute (indDest) em datas diferentes por ambiente: se recusou por isso, reenvia uma vez no outro formato.
+      if (indDest === undefined && erros.some((e) => /indDest/.test(`${e.mensagem} ${e.detalhe ?? ''}`))) {
+        indDest = !usaIndDest(ambiente, emitidaEm);
+        colisoes--;
+        continue;
+      }
       if (!erros.some((e) => e.codigo === DPS_DUPLICADA)) return this.fmt(await this.salvar(nota.id, { status: 'rejeitada', erros: erros as any }));
 
       // Esse número de DPS já tem NFS-e: nossa (resposta perdida) ou emitida em outro lugar (portal, outro sistema).

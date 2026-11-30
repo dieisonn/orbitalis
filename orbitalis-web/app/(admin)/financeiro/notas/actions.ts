@@ -23,7 +23,7 @@ export async function reenviarNota(id: string): Promise<ResultadoNota> {
   try {
     const nota = await api.post<NotaFiscal>(`/notas-fiscais/${id}/emitir`, {})
     atualizar()
-    if (nota.status === 'rejeitada') return { ok: false, erro: 'O governo rejeitou a nota. Veja o motivo na lista.', nota }
+    if (nota.status === 'rejeitada') return { ok: false, erro: `O governo rejeitou a nota${nota.erros?.[0]?.mensagem ? `: ${nota.erros[0].mensagem}` : '. Veja o motivo na lista.'}`, nota }
     return { ok: true, nota }
   } catch (e) { atualizar(); return { ok: false, erro: msg(e) } }
 }

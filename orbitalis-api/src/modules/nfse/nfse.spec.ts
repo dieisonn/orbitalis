@@ -13,7 +13,7 @@ const prestador: Prestador = { cnpj: '11222333000181', codigoIbge: '5103403', op
 const base = (ambiente: 'producao' | 'restrita', extra: Partial<DpsEntrada> = {}): DpsEntrada => ({
   ambiente, prestador, serie: 1, numero: 42, emitidaEm: new Date('2026-11-30T12:00:00Z'), competencia: '2026-11-30',
   tomador: { documento: '123.456.789-09', nome: 'Cliente & Filhos <Ltda>', email: 'a@b.com', telefone: '(65) 99999-0000' },
-  codTribNac: '140101', nbs: '115012000', descricao: 'Manutenção preventiva de ar-condicionado "split"', valorCentavos: 123456, ...extra,
+  codTribNac: '140101', nbs: '115012000', descricao: 'Manutenção preventiva de ar-condicionado "split"', valorCentavos: 123456, indDest: false, ...extra,
 });
 
 const tmp = mkdtempSync(join(tmpdir(), 'nfse-'));
@@ -38,6 +38,13 @@ function criarPfx(senha: string, cn = 'ACCO TESTE LTDA:11222333000181') {
 }
 
 describe('DPS', () => {
+  it('pacote novo da NT 009: indDest logo após o tomador, por data e ambiente', () => {
+    const x = montarDps(base('restrita', { indDest: undefined })).xml;
+    expect(x).toMatch(/<\/toma><indDest>0<\/indDest><serv>/);
+    expect(montarDps(base('producao', { indDest: undefined })).xml).not.toContain('indDest');
+    expect(montarDps(base('producao', { indDest: undefined, emitidaEm: new Date('2026-12-01T15:00:00Z') })).xml).toContain('<indDest>0</indDest>');
+  });
+
   it('valida no XSD oficial (produção) e usa o id esperado', () => {
     const { id, xml } = montarDps(base('producao'));
     expect(id).toBe('DPS5103403211222333000181' + '00001' + '000000000000042');
