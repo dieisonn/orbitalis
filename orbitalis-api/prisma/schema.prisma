@@ -493,6 +493,7 @@ model ConfiguracaoEmpresa {
   email        String?  @db.VarChar(255)
   site         String?  @db.VarChar(255)
   instrucoesOs String?  @map("instrucoes_os") @db.Text
+  observacoesOrcamento String? @map("observacoes_orcamento") @db.Text
   // Agrupamento padrão das O.S. geradas pelos planos preventivos: 'cliente' ou 'ambiente'
   agrupamentoOsPadrao String @default("cliente") @map("agrupamento_os_padrao") @db.VarChar(10)
   // Localização da empresa (base para feriados estaduais/municipais e documentos)

@@ -27,6 +27,7 @@ type UpsertDto = {
   email?: string | null;
   site?: string | null;
   instrucoesOs?: string | null;
+  observacoesOrcamento?: string | null;
   agrupamentoOsPadrao?: string;
   cidade?: string | null;
   uf?: string | null;
@@ -85,6 +86,7 @@ export class ConfiguracaoEmpresaService {
       email: null,
       site: null,
       instrucoesOs: null,
+      observacoesOrcamento: null,
       agrupamentoOsPadrao: 'cliente',
       cidade: null,
       uf: null,
@@ -99,12 +101,13 @@ export class ConfiguracaoEmpresaService {
   }
 
   async upsert(data: UpsertDto) {
-    const { responsavelTecnicoId, cidade, uf, codigoIbge, email, site, instrucoesOs, agrupamentoOsPadrao, ...rest } = data;
+    const { responsavelTecnicoId, cidade, uf, codigoIbge, email, site, instrucoesOs, observacoesOrcamento, agrupamentoOsPadrao, ...rest } = data;
     // campos de texto opcionais: vazio limpa
-    const textos: { email?: string | null; site?: string | null; instrucoesOs?: string | null } = {};
+    const textos: { email?: string | null; site?: string | null; instrucoesOs?: string | null; observacoesOrcamento?: string | null } = {};
     if (email !== undefined) textos.email = (email ?? '').trim().slice(0, 255) || null;
     if (site !== undefined) textos.site = (site ?? '').trim().slice(0, 255) || null;
     if (instrucoesOs !== undefined) textos.instrucoesOs = (instrucoesOs ?? '').trim().slice(0, 2000) || null;
+    if (observacoesOrcamento !== undefined) textos.observacoesOrcamento = (observacoesOrcamento ?? '').trim().slice(0, 4000) || null;
     if (agrupamentoOsPadrao !== undefined && !['cliente', 'ambiente'].includes(agrupamentoOsPadrao)) {
       throw new BadRequestException("Agrupamento deve ser 'cliente' ou 'ambiente'");
     }
@@ -146,6 +149,7 @@ export class ConfiguracaoEmpresaService {
         email: textos.email ?? null,
         site: textos.site ?? null,
         instrucoesOs: textos.instrucoesOs ?? null,
+        observacoesOrcamento: textos.observacoesOrcamento ?? null,
         agrupamentoOsPadrao: agrupamentoOsPadrao ?? 'cliente',
         cidade: local.cidade ?? null,
         uf: local.uf ?? null,

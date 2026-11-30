@@ -3,7 +3,7 @@ import { api } from '@/lib/api'
 import { Plus, FileText } from 'lucide-react'
 import { ThOrdenavel } from '@/components/ui/th-ordenavel'
 import { STATUS_COLOR, STATUS_LABEL as BASE_LABEL } from '@/lib/orcamento'
-import { AcoesLinhaOrcamento } from './acoes-linha'
+import { AcoesLinhaOrcamento, StatusInline } from './acoes-linha'
 import { lerOrdem, type Ordem } from '@/lib/ordenacao'
 import { lerPaginacao } from '@/lib/paginacao'
 import { Paginacao } from '@/components/ui/paginacao'
@@ -113,9 +113,7 @@ export default async function OrcamentosPage({ searchParams }: { searchParams: P
                     {new Date(orc.criadoEm).toLocaleDateString('pt-BR')}
                   </td>
                   <td className="px-4 py-3">
-                    <span className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium ${STATUS_COLOR[orc.status]}`}>
-                      {STATUS_LABEL[orc.status]}
-                    </span>
+                    <StatusInline id={orc.id} status={orc.status} />
                     {orc.ordemServico && (
                       <Link href={`/ordens-servico/${orc.ordemServico.id}`} className="ml-2 text-[11px] text-primary hover:underline">
                         O.S. #{String(orc.ordemServico.numero ?? '').padStart(4, '0')}

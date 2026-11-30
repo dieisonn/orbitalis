@@ -237,6 +237,7 @@ export default async function OsDetailPage({ params }: Props) {
               PDF
             </a>
             <OsActionsMenu
+              atalhos={false}
               osId={os.id}
               status={os.status}
               tecnicos={tecnicos}

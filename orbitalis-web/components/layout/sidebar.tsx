@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { logout } from '@/lib/auth'
@@ -34,14 +34,19 @@ import {
   Boxes,
   Truck,
   ListChecks,
+  Receipt,
+  ChevronDown,
 } from 'lucide-react'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
 import { SearchButton } from '@/components/ui/search-palette'
 import { rotaPermitida } from '@/lib/modulos'
 
-const NAV_GROUPS: { label: string | null; items: { href: string; label: string; icon: typeof Bell }[] }[] = [
+type NavItem = { href: string; label: string; icon: typeof Bell }
+// Grupos na ordem do fluxo de trabalho: orçar → executar → faturar → acompanhar.
+// `aberto`: já vem expandido; os demais ficam recolhidos até a pessoa abrir (a escolha fica salva).
+const NAV_GROUPS: { id: string; label: string | null; aberto?: boolean; items: NavItem[] }[] = [
   {
-    label: null,
+    id: 'inicio', label: null,
     items: [
       { href: '/dashboard', label: 'Painel',  icon: LayoutDashboard },
       { href: '/agenda',    label: 'Agenda',  icon: CalendarDays },
@@ -49,54 +54,55 @@ const NAV_GROUPS: { label: string | null; items: { href: string; label: string; 
     ],
   },
   {
-    label: 'Serviços',
+    id: 'comercial', label: 'Comercial', aberto: true,
     items: [
-      { href: '/ordens-servico',    label: 'Ordens de serviço',   icon: ClipboardList },
-      { href: '/planos-manutencao', label: 'Planos preventivos',  icon: CalendarClock },
-      { href: '/orcamentos',        label: 'Orçamentos',          icon: ReceiptText },
-      { href: '/contratos',         label: 'Contratos',           icon: FileText },
+      { href: '/clientes',      label: 'Clientes',         icon: Users },
+      { href: '/orcamentos',    label: 'Orçamentos',       icon: ReceiptText },
+      { href: '/contratos',     label: 'Contratos',        icon: FileText },
+      { href: '/funil-visitas', label: 'Funil de visitas', icon: Filter },
     ],
   },
   {
-    label: 'Clientes e equipamentos',
+    id: 'operacao', label: 'Operação', aberto: true,
     items: [
-      { href: '/clientes',     label: 'Clientes',     icon: Users },
-      { href: '/ambientes',    label: 'Ambientes',    icon: Building2 },
-      { href: '/equipamentos', label: 'Equipamentos', icon: Cpu },
+      { href: '/ordens-servico',    label: 'Ordens de serviço',  icon: ClipboardList },
+      { href: '/planos-manutencao', label: 'Planos preventivos', icon: CalendarClock },
+      { href: '/ambientes',         label: 'Ambientes',          icon: Building2 },
+      { href: '/equipamentos',      label: 'Equipamentos',       icon: Cpu },
     ],
   },
   {
-    label: 'Produtos e estoque',
+    id: 'financeiro', label: 'Financeiro', aberto: true,
     items: [
-      { href: '/produtos',          label: 'Produtos',            icon: Package },
-      { href: '/estoque',           label: 'Estoque',             icon: Boxes },
-      { href: '/fornecedores',      label: 'Fornecedores',        icon: Truck },
-      { href: '/catalogo-servicos', label: 'Catálogo de serviços', icon: ListChecks },
+      { href: '/financeiro',       label: 'Contas e fluxo', icon: TrendingUp },
+      { href: '/financeiro/notas', label: 'Notas fiscais',  icon: Receipt },
     ],
   },
   {
-    label: 'Equipe',
+    id: 'cadastros', label: 'Produtos e estoque',
     items: [
-      { href: '/usuarios', label: 'Técnicos', icon: UserCog },
-      { href: '/equipe',   label: 'Equipes',  icon: UsersRound },
+      { href: '/produtos',          label: 'Produtos',     icon: Package },
+      { href: '/catalogo-servicos', label: 'Serviços',     icon: ListChecks },
+      { href: '/estoque',           label: 'Estoque',      icon: Boxes },
+      { href: '/fornecedores',      label: 'Fornecedores', icon: Truck },
     ],
   },
   {
-    label: 'Resultados',
+    id: 'analises', label: 'Análises',
     items: [
-      { href: '/financeiro',                  label: 'Financeiro',     icon: TrendingUp },
-      { href: '/funil-visitas',               label: 'Funil de visitas', icon: Filter },
+      { href: '/relatorios',                  label: 'Relatórios',          icon: FileSpreadsheet },
+      { href: '/equipamentos/confiabilidade', label: 'Confiabilidade',      icon: ShieldCheck },
       { href: '/capacidade',                  label: 'Capacidade de horas', icon: Gauge },
-      { href: '/equipamentos/confiabilidade', label: 'Confiabilidade', icon: ShieldCheck },
-      { href: '/relatorios',                  label: 'Relatórios',     icon: FileSpreadsheet },
     ],
   },
   {
-    label: 'Ajustes',
+    id: 'admin', label: 'Administração',
     items: [
-      { href: '/checklists',    label: 'Modelos de checklist', icon: ClipboardCheck },
-      { href: '/servicos',      label: 'Tipos de serviço',     icon: Briefcase },
-      { href: '/configuracoes', label: 'Empresa e marca',      icon: Settings },
+      { href: '/usuarios',      label: 'Técnicos',               icon: UserCog },
+      { href: '/equipe',        label: 'Usuários e acessos',     icon: UsersRound },
+      { href: '/configuracoes', label: 'Empresa e marca',        icon: Settings },
+      { href: '/servicos',      label: 'Tipos de O.S.',          icon: Briefcase },
+      { href: '/checklists',    label: 'Modelos de checklist',   icon: ClipboardCheck },
       { href: '/auditoria',     label: 'Registro de atividades', icon: History },
     ],
   },
@@ -124,6 +130,16 @@ type UserInfo = { nome: string | null; email: string; acesso?: string[] | null }
 export default function Sidebar({ config, alertasCount = 0, user }: { config?: Config; alertasCount?: number; user?: UserInfo }) {
   const path = usePathname()
   const [open, setOpen] = useState(false)
+  // grupos expandidos: padrão do grupo + o que a pessoa abriu/fechou antes (salvo neste navegador)
+  const [salvos, setSalvos] = useState<Record<string, boolean>>({})
+  useEffect(() => {
+    try { setSalvos(JSON.parse(localStorage.getItem('orbitalis_menu') ?? '{}')) } catch { /* sem armazenamento: usa o padrão */ }
+  }, [])
+  function alternar(id: string, aberto: boolean) {
+    const novo = { ...salvos, [id]: !aberto }
+    setSalvos(novo)
+    try { localStorage.setItem('orbitalis_menu', JSON.stringify(novo)) } catch { /* ignora */ }
+  }
 
   // Equipe com acesso restrito só vê os módulos liberados (acesso null = tudo)
   const acesso = user?.acesso ?? null
@@ -184,43 +200,58 @@ export default function Sidebar({ config, alertasCount = 0, user }: { config?: C
 
         {/* A navegação rola sozinha; o rodapé nunca some */}
         <nav className="flex-1 min-h-0 px-3 pb-3 overflow-y-auto" aria-label="Principal">
-          {grupos.map((group, gi) => (
-            <div key={group.label ?? 'inicio'} className={gi > 0 ? 'mt-2' : ''}>
-              {group.label && (
-                <p className="px-2 pb-1 text-xs font-semibold text-gray-500 select-none">{group.label}</p>
-              )}
-              <ul className="space-y-px">
-                {group.items.map(({ href, label, icon: Icon }) => {
-                  const ativo = isActive(href, path)
-                  const ehAlertas = href === '/alertas'
-                  return (
-                    <li key={href}>
-                      <Link
-                        href={href}
-                        onClick={() => setOpen(false)}
-                        aria-current={ativo ? 'page' : undefined}
-                        className={[
-                          'relative flex items-center gap-2.5 pl-3 pr-2 py-1 rounded-md text-[13.5px] transition-colors',
-                          ativo
-                            ? 'bg-white text-primary font-semibold shadow-[0_0_0_1px_var(--nav-border)]'
-                            : 'text-gray-700 hover:bg-white/60 hover:text-gray-900',
-                        ].join(' ')}
-                      >
-                        {ativo && <span className="absolute left-0 top-1 bottom-1 w-[3px] rounded-r bg-action" />}
-                        <Icon size={15} className="shrink-0" />
-                        <span className="flex-1 truncate">{label}</span>
-                        {ehAlertas && alertasCount > 0 && (
-                          <span className="min-w-[20px] h-5 flex items-center justify-center rounded-full bg-destructive text-white text-xs font-semibold px-1.5">
-                            {alertasCount > 99 ? '99+' : alertasCount}
-                          </span>
-                        )}
-                      </Link>
-                    </li>
-                  )
-                })}
-              </ul>
-            </div>
-          ))}
+          {grupos.map((group, gi) => {
+            const temAtivo = group.items.some((i) => isActive(i.href, path))
+            // o grupo da página atual nunca fica escondido
+            const aberto = !group.label || temAtivo || (salvos[group.id] ?? group.aberto ?? false)
+            return (
+              <div key={group.id} className={gi > 0 ? 'mt-1.5' : ''}>
+                {group.label && (
+                  <button
+                    type="button"
+                    onClick={() => alternar(group.id, aberto)}
+                    aria-expanded={aberto}
+                    className="w-full flex items-center justify-between px-2 py-1 text-xs font-semibold text-gray-500 hover:text-gray-800 select-none rounded"
+                  >
+                    {group.label}
+                    <ChevronDown size={13} className={`transition-transform ${aberto ? '' : '-rotate-90'}`} aria-hidden />
+                  </button>
+                )}
+                {aberto && (
+                  <ul className="space-y-px">
+                    {group.items.map(({ href, label, icon: Icon }) => {
+                      const ativo = isActive(href, path)
+                      const ehAlertas = href === '/alertas'
+                      return (
+                        <li key={href}>
+                          <Link
+                            href={href}
+                            onClick={() => setOpen(false)}
+                            aria-current={ativo ? 'page' : undefined}
+                            className={[
+                              'relative flex items-center gap-2.5 pl-3 pr-2 py-1 rounded-md text-[13.5px] transition-colors',
+                              ativo
+                                ? 'bg-white text-primary font-semibold shadow-[0_0_0_1px_var(--nav-border)]'
+                                : 'text-gray-700 hover:bg-white/60 hover:text-gray-900',
+                            ].join(' ')}
+                          >
+                            {ativo && <span className="absolute left-0 top-1 bottom-1 w-[3px] rounded-r bg-action" />}
+                            <Icon size={15} className="shrink-0" />
+                            <span className="flex-1 truncate">{label}</span>
+                            {ehAlertas && alertasCount > 0 && (
+                              <span className="min-w-[20px] h-5 flex items-center justify-center rounded-full bg-destructive text-white text-xs font-semibold px-1.5">
+                                {alertasCount > 99 ? '99+' : alertasCount}
+                              </span>
+                            )}
+                          </Link>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+              </div>
+            )
+          })}
         </nav>
 
         <div className="px-3 py-2 border-t border-[var(--nav-border)] shrink-0">

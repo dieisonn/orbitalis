@@ -3,8 +3,8 @@
 import { useState, useTransition, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import {
-  MoreVertical, UserCheck, RefreshCw, DollarSign,
-  FileText, Trash2, XCircle, ChevronLeft, Check, ClipboardList,
+  UserCheck, RefreshCw, DollarSign,
+  Printer, Trash2, ChevronLeft, Check, Pencil, XCircle,
 } from 'lucide-react'
 import { triarOs, cancelarOs, alterarStatusOs } from '@/app/(admin)/ordens-servico/actions'
 import { CancelamentoCampos } from '@/components/ui/cancelamento-campos'
@@ -14,7 +14,7 @@ import { excluirOs } from '@/app/(admin)/ordens-servico/excluir-os-action'
 
 type Tecnico  = { id: string; email: string; nome: string | null }
 type OsStatus = 'aberta' | 'agendada' | 'em_andamento' | 'concluida' | 'cancelada'
-type Panel    = 'menu' | 'triar' | 'cancelar' | 'status' | 'financeiro' | 'excluir'
+type Panel    = 'triar' | 'cancelar' | 'status' | 'financeiro' | 'excluir'
 
 const STATUS_LABELS: Record<OsStatus, string> = {
   aberta:       'Aberta',
@@ -275,60 +275,75 @@ type Props = {
   tecnicos: Tecnico[]
   valorMaoObra: number | null
   valorPecas: number | null
+  /** Imprimir e Editar como ícones (lista). Na página da O.S. já existem botões próprios. */
+  atalhos?: boolean
 }
 
-export function OsActionsMenu({ osId, status, tecnicos, valorMaoObra, valorPecas }: Props) {
-  const [open, setOpen]   = useState(false)
-  const [panel, setPanel] = useState<Panel>('menu')
+export function OsActionsMenu({ osId, status, tecnicos, valorMaoObra, valorPecas, atalhos = true }: Props) {
+  const [panel, setPanel] = useState<Panel | null>(null)
   const [pos, setPos]     = useState({ top: 0, left: 0 })
   const [openUp, setOpenUp] = useState(false)
   const [maxH, setMaxH] = useState(480)
-  const btnRef            = useRef<HTMLButtonElement>(null)
 
   const isTerminal = status === 'concluida' || status === 'cancelada'
   const osNum      = `OS-${osId.slice(0, 6).toUpperCase()}`
-
-  function close() { setOpen(false); setPanel('menu') }
-
-  function handleOpen() {
-    if (!open && btnRef.current) {
-      const r = btnRef.current.getBoundingClientRect()
-      const menuW = 208
-      const abaixo = window.innerHeight - r.bottom - 12
-      const acima = r.top - 12
-      // abre para o lado com mais espaço e limita a altura (com rolagem) para nunca sair da tela
-      const up = abaixo < 340 && acima > abaixo
-      setMaxH(Math.max(160, Math.min(up ? acima : abaixo, 520)))
-      const left = Math.min(
-        window.innerWidth - menuW - 8,
-        Math.max(8, r.right - menuW),
-      )
-      setOpenUp(up)
-      setPos({ top: up ? r.top : r.bottom + 4, left })
-    }
-    setOpen((v) => !v)
-    setPanel('menu')
-  }
-
   const hasFinanceiro = valorMaoObra != null || valorPecas != null
 
+  function close() { setPanel(null) }
+
+  // Cada ícone da linha abre direto o painel da sua ação, ao lado do próprio botão
+  function abrir(e: React.MouseEvent<HTMLButtonElement>, p: Panel) {
+    if (panel === p) { close(); return }
+    const r = e.currentTarget.getBoundingClientRect()
+    const menuW = 208
+    const abaixo = window.innerHeight - r.bottom - 12
+    const acima = r.top - 12
+    // abre para o lado com mais espaço e limita a altura (com rolagem) para nunca sair da tela
+    const up = abaixo < 340 && acima > abaixo
+    setMaxH(Math.max(160, Math.min(up ? acima : abaixo, 520)))
+    setOpenUp(up)
+    setPos({ top: up ? r.top : r.bottom + 4, left: Math.min(window.innerWidth - menuW - 8, Math.max(8, r.right - menuW)) })
+    setPanel(p)
+  }
+
+  const btn = 'inline-flex items-center justify-center w-8 h-8 rounded-lg text-gray-500 hover:bg-gray-100 transition-colors'
+
   return (
-    <div className="flex justify-end">
-      <button
-        ref={btnRef}
-        type="button"
-        onClick={handleOpen}
-        className="inline-flex items-center justify-center w-8 h-8 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition-colors"
-        aria-label="Ações"
-      >
-        <MoreVertical size={15} />
+    <div className="flex items-center justify-end gap-0.5 whitespace-nowrap">
+      {atalhos && (
+        <>
+          <a href={`/ordens-servico/${osId}/pdf`} target="_blank" rel="noreferrer" title="Imprimir / baixar PDF" aria-label={`Imprimir ${osNum}`} className={`${btn} hover:text-primary`}>
+            <Printer size={15} />
+          </a>
+          <a href={`/ordens-servico/${osId}/editar`} title="Editar" aria-label={`Editar ${osNum}`} className={`${btn} hover:text-primary`}>
+            <Pencil size={15} />
+          </a>
+        </>
+      )}
+      {!isTerminal && (status === 'aberta' ? (
+        <button type="button" onClick={(e) => abrir(e, 'triar')} title="Triar / despachar" aria-label={`Triar ${osNum}`} className={`${btn} hover:text-action`}>
+          <UserCheck size={15} />
+        </button>
+      ) : (
+        <button type="button" onClick={(e) => abrir(e, 'status')} title="Alterar status" aria-label={`Alterar status de ${osNum}`} className={`${btn} hover:text-primary`}>
+          <RefreshCw size={15} />
+        </button>
+      ))}
+      {!isTerminal && (
+        <button type="button" onClick={(e) => abrir(e, 'cancelar')} title="Cancelar O.S." aria-label={`Cancelar ${osNum}`} className={`${btn} hover:text-red-600 hover:bg-red-50`}>
+          <XCircle size={15} />
+        </button>
+      )}
+      <button type="button" onClick={(e) => abrir(e, 'financeiro')} title={hasFinanceiro ? 'Editar valores' : 'Informar valores'} aria-label={`Valores de ${osNum}`} className={`${btn} hover:text-green-600`}>
+        <DollarSign size={15} />
+      </button>
+      <button type="button" onClick={(e) => abrir(e, 'excluir')} title="Excluir" aria-label={`Excluir ${osNum}`} className={`${btn} hover:text-red-600 hover:bg-red-50`}>
+        <Trash2 size={15} />
       </button>
 
-      {open && (
+      {panel && (
         <>
-          {/* click-outside backdrop */}
           <div className="fixed inset-0 z-40" onClick={close} />
-
           {/* fixed: não é afetado por overflow-hidden dos ancestrais */}
           <div
             className="fixed z-50 bg-white border border-border rounded-xl shadow-xl w-52 overflow-y-auto overflow-x-hidden"
@@ -336,86 +351,11 @@ export function OsActionsMenu({ osId, status, tecnicos, valorMaoObra, valorPecas
               ? { bottom: window.innerHeight - pos.top + 4, left: pos.left, maxHeight: maxH }
               : { top: pos.top, left: pos.left, maxHeight: maxH }}
           >
-
-            {panel === 'menu' && (
-              <div className="py-1">
-                {/* Detalhe — always visible */}
-                <a
-                  href={`/ordens-servico/${osId}`}
-                  onClick={close}
-                  className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-surface transition-colors"
-                >
-                  <ClipboardList size={14} className="text-primary shrink-0" />
-                  Ver Detalhe
-                </a>
-
-                {/* PDF — always visible */}
-                <a
-                  href={`/ordens-servico/${osId}/pdf`}
-                  onClick={close}
-                  className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-surface transition-colors"
-                >
-                  <FileText size={14} className="text-primary shrink-0" />
-                  Ver PDF
-                </a>
-
-                {!isTerminal && (
-                  <>
-                    <div className="h-px bg-border mx-3 my-1" />
-
-                    {status === 'aberta' ? (
-                      <button type="button" onClick={() => setPanel('triar')}
-                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-surface transition-colors">
-                        <UserCheck size={14} className="text-action shrink-0" />
-                        Triar / Despachar
-                      </button>
-                    ) : (
-                      <button type="button" onClick={() => setPanel('status')}
-                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-surface transition-colors">
-                        <RefreshCw size={14} className="text-primary shrink-0" />
-                        Alterar Status
-                      </button>
-                    )}
-
-                    <button type="button" onClick={() => setPanel('financeiro')}
-                      className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-surface transition-colors">
-                      <DollarSign size={14} className="text-green-600 shrink-0" />
-                      {hasFinanceiro ? 'Editar Valores' : 'Informar Valores'}
-                    </button>
-
-                    <div className="h-px bg-border mx-3 my-1" />
-
-                    <button type="button" onClick={() => setPanel('cancelar')}
-                      className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-destructive hover:bg-red-50 transition-colors">
-                      <XCircle size={14} className="shrink-0" />
-                      Cancelar O.S.
-                    </button>
-                  </>
-                )}
-
-                {isTerminal && (
-                  <button type="button" onClick={() => setPanel('financeiro')}
-                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-surface transition-colors">
-                    <DollarSign size={14} className="text-green-600 shrink-0" />
-                    {hasFinanceiro ? 'Editar Valores' : 'Informar Valores'}
-                  </button>
-                )}
-
-                <div className="h-px bg-border mx-3 my-1" />
-
-                <button type="button" onClick={() => setPanel('excluir')}
-                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-destructive hover:bg-red-50 transition-colors">
-                  <Trash2 size={14} className="shrink-0" />
-                  Excluir O.S.
-                </button>
-              </div>
-            )}
-
-            {panel === 'triar'      && <TriarPanel      osId={osId} tecnicos={tecnicos} back={() => setPanel('menu')} close={close} />}
-            {panel === 'cancelar'   && <CancelarPanel   osId={osId} back={() => setPanel('menu')} close={close} />}
-            {panel === 'status'     && <StatusPanel     osId={osId} status={status} back={() => setPanel('menu')} close={close} />}
-            {panel === 'financeiro' && <FinanceiroPanel osId={osId} valorMaoObra={valorMaoObra} valorPecas={valorPecas} back={() => setPanel('menu')} close={close} />}
-            {panel === 'excluir'    && <ExcluirPanel    osId={osId} osNum={osNum} back={() => setPanel('menu')} />}
+            {panel === 'triar'      && <TriarPanel      osId={osId} tecnicos={tecnicos} back={close} close={close} />}
+            {panel === 'cancelar'   && <CancelarPanel   osId={osId} back={close} close={close} />}
+            {panel === 'status'     && <StatusPanel     osId={osId} status={status} back={close} close={close} />}
+            {panel === 'financeiro' && <FinanceiroPanel osId={osId} valorMaoObra={valorMaoObra} valorPecas={valorPecas} back={close} close={close} />}
+            {panel === 'excluir'    && <ExcluirPanel    osId={osId} osNum={osNum} back={close} />}
           </div>
         </>
       )}

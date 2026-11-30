@@ -1,7 +1,7 @@
 'use client'
 import { useRouter, useSearchParams, usePathname } from 'next/navigation'
 import { useState, useTransition } from 'react'
-import { FileText, FileCode, XCircle, RotateCcw, Trash2, Plus } from 'lucide-react'
+import { Download, Printer, FileCode, XCircle, RotateCcw, Trash2, Plus } from 'lucide-react'
 import { Modal, Campo, inputCls } from '@/components/ui/modal'
 import { Paginacao } from '@/components/ui/paginacao'
 import { brl, dataBr } from '@/lib/financeiro'
@@ -87,7 +87,10 @@ export function NotasClient({ itens, total, pagina, limite, status, q, clientes,
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex items-center justify-end gap-1">
-                    {n.status === 'autorizada' && <a href={`/api/notas-fiscais/${n.id}/pdf`} target="_blank" rel="noreferrer" title="Abrir PDF (DANFSE)" aria-label={`PDF da nota ${n.numeroNfse ?? n.nDps}`} className="p-1.5 text-gray-500 hover:text-primary hover:bg-surface rounded-md"><FileText size={15} /></a>}
+                    {(n.status === 'autorizada' || n.status === 'cancelada') && n.chaveAcesso && <>
+                      <a href={`/api/notas-fiscais/${n.id}/pdf`} download={`nfse-${n.numeroNfse ?? n.nDps}.pdf`} title="Baixar PDF (DANFSE)" aria-label={`Baixar PDF da nota ${n.numeroNfse ?? n.nDps}`} className="p-1.5 text-gray-500 hover:text-primary hover:bg-surface rounded-md"><Download size={15} /></a>
+                      <a href={`/api/notas-fiscais/${n.id}/pdf`} target="_blank" rel="noreferrer" title="Imprimir" aria-label={`Imprimir nota ${n.numeroNfse ?? n.nDps}`} className="p-1.5 text-gray-500 hover:text-primary hover:bg-surface rounded-md"><Printer size={15} /></a>
+                    </>}
                     {n.temXml && <a href={`/api/notas-fiscais/${n.id}/xml`} title="Baixar XML" aria-label={`XML da nota ${n.numeroNfse ?? n.nDps}`} className="p-1.5 text-gray-500 hover:text-primary hover:bg-surface rounded-md"><FileCode size={15} /></a>}
                     {(n.status === 'pendente' || n.status === 'desconhecido' || n.status === 'rejeitada') && <button type="button" disabled={pendente} onClick={() => executar(async () => { const r = await reenviarNota(n.id); return r.ok ? { ok: true } : { ok: false, erro: r.erro } }, 'Nota reenviada ao governo.')} title="Reenviar esta nota ao governo (confere antes, sem duplicar)" aria-label={`Reemitir DPS ${n.nDps}`} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-action rounded-lg hover:bg-action/90 disabled:opacity-60"><RotateCcw size={13} />{n.status === 'rejeitada' ? 'Reemitir' : n.status === 'desconhecido' ? 'Conferir e reenviar' : 'Emitir'}</button>}
                     {n.status === 'autorizada' && <button type="button" onClick={() => setCancelando(n)} title="Cancelar nota" aria-label={`Cancelar nota ${n.numeroNfse ?? n.nDps}`} className="p-1.5 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-md"><XCircle size={15} /></button>}

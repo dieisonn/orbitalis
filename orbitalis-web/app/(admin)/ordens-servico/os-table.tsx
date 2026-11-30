@@ -149,7 +149,7 @@ export function OsTable({ ordens, tecnicos, currentPage, total, perPage }: Props
               <ThOrdenavel campo="tecnico" atual={ordem} padrao={PADRAO_ORDEM} className="hidden lg:table-cell px-3 py-2.5">Técnico</ThOrdenavel>
               <ThOrdenavel campo="data" atual={ordem} padrao={PADRAO_ORDEM} className="hidden sm:table-cell px-3 py-2.5">Data</ThOrdenavel>
               <ThOrdenavel campo="itens" atual={ordem} padrao={PADRAO_ORDEM} className="hidden md:table-cell px-3 py-2.5 text-right">Itens</ThOrdenavel>
-              <th className="pl-3 pr-4 py-2.5 w-12"><span className="sr-only">Ações</span></th>
+              <th className="pl-3 pr-4 py-2.5 w-56 min-w-56"><span className="sr-only">Ações</span></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">

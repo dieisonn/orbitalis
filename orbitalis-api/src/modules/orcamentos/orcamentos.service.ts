@@ -21,11 +21,11 @@ const MAX_ANEXOS = 20;
 
 // Dados que o cliente pode ver pelo link público (sem informações internas da operação)
 const INCLUDE_PUBLICO = {
-  cliente: { select: { id: true, razaoSocial: true, nomeFantasia: true, documento: true, endereco: true, telefone: true } },
+  cliente: { select: { id: true, razaoSocial: true, nomeFantasia: true, documento: true, endereco: true, telefone: true, celular: true, email: true, cidade: true, uf: true } },
   criadoPor: { select: { id: true, nome: true, email: true } },
   itens: {
     orderBy: ORDEM_ITENS,
-    select: { id: true, descricao: true, quantidade: true, unidade: true, precoUnitario: true, categoria: true },
+    select: { id: true, descricao: true, quantidade: true, unidade: true, precoUnitario: true, categoria: true, produtoId: true, servicoId: true },
   },
   parcelas: { orderBy: { numero: 'asc' as const }, select: { id: true, numero: true, vencimento: true, valor: true } },
 } as const;
@@ -176,6 +176,7 @@ export class OrcamentosService {
     return {
       nome: cfg?.nomeEmpresa ?? cadastro?.nomeEmpresa ?? 'Empresa', fantasia: cfg?.nomeFantasia ?? cadastro?.nomeFantasia ?? null, cnpj: cfg?.cnpj ?? null, telefone: cfg?.telefone ?? null,
       email: cfg?.email ?? null, site: cfg?.site ?? null, endereco: cfg?.endereco ?? null, cidade: cfg?.cidade ?? null, uf: cfg?.uf ?? null,
+      observacoesPadrao: cfg?.observacoesOrcamento ?? null,
       logoUrl: cfg?.logoUrl ?? null, corPrimaria: cfg?.corPrimaria ?? null,
     };
   }
@@ -195,7 +196,17 @@ export class OrcamentosService {
 
   private async montarPdf(orc: any, empresaId: string | null) {
     const emp = await this.empresaDoOrcamento(empresaId);
-    const pdf = await gerarOrcamentoPdf(orc, emp, await baixarLogo(emp.logoUrl));
+    // Código de cada item vem do cadastro de produtos/serviços (quando o item foi escolhido de lá)
+    const idsProd = [...new Set(orc.itens.map((i: any) => i.produtoId).filter(Boolean))] as string[];
+    const idsServ = [...new Set(orc.itens.map((i: any) => i.servicoId).filter(Boolean))] as string[];
+    const [prods, servs] = await Promise.all([
+      idsProd.length ? this.prisma.produto.findMany({ where: { id: { in: idsProd } }, select: { id: true, codigoInterno: true, codigoBarras: true } }) : [],
+      idsServ.length ? this.prisma.servico.findMany({ where: { id: { in: idsServ } }, select: { id: true, codigo: true } }) : [],
+    ]);
+    const codProd = new Map<string, string | null>(prods.map((p: any): [string, string | null] => [p.id, p.codigoInterno || p.codigoBarras || null]));
+    const codServ = new Map<string, string | null>(servs.map((s: any): [string, string | null] => [s.id, s.codigo || null]));
+    const itens = orc.itens.map((i: any) => ({ ...i, codigo: (i.produtoId ? codProd.get(i.produtoId) : i.servicoId ? codServ.get(i.servicoId) : null) ?? null }));
+    const pdf = await gerarOrcamentoPdf({ ...orc, itens }, emp, await baixarLogo(emp.logoUrl));
     const limpa = (t: string) => t.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim();
     const nome = `${limpa(emp.fantasia || emp.nome).slice(0, 60)} - ${limpa(orc.cliente.nomeFantasia || orc.cliente.razaoSocial).slice(0, 60)} - ORC-${String(orc.numero).padStart(4, '0')}.pdf`;
     return { pdf, nome };
