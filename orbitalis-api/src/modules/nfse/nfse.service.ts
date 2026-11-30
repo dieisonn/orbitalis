@@ -8,7 +8,7 @@ import { apenasDigitos, cnpjValido, cpfValido } from '../../common/documento';
 import { PrismaService } from '../../prisma/prisma.service';
 import { calcularTotais } from '../orcamentos/orcamento-totais';
 import { calcularTributos, type Tributos } from './tributos';
-import { cifrar, decifrar, lerPfx, type CertificadoLido } from './certificado';
+import { cifrar, decifrar, usaChaveAntiga, lerPfx, type CertificadoLido } from './certificado';
 import {
   dataBrasilia, desescapar, hosts, montarCancelamento, montarDps, usaIndDest, valorXml, type Ambiente, type Prestador,
 } from './dps';
@@ -183,9 +183,19 @@ export class NfseService {
     return { cfg, prestador, ambiente: cfg.ambiente as Ambiente };
   }
 
-  private carregarCertificado(cfg: { certificado: Uint8Array | null; certificadoSenha: string | null }): CertificadoLido {
+  private carregarCertificado(cfg: { id?: string; certificado: Uint8Array | null; certificadoSenha: string | null }): CertificadoLido {
     if (!cfg.certificado || !cfg.certificadoSenha) throw new BadRequestException('Envie o certificado digital A1 em Configurações → Fiscal.');
-    const cert = lerPfx(decifrar(Buffer.from(cfg.certificado)), decifrar(Buffer.from(cfg.certificadoSenha, 'base64')).toString('utf8'));
+    const blobPfx = Buffer.from(cfg.certificado);
+    const blobSenha = Buffer.from(cfg.certificadoSenha, 'base64');
+    const pfx = decifrar(blobPfx);
+    const senha = decifrar(blobSenha).toString('utf8');
+    // Migração automática para a chave própria: nenhum cliente precisa reenviar o certificado.
+    if (cfg.id && (usaChaveAntiga(blobPfx) || usaChaveAntiga(blobSenha))) {
+      void this.prisma.configuracaoFiscal
+        .update({ where: { id: cfg.id }, data: { certificado: new Uint8Array(cifrar(pfx)), certificadoSenha: cifrar(Buffer.from(senha, 'utf8')).toString('base64') } })
+        .catch(() => undefined);
+    }
+    const cert = lerPfx(pfx, senha);
     if (cert.validade < new Date()) throw new BadRequestException('O certificado digital está vencido. Envie um novo em Configurações → Fiscal.');
     return cert;
   }

@@ -67,6 +67,21 @@ export function cifrar(dados: Buffer): Buffer {
   return Buffer.concat([iv, c.getAuthTag(), enc]);
 }
 
+/** true se o blob ainda está na chave antiga (ex.: JWT_SECRET) e a chave própria já existe. */
+export function usaChaveAntiga(blob: Buffer): boolean {
+  const chaves = chavesCripto();
+  if (chaves.length < 2) return false;
+  try {
+    const d = createDecipheriv('aes-256-gcm', chaves[0], blob.subarray(0, 12));
+    d.setAuthTag(blob.subarray(12, 28));
+    d.update(blob.subarray(28));
+    d.final();
+    return false;
+  } catch {
+    return true;
+  }
+}
+
 export function decifrar(blob: Buffer): Buffer {
   let ultimo: unknown;
   for (const chave of chavesCripto()) {
