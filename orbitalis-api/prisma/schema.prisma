@@ -837,6 +837,8 @@ model MovimentoEstoque {
   delta          Decimal  @db.Decimal(14, 3)
   saldoApos      Decimal  @map("saldo_apos") @db.Decimal(14, 3)
   custoUnitario  Decimal? @map("custo_unitario") @db.Decimal(12, 2)
+  // Custo do produto depois desta entrada (média, conforme a regra de custo)
+  custoMedioApos Decimal? @map("custo_medio_apos") @db.Decimal(12, 2)
   fornecedorId   String?  @map("fornecedor_id") @db.Uuid
   // Nº da nota fiscal ou documento de origem
   documento      String?  @db.VarChar(60)

@@ -34,3 +34,17 @@ export function calcularMovimento(
   }
   return { delta: -q, saldoApos: arred(saldoAtual - q) };
 }
+
+/**
+ * Custo do produto depois de uma compra.
+ *  - sem estoque (saldo <= 0): vale o custo da compra;
+ *  - compra mais cara que o custo atual: média ponderada pelo estoque (sobe aos poucos);
+ *  - compra igual ou mais barata: o custo atual se mantém.
+ */
+export function novoCustoProduto(saldoAntes: number, custoAtual: number, quantidade: number, custoCompra: number): number {
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  if (!(custoCompra >= 0) || !(quantidade > 0)) return r2(custoAtual);
+  if (saldoAntes <= 0 || custoAtual <= 0) return r2(custoCompra);
+  if (custoCompra <= custoAtual) return r2(custoAtual);
+  return r2((saldoAntes * custoAtual + quantidade * custoCompra) / (saldoAntes + quantidade));
+}

@@ -89,6 +89,11 @@ export class ProdutosController {
     });
   }
 
+  @Get(':id/compras')
+  ultimasCompras(@Param('id', ParseUUIDPipe) id: string, @Query('limite') limite?: string) {
+    return this.svc.ultimasCompras(id, Number(limite) || 4);
+  }
+
   @Get(':id')
   buscar(@Param('id', ParseUUIDPipe) id: string) {
     return this.svc.buscar(id);

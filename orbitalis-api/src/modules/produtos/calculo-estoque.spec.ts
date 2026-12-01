@@ -1,4 +1,4 @@
-import { calcularMovimento } from './calculo-estoque';
+import { novoCustoProduto, calcularMovimento } from './calculo-estoque';
 
 describe('calcularMovimento', () => {
   it('entrada soma', () => expect(calcularMovimento('entrada', 5, 3)).toEqual({ delta: 3, saldoApos: 8 }));
@@ -15,4 +15,13 @@ describe('calcularMovimento', () => {
     expect(() => calcularMovimento('entrada', 1, NaN)).toThrow();
   });
   it('evita erro de ponto flutuante', () => expect(calcularMovimento('entrada', 0.1, 0.2).saldoApos).toBe(0.3));
+});
+
+describe('novoCustoProduto', () => {
+  it('compra mais cara faz média ponderada', () => expect(novoCustoProduto(10, 100, 10, 120)).toBe(110));
+  it('média pondera pelo estoque', () => expect(novoCustoProduto(30, 100, 10, 120)).toBe(105));
+  it('compra mais barata mantém o custo', () => expect(novoCustoProduto(10, 100, 10, 80)).toBe(100));
+  it('compra igual mantém', () => expect(novoCustoProduto(10, 100, 5, 100)).toBe(100));
+  it('sem estoque assume o custo da compra', () => { expect(novoCustoProduto(0, 100, 5, 80)).toBe(80); expect(novoCustoProduto(-3, 100, 5, 130)).toBe(130); });
+  it('sem custo anterior assume o da compra', () => expect(novoCustoProduto(10, 0, 5, 50)).toBe(50));
 });

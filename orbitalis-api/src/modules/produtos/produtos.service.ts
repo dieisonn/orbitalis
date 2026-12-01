@@ -1,3 +1,4 @@
+import { novoCustoProduto } from './calculo-estoque';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { diaUtc, dividirValor, r2, vencimentos } from '../financeiro/datas';
@@ -202,6 +203,29 @@ export class ProdutosService {
   }
 
   /** Exclusão lógica: o histórico de movimentos é preservado. */
+  /** Últimas compras do produto (entradas com custo), com o custo do produto depois de cada uma. */
+  async ultimasCompras(id: string, limite = 4) {
+    const p = await this.buscar(id);
+    const rows = await this.prisma.movimentoEstoque.findMany({
+      where: { produtoId: id, tipo: 'entrada', custoUnitario: { not: null }, motivo: { not: 'saldo_inicial' } },
+      orderBy: { criadoEm: 'desc' },
+      take: Math.min(Math.max(limite, 1), 20),
+      include: { fornecedor: { select: { razaoSocial: true, nomeFantasia: true } } },
+    });
+    const compras = rows.map((m, i) => {
+      const anterior = rows[i + 1];
+      const custo = num(m.custoUnitario);
+      return {
+        id: m.id, data: m.criadoEm, quantidade: num(m.delta), custoUnitario: custo,
+        custoMedioApos: m.custoMedioApos == null ? null : num(m.custoMedioApos),
+        variacaoPct: anterior?.custoUnitario != null && num(anterior.custoUnitario) > 0 ? Math.round(((custo - num(anterior.custoUnitario)) / num(anterior.custoUnitario)) * 1000) / 10 : null,
+        fornecedor: m.fornecedor ? (m.fornecedor.nomeFantasia || m.fornecedor.razaoSocial) : null,
+        documento: m.documento, motivo: m.motivo, notaCompraId: m.notaCompraId,
+      };
+    });
+    return { custoAtual: num(p.precoCusto), compras };
+  }
+
   async excluir(id: string) {
     await this.buscar(id);
     await this.prisma.produto.update({ where: { id }, data: { deletedAt: new Date(), ativo: false, codigoInterno: null } });
@@ -238,11 +262,13 @@ export class ProdutosService {
       if (dto.tipo === 'ajuste' && delta === 0) throw new BadRequestException('O saldo contado é igual ao saldo atual');
 
       // só grava se o saldo ainda for o que lemos (evita perder a atualização de outra pessoa)
+      const custoCompra = dto.tipo === 'entrada' && dto.custoUnitario !== undefined && dto.custoUnitario !== null ? Number(dto.custoUnitario) : null;
+      const custoNovo = custoCompra === null ? null : novoCustoProduto(num(p.saldo), num(p.precoCusto), delta, custoCompra);
       const upd = await tx.produto.updateMany({
         where: { id, saldo: p.saldo },
         data: {
           saldo: saldoApos,
-          ...(dto.tipo === 'entrada' && dto.custoUnitario !== undefined ? { precoCusto: dto.custoUnitario } : {}),
+          ...(custoNovo !== null ? { precoCusto: custoNovo } : {}),
         },
       });
       if (upd.count !== 1) throw new ConflictException('O saldo mudou durante a operação, tente novamente');
@@ -255,6 +281,7 @@ export class ProdutosService {
           delta,
           saldoApos,
           custoUnitario: dto.tipo === 'entrada' ? (dto.custoUnitario ?? null) : null,
+          custoMedioApos: custoNovo,
           fornecedorId: dto.tipo === 'entrada' ? (dto.fornecedorId || null) : null,
           documento: vazioNulo(dto.documento) ?? null,
           observacao: vazioNulo(dto.observacao) ?? null,
