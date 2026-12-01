@@ -3,12 +3,14 @@ import { FileInput } from 'lucide-react'
 import { api } from '@/lib/api'
 import { ImportarXml } from './importar-xml'
 import { AcoesNota } from './acoes-nota'
+import { BuscarSefaz } from './buscar-sefaz'
 
 type Nota = {
   id: string; chave: string; numero: string | null; serie: string | null; emitenteNome: string | null; emitenteCnpj: string | null
-  dataEmissao: string | null; valorTotal: number; origem: string; situacao: 'sem_xml' | 'pendente' | 'compra_gerada' | 'ignorada'
+  dataEmissao: string | null; valorTotal: number; origem: string; situacao: 'sem_xml' | 'pendente' | 'compra_gerada' | 'ignorada' | 'cancelada'
   manifestacao: string | null; compraGeradaEm: string | null
 }
+type EstadoSefaz = { certificado: boolean; sincronizadoEm: string | null; bloqueadoAte: string | null }
 type Lista = { notas: Nota[]; contagem: Record<string, number> }
 
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -18,7 +20,9 @@ const SITUACOES: Record<string, { rotulo: string; cor: string }> = {
   sem_xml: { rotulo: 'Sem XML', cor: 'bg-gray-100 text-gray-700' },
   compra_gerada: { rotulo: 'Compra gerada', cor: 'bg-green-50 text-green-700' },
   ignorada: { rotulo: 'Ignorada', cor: 'bg-gray-100 text-gray-500' },
+  cancelada: { rotulo: 'Cancelada', cor: 'bg-red-50 text-red-700' },
 }
+const MANIF: Record<string, string> = { ciencia: 'Ciência dada', confirmada: 'Confirmada', desconhecida: 'Desconhecida', nao_realizada: 'Não realizada' }
 
 export default async function NotasCompraPage({ searchParams }: { searchParams: Promise<{ q?: string; situacao?: string }> }) {
   const sp = await searchParams
@@ -27,7 +31,10 @@ export default async function NotasCompraPage({ searchParams }: { searchParams: 
   const qs = new URLSearchParams()
   if (q) qs.set('q', q)
   if (situacao) qs.set('situacao', situacao)
-  const { notas, contagem } = await api.get<Lista>(`/notas-compra?${qs}`).catch(() => ({ notas: [], contagem: {} }) as Lista)
+  const [{ notas, contagem }, estado] = await Promise.all([
+    api.get<Lista>(`/notas-compra?${qs}`).catch(() => ({ notas: [], contagem: {} }) as Lista),
+    api.get<EstadoSefaz>('/notas-compra/sefaz/estado').catch(() => ({ certificado: false, sincronizadoEm: null, bloqueadoAte: null }) as EstadoSefaz),
+  ])
   const aba = (v: string, rotulo: string) => (
     <Link href={`/notas-compra?situacao=${v}${q ? `&q=${encodeURIComponent(q)}` : ''}`} className={`px-3 py-1.5 text-sm rounded-lg border ${situacao === v ? 'bg-primary text-white border-primary' : 'border-border text-gray-600 hover:bg-white'}`}>
       {rotulo}{v && contagem[v] ? ` (${contagem[v]})` : ''}
@@ -41,14 +48,17 @@ export default async function NotasCompraPage({ searchParams }: { searchParams: 
           <h1 className="text-xl font-semibold text-gray-900">Notas de compras</h1>
           <p className="text-sm text-gray-500 mt-0.5 max-w-2xl">NF-e que seus fornecedores emitiram para a sua empresa. Importe o XML, confira os itens e gere a compra: o estoque é abastecido e as contas a pagar nascem juntas.</p>
         </div>
-        <ImportarXml />
+        <div className="flex flex-wrap items-start gap-4">
+          <BuscarSefaz estado={estado} />
+          <ImportarXml />
+        </div>
       </div>
 
       <form className="flex flex-wrap items-center gap-2">
         <input name="q" defaultValue={q} placeholder="Buscar por fornecedor, número, CNPJ ou chave…" className="flex-1 min-w-56 px-3 py-2 text-sm bg-white border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30" />
         {situacao && <input type="hidden" name="situacao" value={situacao} />}
         <button className="px-4 py-2 text-sm font-medium border border-border rounded-lg bg-white hover:bg-surface">Buscar</button>
-        <div className="flex flex-wrap gap-1.5">{aba('', 'Todas')}{aba('pendente', 'Aguardando compra')}{aba('compra_gerada', 'Compra gerada')}{aba('sem_xml', 'Sem XML')}{aba('ignorada', 'Ignoradas')}</div>
+        <div className="flex flex-wrap gap-1.5">{aba('', 'Todas')}{aba('pendente', 'Aguardando compra')}{aba('compra_gerada', 'Compra gerada')}{aba('sem_xml', 'Sem XML')}{aba('ignorada', 'Ignoradas')}{aba('cancelada', 'Canceladas')}</div>
       </form>
 
       {notas.length === 0 ? (
@@ -84,11 +94,11 @@ export default async function NotasCompraPage({ searchParams }: { searchParams: 
                       <p className="text-xs text-gray-500">{cnpj(n.emitenteCnpj)}</p>
                     </td>
                     <td className="px-4 py-3 text-right font-medium text-gray-900 whitespace-nowrap">{brl(n.valorTotal)}</td>
-                    <td className="px-4 py-3"><span className={`text-[11px] px-2 py-0.5 rounded-full ${s.cor}`}>{s.rotulo}</span></td>
+                    <td className="px-4 py-3 space-y-1"><span className={`text-[11px] px-2 py-0.5 rounded-full ${s.cor}`}>{s.rotulo}</span>{n.manifestacao && <p className="text-[11px] text-gray-500">{MANIF[n.manifestacao]}</p>}</td>
                     <td className="px-4 py-3">
                       <div className="flex flex-col items-end gap-1.5">
                         {n.situacao === 'pendente' && <Link href={`/notas-compra/${n.id}`} className="px-3 py-1.5 text-xs font-semibold text-white bg-action rounded-md hover:bg-action/90">Gerar compra</Link>}
-                        <AcoesNota id={n.id} situacao={n.situacao} temXml={n.situacao !== 'sem_xml'} />
+                        <AcoesNota id={n.id} situacao={n.situacao} temXml={n.situacao !== 'sem_xml'} manifestacao={n.manifestacao} />
                       </div>
                     </td>
                   </tr>

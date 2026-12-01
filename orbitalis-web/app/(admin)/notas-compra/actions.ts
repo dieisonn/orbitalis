@@ -38,3 +38,21 @@ export async function gerarCompra(id: string, corpo: CorpoCompra): Promise<{ ok:
     return { ok: true, ...r }
   } catch (e) { return { ok: false, erro: msg(e) } }
 }
+
+export type ResultadoSefaz = { novas: number; atualizadas: number; canceladas: number; ignoradas: number; lotes: number; mensagem: string; bloqueadoAte: string | null }
+
+export async function sincronizarSefaz(): Promise<{ ok: true; dados: ResultadoSefaz } | { ok: false; erro: string }> {
+  try {
+    const dados = await api.post<ResultadoSefaz>('/notas-compra/sefaz/sincronizar', {})
+    revalidatePath('/notas-compra')
+    return { ok: true, dados }
+  } catch (e) { return { ok: false, erro: msg(e) } }
+}
+
+export async function manifestarNota(id: string, tipo: 'ciencia' | 'confirmada' | 'desconhecida' | 'nao_realizada', justificativa?: string): Promise<{ ok: true; mensagem: string } | { ok: false; erro: string }> {
+  try {
+    const r = await api.post<{ mensagem: string }>(`/notas-compra/${id}/manifestar`, { tipo, ...(justificativa ? { justificativa } : {}) })
+    revalidatePath('/notas-compra')
+    return { ok: true, mensagem: r.mensagem }
+  } catch (e) { return { ok: false, erro: msg(e) } }
+}

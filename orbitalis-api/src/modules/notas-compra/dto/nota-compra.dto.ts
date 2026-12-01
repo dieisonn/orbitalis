@@ -48,3 +48,8 @@ export class GerarCompraDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(500) @ValidateNested({ each: true }) @Type(() => ItemCompraDto) itens: ItemCompraDto[];
   @ValidateNested() @Type(() => PagamentoCompraDto) pagamento: PagamentoCompraDto;
 }
+
+export class ManifestarDto {
+  @IsIn(['ciencia', 'confirmada', 'desconhecida', 'nao_realizada']) tipo: 'ciencia' | 'confirmada' | 'desconhecida' | 'nao_realizada';
+  @IsOptional() @IsString() @MaxLength(255) justificativa?: string;
+}

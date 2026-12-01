@@ -1291,6 +1291,10 @@ model ConfiguracaoFiscal {
   certificado      Bytes?
   certificadoSenha String? @map("certificado_senha") @db.Text
   certValidade     DateTime? @map("cert_validade")
+  // Busca de NF-e recebidas na SEFAZ (Distribuição DF-e): último NSU lido e janela em que a SEFAZ não aceita nova consulta
+  nfeUltNsu       String    @default("000000000000000") @map("nfe_ult_nsu") @db.VarChar(15)
+  nfeBloqueadoAte DateTime? @map("nfe_bloqueado_ate")
+  nfeSincronizadoEm DateTime? @map("nfe_sincronizado_em")
   certTitular      String?   @map("cert_titular") @db.VarChar(255)
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")

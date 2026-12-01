@@ -183,6 +183,12 @@ export class NfseService {
     return { cfg, prestador, ambiente: cfg.ambiente as Ambiente };
   }
 
+  /** Certificado A1 aberto + dados do emissor, para outros módulos fiscais (ex.: notas de compra na SEFAZ). */
+  async certificadoFiscal() {
+    const { cfg, prestador, ambiente } = await this.carregarEmissor();
+    return { cert: this.carregarCertificado(cfg), cnpj: prestador.cnpj, uf: prestador.codigoIbge.slice(0, 2), ambiente, cfgId: cfg.id };
+  }
+
   private carregarCertificado(cfg: { id?: string; certificado: Uint8Array | null; certificadoSenha: string | null }): CertificadoLido {
     if (!cfg.certificado || !cfg.certificadoSenha) throw new BadRequestException('Envie o certificado digital A1 em Configurações → Fiscal.');
     const blobPfx = Buffer.from(cfg.certificado);

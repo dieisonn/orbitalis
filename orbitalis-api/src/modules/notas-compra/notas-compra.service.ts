@@ -23,6 +23,25 @@ export class NotasCompraService {
     return this.prisma.fornecedor.findFirst({ where: { cpfCnpj: doc, deletedAt: null }, select: { id: true, razaoSocial: true, nomeFantasia: true, cpfCnpj: true } });
   }
 
+  /** Grava (ou atualiza) a nota pela chave. Um resumo nunca rebaixa uma nota que já tem o XML completo, e compra gerada não muda. */
+  async gravarNota(n: NfeLida, xml: string, origem: 'xml' | 'sefaz', nsu?: string): Promise<{ id: string; nova: boolean; jaCompra: boolean }> {
+    const existente = await this.prisma.notaCompra.findFirst({ where: { chave: n.chave }, select: { id: true, situacao: true, xml: true } });
+    if (existente?.situacao === 'compra_gerada') return { id: existente.id, nova: false, jaCompra: true };
+    const forn = await this.fornecedorPorDocumento(n.emitente.cnpj ?? n.emitente.cpf);
+    const data = {
+      numero: n.numero, serie: n.serie, emitenteCnpj: n.emitente.cnpj ?? n.emitente.cpf, emitenteNome: n.emitente.nome.slice(0, 255),
+      dataEmissao: n.dataEmissao, valorTotal: n.valorTotal, fornecedorId: forn?.id ?? null, ...(nsu ? { nsu } : {}),
+    };
+    if (existente) {
+      const temXml = !!existente.xml || !n.resumo;
+      const situacao = existente.situacao === 'ignorada' || existente.situacao === 'cancelada' ? existente.situacao : temXml ? 'pendente' : 'sem_xml';
+      await this.prisma.notaCompra.update({ where: { id: existente.id }, data: { ...data, ...(n.resumo ? {} : { xml }), situacao } });
+      return { id: existente.id, nova: false, jaCompra: false };
+    }
+    const criada = await this.prisma.notaCompra.create({ data: { chave: n.chave, ...data, origem, situacao: n.resumo ? 'sem_xml' : 'pendente', xml: n.resumo ? null : xml } });
+    return { id: criada.id, nova: true, jaCompra: false };
+  }
+
   /** Importa um ou mais XMLs (procNFe ou resumo). Cada arquivo é tratado à parte: um erro não derruba os outros. */
   async importar(dto: ImportarXmlDto) {
     const cnpjEmpresa = (await this.prisma.configuracaoFiscal.findFirst({ select: { cnpj: true } }))?.cnpj ?? null;
@@ -31,22 +50,9 @@ export class NotasCompraService {
       const nome = a.nome || `arquivo ${i + 1}`;
       try {
         const n = lerNfe(a.xml);
-        const existente = await this.prisma.notaCompra.findFirst({ where: { chave: n.chave }, select: { id: true, situacao: true, xml: true } });
-        if (existente?.situacao === 'compra_gerada') throw new ConflictException(`A NF ${n.numero} já virou compra`);
-        const forn = await this.fornecedorPorDocumento(n.emitente.cnpj ?? n.emitente.cpf);
-        const data = {
-          numero: n.numero, serie: n.serie, emitenteCnpj: n.emitente.cnpj ?? n.emitente.cpf, emitenteNome: n.emitente.nome.slice(0, 255),
-          dataEmissao: n.dataEmissao, valorTotal: n.valorTotal, fornecedorId: forn?.id ?? null,
-        };
-        let id: string;
-        if (existente) {
-          // um resumo nunca rebaixa uma nota que já tem o XML completo
-          const completo = !n.resumo || !!existente.xml;
-          await this.prisma.notaCompra.update({ where: { id: existente.id }, data: { ...data, ...(n.resumo ? {} : { xml: a.xml, situacao: existente.situacao === 'ignorada' ? 'ignorada' : 'pendente' }), ...(completo ? {} : { situacao: 'sem_xml' }) } });
-          id = existente.id;
-        } else {
-          id = (await this.prisma.notaCompra.create({ data: { chave: n.chave, ...data, origem: 'xml', situacao: n.resumo ? 'sem_xml' : 'pendente', xml: n.resumo ? null : a.xml } })).id;
-        }
+        const g = await this.gravarNota(n, a.xml, 'xml');
+        if (g.jaCompra) throw new ConflictException(`A NF ${n.numero} já virou compra`);
+        const id = g.id;
         const aviso = cnpjEmpresa && n.destinatarioDoc && n.destinatarioDoc !== cnpjEmpresa ? 'O destinatário desta nota não é o CNPJ da sua empresa.' : n.resumo ? 'Só o resumo foi importado: falta o XML completo para gerar a compra.' : undefined;
         resultados.push({ nome, ok: true, id, chave: n.chave, numero: n.numero, aviso });
       } catch (e: any) {
@@ -61,7 +67,7 @@ export class NotasCompraService {
     const dig = termo?.replace(/\D/g, '');
     const notas = await this.prisma.notaCompra.findMany({
       where: {
-        ...(situacao && ['sem_xml', 'pendente', 'compra_gerada', 'ignorada'].includes(situacao) ? { situacao } : {}),
+        ...(situacao && ['sem_xml', 'pendente', 'compra_gerada', 'ignorada', 'cancelada'].includes(situacao) ? { situacao } : {}),
         ...(de || ate ? { dataEmissao: { ...(de ? { gte: new Date(`${de.slice(0, 10)}T00:00:00-03:00`) } : {}), ...(ate ? { lte: new Date(`${ate.slice(0, 10)}T23:59:59-03:00`) } : {}) } } : {}),
         ...(termo ? { OR: [
           { emitenteNome: { contains: termo, mode: 'insensitive' as const } },
@@ -92,6 +98,7 @@ export class NotasCompraService {
   async ignorar(id: string, ignorar: boolean) {
     const n = await this.achar(id);
     if (n.situacao === 'compra_gerada') throw new BadRequestException('Esta nota já virou compra');
+    if (n.situacao === 'cancelada') throw new BadRequestException('Esta nota foi cancelada pelo fornecedor');
     await this.prisma.notaCompra.update({ where: { id }, data: { situacao: ignorar ? 'ignorada' : n.xml ? 'pendente' : 'sem_xml' } });
     return { ok: true };
   }
@@ -171,6 +178,7 @@ export class NotasCompraService {
   private async executarCompra(id: string, dto: GerarCompraDto, usuarioId: string) {
     const nota = await this.achar(id);
     if (nota.situacao === 'compra_gerada') throw new ConflictException('Esta nota já virou compra');
+    if (nota.situacao === 'cancelada') throw new BadRequestException('Esta nota foi cancelada pelo fornecedor');
     if (!nota.xml) throw new BadRequestException('Falta o XML completo desta nota');
     const lida: NfeLida = lerNfe(nota.xml);
     const itens = ratearDespesas(lida);
