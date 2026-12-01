@@ -1,7 +1,7 @@
 'use client'
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Plus, Trash2, Loader2, Search, Package, Wrench, AlertTriangle, CalendarClock } from 'lucide-react'
+import { Plus, Trash2, Loader2, Package, Wrench, AlertTriangle, CalendarClock } from 'lucide-react'
 import { ChecklistSelect } from '@/components/ui/checklist-select'
 import { TIPO_OS_LABEL, type ModeloResumo, type TipoOs } from '@/lib/checklist'
 import { ClienteSelect } from '@/components/ui/cliente-select'
@@ -15,6 +15,44 @@ export type ProdutoOpt = { id: string; nome: string; codigo: string | null; unid
 export type ServicoOpt = { id: string; nome: string; codigo: string | null; unidade: string; preco: number }
 type ItemRow = { key: number; descricao: string; quantidade: string; unidade: string; precoUnitario: string; categoria: 'servico' | 'peca'; produtoId?: string; servicoId?: string }
 type ParcelaRow = { vencimento: string; valor: string }
+type OpcaoCatalogo = { id: string; nome: string; codigo: string | null; unidade: string; preco: number; estoque?: number }
+
+const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+/** Descrição do item que também é a busca no cadastro: sem acento, por qualquer parte do nome ou do código. */
+function CampoItem({ valor, vinculado, opcoes, aria, placeholder, className = '', onTexto, onEscolher }: {
+  valor: string; vinculado: boolean; opcoes: OpcaoCatalogo[]; aria: string; placeholder: string; className?: string
+  onTexto: (t: string) => void; onEscolher: (o: OpcaoCatalogo) => void
+}) {
+  const [aberto, setAberto] = useState(false)
+  const lista = useMemo(() => {
+    const termos = norm(valor).split(/\s+/).filter(Boolean)
+    const base = vinculado || !termos.length ? opcoes : opcoes.filter((o) => { const alvo = norm(`${o.nome} ${o.codigo ?? ''}`); return termos.every((t) => alvo.includes(t)) })
+    return base.slice(0, 40)
+  }, [valor, vinculado, opcoes])
+  return (
+    <div className={`relative ${className}`}>
+      <input value={valor} aria-label={aria} placeholder={placeholder} autoComplete="off"
+        onChange={(e) => { onTexto(e.target.value); setAberto(true) }} onFocus={() => setAberto(true)} onBlur={() => setTimeout(() => setAberto(false), 150)}
+        className={`${inputCls} ${vinculado ? 'pr-16' : ''}`} />
+      {vinculado && <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-medium text-primary bg-primary/10 rounded px-1.5 py-0.5 pointer-events-none">cadastro</span>}
+      {aberto && (
+        <ul className="absolute z-30 mt-1 w-full min-w-72 bg-white border border-border rounded-lg shadow-lg max-h-64 overflow-auto" role="listbox">
+          {lista.length === 0 && <li className="px-3 py-3 text-sm text-gray-500">Nada no cadastro com esse nome. Continue digitando para usar como item avulso.</li>}
+          {lista.map((o) => (
+            <li key={o.id} role="option" aria-selected={false}>
+              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { onEscolher(o); setAberto(false) }} className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-surface text-sm">
+                <span className="flex-1 min-w-0 truncate text-gray-900">{o.nome}{o.codigo ? <span className="text-gray-400"> · {o.codigo}</span> : null}</span>
+                {o.estoque !== undefined && <span className={`text-[11px] ${o.estoque <= 0 ? 'text-red-600' : 'text-gray-500'}`}>estoque {o.estoque}</span>}
+                <span className="text-xs font-medium text-gray-700 shrink-0">{brl(o.preco)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
 
 const inputCls = 'w-full px-3 py-2 text-sm bg-surface border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30'
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -84,39 +122,26 @@ export function OrcamentoForm({
   const [loading, setLoading] = useState(false)
   const [erro, setErro] = useState('')
 
-  // busca no catálogo
-  const [busca, setBusca] = useState('')
-  const [aberto, setAberto] = useState(false)
-  const buscaRef = useRef<HTMLInputElement>(null)
-
   const todosClientes = [...clientes, ...clientesExtras]
   const visitasDoCliente = visitas.filter((v) => v.clienteId === clienteId)
   const ambientesDoCliente = [...ambientes, ...ambientesExtras].filter((a) => a.clienteId === clienteId)
   const prodPorId = useMemo(() => new Map(produtos.map((p) => [p.id, p])), [produtos])
 
-  const resultados = useMemo(() => {
-    const q = busca.trim().toLowerCase()
-    if (!q) return []
-    const bate = (nome: string, cod: string | null) => nome.toLowerCase().includes(q) || (cod ?? '').toLowerCase().includes(q)
-    return [
-      ...produtos.filter((p) => bate(p.nome, p.codigo)).slice(0, 6).map((p) => ({ tipo: 'produto' as const, p })),
-      ...servicos.filter((s) => bate(s.nome, s.codigo)).slice(0, 6).map((s) => ({ tipo: 'servico' as const, s })),
-    ]
-  }, [busca, produtos, servicos])
-
   const totais = calcularTotais(itens, descontoTipo, desconto, frete)
   const somaParc = somaParcelas(parcelas)
   const parcelasDifere = parcelas.length > 0 && Math.abs(somaParc - totais.total) > 0.011
 
-  function addAvulso() { setItens((p) => [...p, { key: seq++, descricao: '', quantidade: '1', unidade: 'un', precoUnitario: '', categoria: 'servico' }]) }
-  function addDoCatalogo(r: (typeof resultados)[number]) {
-    setItens((prev) => [
-      ...prev,
-      r.tipo === 'produto'
-        ? { key: seq++, descricao: r.p.nome, quantidade: '1', unidade: r.p.unidade, precoUnitario: String(r.p.preco), categoria: 'peca', produtoId: r.p.id }
-        : { key: seq++, descricao: r.s.nome, quantidade: '1', unidade: r.s.unidade, precoUnitario: String(r.s.preco), categoria: 'servico', servicoId: r.s.id },
-    ])
-    setBusca(''); setAberto(false); buscaRef.current?.focus()
+  function addItem(categoria: 'servico' | 'peca') { setItens((p) => [...p, { key: seq++, descricao: '', quantidade: '1', unidade: 'un', precoUnitario: '', categoria }]) }
+  /** Escolhe do cadastro dentro da própria linha: troca os dados do item sem mudar a ordem. */
+  function escolherDoCatalogo(key: number, o: OpcaoCatalogo) {
+    setItens((prev) => prev.map((r) => r.key !== key ? r : {
+      ...r, descricao: o.nome, unidade: o.unidade, precoUnitario: String(o.preco),
+      produtoId: r.categoria === 'peca' ? o.id : undefined, servicoId: r.categoria === 'servico' ? o.id : undefined,
+    }))
+  }
+  /** Digitar na descrição solta o vínculo com o cadastro (vira item avulso). */
+  function digitarDescricao(key: number, texto: string) {
+    setItens((prev) => prev.map((r) => r.key !== key ? r : { ...r, descricao: texto, produtoId: undefined, servicoId: undefined }))
   }
   function removeItem(key: number) { setItens((p) => p.filter((r) => r.key !== key)) }
   function updateItem(key: number, field: keyof ItemRow, val: string) { setItens((p) => p.map((r) => (r.key === key ? { ...r, [field]: val } : r))) }
@@ -223,79 +248,70 @@ export function OrcamentoForm({
         </div>
       </div>
 
-      {/* Itens */}
-      <div className="bg-white border border-border rounded-lg p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-gray-900">Itens da proposta</h2>
-          <button type="button" onClick={addAvulso} className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:text-primary/80 transition-colors">
-            <Plus size={13} /> Item avulso (digitar)
-          </button>
-        </div>
-
-        {/* Busca no catálogo de produtos e serviços */}
-        <div className="relative">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden />
-          <input
-            ref={buscaRef} value={busca} aria-label="Buscar produto ou serviço do cadastro"
-            onChange={(e) => { setBusca(e.target.value); setAberto(true) }} onFocus={() => setAberto(true)} onBlur={() => setTimeout(() => setAberto(false), 150)}
-            placeholder="Buscar produto ou serviço cadastrado (nome ou código)…" className={`${inputCls} pl-9`}
-          />
-          {aberto && busca.trim() && (
-            <ul className="absolute z-20 mt-1 w-full bg-white border border-border rounded-lg shadow-lg max-h-72 overflow-auto" role="listbox">
-              {resultados.length === 0 && <li className="px-3 py-3 text-sm text-gray-500">Nada encontrado. Use “Item avulso” para digitar.</li>}
-              {resultados.map((r) => (
-                <li key={r.tipo === 'produto' ? `p${r.p.id}` : `s${r.s.id}`} role="option" aria-selected={false}>
-                  <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => addDoCatalogo(r)}
-                    className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-surface text-sm">
-                    {r.tipo === 'produto' ? <Package size={14} className="text-primary shrink-0" aria-hidden /> : <Wrench size={14} className="text-primary shrink-0" aria-hidden />}
-                    <span className="flex-1 min-w-0 truncate text-gray-900">{r.tipo === 'produto' ? r.p.nome : r.s.nome}</span>
-                    {r.tipo === 'produto' && r.p.controlaEstoque && <span className={`text-[11px] ${r.p.saldo <= 0 ? 'text-red-600' : 'text-gray-500'}`}>estoque {r.p.saldo}</span>}
-                    <span className="text-xs font-medium text-gray-700 shrink-0">{brl(r.tipo === 'produto' ? r.p.preco : r.s.preco)}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        {itens.length === 0 ? (
-          <p className="text-sm text-gray-500 py-4 text-center border border-dashed border-border rounded-lg">Busque um produto ou serviço acima, ou adicione um item avulso.</p>
-        ) : (
-          <div className="space-y-2">
-            <div className="grid grid-cols-12 gap-2 px-1 text-[10px] font-semibold text-gray-500 uppercase tracking-wide hidden md:grid">
-              <div className="col-span-4">Descrição</div><div className="col-span-2">Tipo</div><div className="col-span-1">Qtd</div>
-              <div className="col-span-1">Un.</div><div className="col-span-2">Preço unit.</div><div className="col-span-2 text-right">Total</div>
+      {/* Itens: serviços e materiais em seções separadas; a busca no cadastro é feita na própria linha */}
+      {(['servico', 'peca'] as const).map((cat) => {
+        const doTipo = itens.filter((it) => it.categoria === cat)
+        const opcoes: OpcaoCatalogo[] = cat === 'servico'
+          ? servicos.map((x) => ({ id: x.id, nome: x.nome, codigo: x.codigo, unidade: x.unidade, preco: x.preco }))
+          : produtos.map((x) => ({ id: x.id, nome: x.nome, codigo: x.codigo, unidade: x.unidade, preco: x.preco, estoque: x.controlaEstoque ? x.saldo : undefined }))
+        const titulo = cat === 'servico' ? 'Serviços' : 'Materiais'
+        const singular = cat === 'servico' ? 'Serviço' : 'Material'
+        const soma = doisDec(doTipo.reduce((t, it) => t + (parseFloat(it.quantidade) || 0) * (parseFloat(it.precoUnitario) || 0), 0))
+        return (
+          <div key={cat} className="bg-white border border-border rounded-lg p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-gray-900 flex items-center gap-2">
+                {cat === 'servico' ? <Wrench size={14} className="text-primary" aria-hidden /> : <Package size={14} className="text-primary" aria-hidden />}
+                {titulo} <span className="text-xs font-normal text-gray-500">{doTipo.length ? `${doTipo.length} · ${brl(soma)}` : ''}</span>
+              </h2>
+              <button type="button" onClick={() => addItem(cat)} className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:text-primary/80 transition-colors">
+                <Plus size={13} /> {cat === 'servico' ? 'Adicionar serviço' : 'Adicionar material'}
+              </button>
             </div>
-            {itens.map((item, i) => {
-              const subtotal = doisDec((parseFloat(item.quantidade) || 0) * (parseFloat(item.precoUnitario) || 0))
-              const prod = item.produtoId ? prodPorId.get(item.produtoId) : undefined
-              const faltaEstoque = prod?.controlaEstoque && inicial?.status !== 'aprovado' && (parseFloat(item.quantidade) || 0) > prod.saldo
-              return (
-                <div key={item.key} className="space-y-1">
-                  <div className="grid grid-cols-12 gap-2 items-center">
-                    <input value={item.descricao} onChange={(e) => updateItem(item.key, 'descricao', e.target.value)} placeholder="Descrição do serviço ou produto" aria-label={`Descrição do item ${i + 1}`} className={`col-span-12 md:col-span-4 ${inputCls}`} />
-                    <select aria-label={`Categoria do item ${i + 1}`} value={item.categoria} onChange={(e) => updateItem(item.key, 'categoria', e.target.value)} className={`col-span-4 md:col-span-2 ${inputCls}`}>
-                      <option value="servico">Serviço</option><option value="peca">Peça</option>
-                    </select>
-                    <input type="text" inputMode="decimal" autoComplete="off" aria-label={`Quantidade do item ${i + 1}`} value={mostrar(item.quantidade)} onChange={(e) => updateItem(item.key, 'quantidade', limparDecimal(e.target.value, 2))} className={`col-span-4 md:col-span-1 ${inputCls}`} />
-                    <input aria-label={`Unidade do item ${i + 1}`} value={item.unidade} onChange={(e) => updateItem(item.key, 'unidade', e.target.value)} className={`col-span-4 md:col-span-1 ${inputCls}`} />
-                    <input type="text" inputMode="decimal" autoComplete="off" placeholder="0,00" aria-label={`Preço unitário do item ${i + 1}`} value={mostrar(item.precoUnitario)} onChange={(e) => updateItem(item.key, 'precoUnitario', limparDecimal(e.target.value, 2))} className={`col-span-8 md:col-span-2 ${inputCls}`} />
-                    <div className="col-span-4 md:col-span-2 flex items-center justify-end gap-1">
-                      <span className="text-xs text-gray-500">{brl(subtotal)}</span>
-                      <button type="button" aria-label={`Remover item ${i + 1}`} onClick={() => removeItem(item.key)} className="p-1 text-gray-500 hover:text-red-500 transition-colors"><Trash2 size={13} /></button>
-                    </div>
-                  </div>
-                  {faltaEstoque && (
-                    <p className="flex items-center gap-1 text-[11px] text-amber-700 pl-1"><AlertTriangle size={11} aria-hidden /> Estoque de {prod!.nome}: {prod!.saldo} {prod!.unidade}. Ao aprovar, a baixa não será feita enquanto faltar saldo.</p>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-        )}
 
-        {/* Totais */}
-        <div className="grid md:grid-cols-2 gap-4 pt-3 border-t border-border">
+            {doTipo.length === 0 ? (
+              <p className="text-sm text-gray-500 py-4 text-center border border-dashed border-border rounded-lg">
+                {cat === 'servico' ? 'Nenhum serviço neste orçamento.' : 'Nenhum material neste orçamento.'} Use “{cat === 'servico' ? 'Adicionar serviço' : 'Adicionar material'}” e busque no cadastro ou digite.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                <div className="grid grid-cols-12 gap-2 px-1 text-[10px] font-semibold text-gray-500 uppercase tracking-wide hidden md:grid">
+                  <div className="col-span-5">{cat === 'servico' ? 'Serviço' : 'Material'} (busque ou digite)</div><div className="col-span-1">Qtd</div>
+                  <div className="col-span-1">Un.</div><div className="col-span-2">Preço unit.</div><div className="col-span-3 text-right">Total</div>
+                </div>
+                {doTipo.map((item, i) => {
+                  const subtotal = doisDec((parseFloat(item.quantidade) || 0) * (parseFloat(item.precoUnitario) || 0))
+                  const prod = item.produtoId ? prodPorId.get(item.produtoId) : undefined
+                  const faltaEstoque = prod?.controlaEstoque && inicial?.status !== 'aprovado' && (parseFloat(item.quantidade) || 0) > prod.saldo
+                  return (
+                    <div key={item.key} className="space-y-1">
+                      <div className="grid grid-cols-12 gap-2 items-center">
+                        <CampoItem className="col-span-12 md:col-span-5" valor={item.descricao} vinculado={!!(item.produtoId || item.servicoId)} opcoes={opcoes}
+                          aria={`${singular} ${i + 1}: descrição`} placeholder={cat === 'servico' ? 'Buscar serviço cadastrado ou digitar…' : 'Buscar material cadastrado ou digitar…'}
+                          onTexto={(t) => digitarDescricao(item.key, t)} onEscolher={(o) => escolherDoCatalogo(item.key, o)} />
+                        <input type="text" inputMode="decimal" autoComplete="off" aria-label={`Quantidade: ${singular.toLowerCase()} ${i + 1}`} value={mostrar(item.quantidade)} onChange={(e) => updateItem(item.key, 'quantidade', limparDecimal(e.target.value, 2))} className={`col-span-4 md:col-span-1 ${inputCls}`} />
+                        <input aria-label={`Unidade: ${singular.toLowerCase()} ${i + 1}`} value={item.unidade} onChange={(e) => updateItem(item.key, 'unidade', e.target.value)} className={`col-span-4 md:col-span-1 ${inputCls}`} />
+                        <input type="text" inputMode="decimal" autoComplete="off" placeholder="0,00" aria-label={`Preço unitário: ${singular.toLowerCase()} ${i + 1}`} value={mostrar(item.precoUnitario)} onChange={(e) => updateItem(item.key, 'precoUnitario', limparDecimal(e.target.value, 2))} className={`col-span-4 md:col-span-2 ${inputCls}`} />
+                        <div className="col-span-12 md:col-span-3 flex items-center justify-end gap-1">
+                          <span className="text-xs text-gray-500">{brl(subtotal)}</span>
+                          <button type="button" aria-label={`Remover ${singular.toLowerCase()} ${i + 1}`} onClick={() => removeItem(item.key)} className="p-1 text-gray-500 hover:text-red-500 transition-colors"><Trash2 size={13} /></button>
+                        </div>
+                      </div>
+                      {faltaEstoque && (
+                        <p className="flex items-center gap-1 text-[11px] text-amber-700 pl-1"><AlertTriangle size={11} aria-hidden /> Estoque de {prod!.nome}: {prod!.saldo} {prod!.unidade}. Ao aprovar, a baixa não será feita enquanto faltar saldo.</p>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        )
+      })}
+
+      {/* Totais */}
+      <div className="bg-white border border-border rounded-lg p-5 space-y-3">
+        <div className="grid md:grid-cols-2 gap-4">
           <div className="grid grid-cols-2 gap-3 content-start">
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1">Desconto</label>
