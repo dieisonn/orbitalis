@@ -3,9 +3,10 @@ import { api } from '@/lib/api'
 import { getRole, getEmpresaId } from '@/lib/auth'
 import {
   CalendarClock, User, Wrench,
-  AlertTriangle,
+  AlertTriangle, CheckCircle2, Clock, DollarSign, Hammer, Timer,
   UserX, Cpu,
 } from 'lucide-react'
+import { Insight, Kpi } from '@/components/ui/dash'
 import { OsChart } from '@/components/ui/os-chart'
 import { CardCancelamentos } from '@/components/ui/card-cancelamentos'
 import { YearSelector } from '@/components/ui/year-selector'
@@ -44,10 +45,10 @@ type Historico = {
 
 
 const STATUS = [
-  { key: 'aberta',       label: 'Abertas',      dot: 'bg-sky-500' },
-  { key: 'em_andamento', label: 'Em andamento', dot: 'bg-amber-500' },
-  { key: 'concluida',    label: 'Concluídas',   dot: 'bg-emerald-500' },
-  { key: 'cancelada',    label: 'Canceladas',   dot: 'bg-red-400' },
+  { key: 'aberta',       label: 'Abertas',      cor: '#3b82f6' },
+  { key: 'em_andamento', label: 'Em andamento', cor: '#d98a1c' },
+  { key: 'concluida',    label: 'Concluídas',   cor: '#2f9e6b' },
+  { key: 'cancelada',    label: 'Canceladas',   cor: '#d64545' },
 ]
 
 function fmtData(iso: string | null) {
@@ -107,7 +108,7 @@ export default async function DashboardPage({ searchParams }: Props) {
       {/* Header */}
       <div>
         <h1 className="text-xl font-semibold text-gray-900">Painel</h1>
-        <p className="text-sm text-gray-500 mt-0.5">Situação das ordens de serviço, equipe e planos</p>
+        <p className="text-sm text-gray-500 mt-0.5">O que precisa da sua atenção hoje e como a operação está indo neste mês</p>
       </div>
 
       {/* Onboarding — só para admin, desaparece quando concluído ou dispensado */}
@@ -115,91 +116,69 @@ export default async function DashboardPage({ searchParams }: Props) {
         <OnboardingCard etapas={onboarding.etapas} empresaId={empresaId} />
       )}
 
-      {/* Pendências que pedem ação */}
-      {(atrasadas > 0 || osSemTecnico.length > 0) && (
-        <div className="flex flex-wrap gap-2">
-          {atrasadas > 0 && (
-            <a href="/ordens-servico?atrasadas=1"
-              className="flex items-center gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 hover:bg-red-100/70">
-              <AlertTriangle size={15} />
-              <span><b className="tabular-nums">{atrasadas}</b> O.S. {atrasadas === 1 ? 'atrasada' : 'atrasadas'}</span>
-              <span className="text-red-500">Ver →</span>
-            </a>
-          )}
-          {osSemTecnico.length > 0 && (
-            <a href="#sem-tecnico"
-              className="flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 hover:bg-amber-100/70">
-              <UserX size={15} />
-              <span><b className="tabular-nums">{osSemTecnico.length}</b> sem técnico</span>
-              <span className="text-amber-600">Ver →</span>
-            </a>
-          )}
-        </div>
-      )}
+      {/* Resumo do dia em linguagem simples */}
+      {(() => {
+        const pend = atrasadas + osSemTecnico.length
+        return pend > 0 ? (
+          <Insight tom={atrasadas > 0 ? 'vermelho' : 'ambar'} titulo="Precisa de atenção hoje">
+            <div className="flex flex-wrap gap-2 mt-2">
+              {atrasadas > 0 && (
+                <a href="/ordens-servico?atrasadas=1" className="inline-flex items-center gap-2 rounded-lg bg-white/80 hover:bg-white px-3 py-1.5 text-sm font-medium text-red-700">
+                  <AlertTriangle size={14} aria-hidden /> <b className="tabular-nums">{atrasadas}</b> O.S. {atrasadas === 1 ? 'atrasada' : 'atrasadas'} <span aria-hidden>→</span>
+                </a>
+              )}
+              {osSemTecnico.length > 0 && (
+                <a href="#sem-tecnico" className="inline-flex items-center gap-2 rounded-lg bg-white/80 hover:bg-white px-3 py-1.5 text-sm font-medium text-amber-800">
+                  <UserX size={14} aria-hidden /> <b className="tabular-nums">{osSemTecnico.length}</b> sem técnico <span aria-hidden>→</span>
+                </a>
+              )}
+            </div>
+          </Insight>
+        ) : (
+          <Insight tom="verde" titulo="Tudo em dia">Nenhuma O.S. atrasada e todas têm técnico atribuído.</Insight>
+        )
+      })()}
 
       {/* Situação das O.S. */}
-      <div className="bg-white border border-border rounded-lg overflow-hidden">
-        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-px bg-border">
-          <a href="/ordens-servico" className="bg-white px-4 py-3.5 hover:bg-surface transition-colors">
-            <p className="text-sm text-gray-500">Total</p>
-            <p className="text-2xl font-semibold tabular-nums text-gray-900 mt-0.5">{total}</p>
-          </a>
-          {STATUS.map(({ key, label, dot }) => (
-            <a key={key} href={`/ordens-servico?status=${key}`}
-              className="bg-white px-4 py-3.5 hover:bg-surface transition-colors">
-              <p className="text-sm text-gray-500 flex items-center gap-1.5">
-                <span className={`w-2 h-2 rounded-full ${dot}`} />{label}
-              </p>
-              <p className="text-2xl font-semibold tabular-nums text-gray-900 mt-0.5">{porStatus[key] ?? 0}</p>
+      <section className="bg-white border border-border rounded-2xl p-5" aria-label="Situação das ordens de serviço">
+        <div className="flex items-baseline justify-between gap-3 mb-3">
+          <div>
+            <h2 className="text-[15px] font-semibold text-gray-900">Ordens de serviço</h2>
+            <p className="text-xs text-gray-500 mt-1">Quantas O.S. existem em cada situação. Clique para ver a lista.</p>
+          </div>
+          <a href="/ordens-servico" className="text-xs font-medium text-action hover:underline shrink-0">Total: <b className="tabular-nums">{total}</b> →</a>
+        </div>
+        {total > 0 && (
+          <div className="flex h-2.5 rounded-full overflow-hidden bg-gray-100 mb-4" role="img" aria-label="Proporção das O.S. por situação">
+            {STATUS.map(({ key, label, cor }) => ((porStatus[key] ?? 0) > 0 ? <div key={key} title={`${label}: ${porStatus[key]}`} style={{ width: `${((porStatus[key] ?? 0) / total) * 100}%`, background: cor }} /> : null))}
+          </div>
+        )}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {STATUS.map(({ key, label, cor }) => (
+            <a key={key} href={`/ordens-servico?status=${key}`} className="rounded-xl bg-gray-50 hover:bg-gray-100 transition px-4 py-3">
+              <p className="text-[13px] text-gray-600 flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full" style={{ background: cor }} />{label}</p>
+              <p className="text-2xl font-bold tabular-nums text-gray-900 mt-1">{porStatus[key] ?? 0}</p>
             </a>
           ))}
         </div>
-      </div>
+      </section>
 
       {/* Indicadores */}
-      <div className="bg-white border border-border rounded-lg overflow-hidden">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-border">
-          <div className="bg-white px-4 py-3.5">
-            <p className="text-sm text-gray-500">Conclusão no mês</p>
-            <p className="text-2xl font-semibold tabular-nums text-gray-900 mt-0.5">{taxaConclusao.percentual}%</p>
-            <div className="mt-2 h-1.5 bg-gray-100 rounded-full overflow-hidden">
-              <div className={`h-full rounded-full ${
-                taxaConclusao.percentual >= 80 ? 'bg-emerald-500' :
-                taxaConclusao.percentual >= 50 ? 'bg-amber-400' : 'bg-red-400'}`}
-                style={{ width: `${taxaConclusao.percentual}%` }} />
-            </div>
-            <p className="text-xs text-gray-500 mt-1.5">{taxaConclusao.concluidas} de {taxaConclusao.total} concluídas</p>
-          </div>
-          <div className="bg-white px-4 py-3.5">
-            <p className="text-sm text-gray-500">Corretivas no mês</p>
-            <p className="text-2xl font-semibold tabular-nums text-gray-900 mt-0.5">{taxaCorretivas}%</p>
-            <div className="mt-2 h-1.5 bg-gray-100 rounded-full overflow-hidden">
-              <div className={`h-full rounded-full ${taxaCorretivas >= 60 ? 'bg-red-400' : taxaCorretivas >= 40 ? 'bg-amber-400' : 'bg-emerald-500'}`}
-                style={{ width: `${taxaCorretivas}%` }} />
-            </div>
-            <p className="text-xs text-gray-500 mt-1.5">do total de O.S. do mês</p>
-          </div>
-          <div className="bg-white px-4 py-3.5">
-            <p className="text-sm text-gray-500">Tempo médio de atendimento</p>
-            <p className="text-2xl font-semibold tabular-nums text-gray-900 mt-0.5">
-              {tempoMedioAtendimento != null ? `${tempoMedioAtendimento} d` : '—'}
-            </p>
-            <p className="text-xs text-gray-500 mt-1.5">do agendamento à conclusão</p>
-          </div>
-          <div className="bg-white px-4 py-3.5">
-            <p className="text-sm text-gray-500">Custo do mês</p>
-            <p className="text-2xl font-semibold tabular-nums text-gray-900 mt-0.5">{fmtBRL(custoTotalMes)}</p>
-            <p className="text-xs text-gray-500 mt-1.5">{painel.totalConcluidasRecente} concluídas nos últimos 30 dias</p>
-          </div>
-        </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Kpi icone={CheckCircle2} tom={taxaConclusao.percentual >= 80 ? 'verde' : taxaConclusao.percentual >= 50 ? 'ambar' : 'vermelho'} rotulo="Conclusão no mês" valor={`${taxaConclusao.percentual}%`}
+          progresso={{ pct: taxaConclusao.percentual }} detalhe={`${taxaConclusao.concluidas} de ${taxaConclusao.total} O.S. concluídas`} dica="Das O.S. previstas para este mês, quantas já foram concluídas. Acima de 80% é um bom ritmo." />
+        <Kpi icone={Hammer} tom={taxaCorretivas >= 60 ? 'vermelho' : taxaCorretivas >= 40 ? 'ambar' : 'verde'} rotulo="Corretivas no mês" valor={`${taxaCorretivas}%`}
+          progresso={{ pct: taxaCorretivas }} detalhe="do total de O.S. do mês" dica="Quanto menor, melhor: muitas corretivas significam que as preventivas não estão evitando quebras." />
+        <Kpi icone={Timer} tom="azul" rotulo="Tempo médio de atendimento" valor={tempoMedioAtendimento != null ? `${tempoMedioAtendimento} d` : '—'} detalhe="do agendamento à conclusão" />
+        <Kpi icone={DollarSign} tom="neutro" rotulo="Custo do mês" valor={fmtBRL(custoTotalMes)} detalhe={`${painel.totalConcluidasRecente} concluídas nos últimos 30 dias`} dica="Mão de obra + peças das O.S. do mês." />
       </div>
 
       {/* Gráfico + técnicos */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
 
-        <div className="xl:col-span-2 bg-white rounded-lg border border-border p-5">
+        <div className="xl:col-span-2 bg-white rounded-2xl border border-border p-5">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-semibold text-gray-700">O.S. por mês</h2>
+            <div><h2 className="text-[15px] font-semibold text-gray-900">O.S. por mês</h2><p className="text-xs text-gray-500 mt-1">Quantas O.S. foram abertas e concluídas em cada mês do ano.</p></div>
             <Suspense>
               <YearSelector ano={ano} />
             </Suspense>
@@ -207,10 +186,10 @@ export default async function DashboardPage({ searchParams }: Props) {
           <OsChart data={historico} ano={ano} />
         </div>
 
-        <div className="bg-white rounded-lg border border-border p-5">
+        <div className="bg-white rounded-2xl border border-border p-5">
           <div className="flex items-center gap-2 mb-4">
             <User size={14} className="text-gray-400" />
-            <h2 className="text-sm font-semibold text-gray-700">Carga e eficiência por técnico</h2>
+            <h2 className="text-[15px] font-semibold text-gray-900">Carga e eficiência por técnico</h2>
           </div>
           {porTecnico.length === 0 ? (
             <p className="text-sm text-gray-400 text-center py-8">Nenhum técnico com O.S. ativa.</p>
@@ -227,9 +206,9 @@ export default async function DashboardPage({ searchParams }: Props) {
                     </div>
                     <span className="text-sm font-bold tabular-nums text-gray-900 ml-2 shrink-0">{t.total}</span>
                   </div>
-                  <div className="w-full bg-gray-100 rounded-full h-1 mt-1">
+                  <div className="w-full bg-gray-100 rounded-full h-2 mt-1.5">
                     <div
-                      className="bg-primary/50 h-1 rounded-full transition-all"
+                      className="bg-[#3b5bdb] h-2 rounded-full transition-all"
                       style={{ width: `${maxTecnico > 0 ? Math.round((t.total / maxTecnico) * 100) : 0}%` }}
                     />
                   </div>
@@ -267,10 +246,10 @@ export default async function DashboardPage({ searchParams }: Props) {
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
 
         {/* Planos */}
-        <div className="bg-white rounded-lg border border-border p-5">
+        <div className="bg-white rounded-2xl border border-border p-5">
           <div className="flex items-center gap-2 mb-4">
             <CalendarClock size={14} className="text-gray-400" />
-            <h2 className="text-sm font-semibold text-gray-700">Contratos e planos vencendo</h2>
+            <h2 className="text-[15px] font-semibold text-gray-900">Contratos e planos vencendo</h2>
             <span className="ml-auto text-xs text-gray-400 tabular-nums">
               {todosPlanosVencendo.length} total
             </span>
@@ -302,10 +281,10 @@ export default async function DashboardPage({ searchParams }: Props) {
         </div>
 
         {/* Tipos de equipamento */}
-        <div className="bg-white rounded-lg border border-border p-5">
+        <div className="bg-white rounded-2xl border border-border p-5">
           <div className="flex items-center gap-2 mb-4">
             <Wrench size={14} className="text-gray-400" />
-            <h2 className="text-sm font-semibold text-gray-700">O.S. por tipo de equipamento</h2>
+            <h2 className="text-[15px] font-semibold text-gray-900">O.S. por tipo de equipamento</h2>
           </div>
           {tiposOrdenados.length === 0 ? (
             <p className="text-sm text-gray-400 text-center py-6">Nenhuma O.S. com equipamento registrada.</p>
@@ -320,8 +299,8 @@ export default async function DashboardPage({ searchParams }: Props) {
                       <span className="text-sm text-gray-600">{tipo}</span>
                       <span className="text-sm font-bold tabular-nums text-gray-900">{count}</span>
                     </div>
-                    <div className="w-full bg-gray-100 rounded-full h-1">
-                      <div className="bg-primary/40 h-1 rounded-full transition-all" style={{ width: `${pct}%` }} />
+                    <div className="w-full bg-gray-100 rounded-full h-2">
+                      <div className="bg-[#3b5bdb] h-2 rounded-full transition-all" style={{ width: `${pct}%` }} />
                     </div>
                   </div>
                 )
@@ -335,10 +314,10 @@ export default async function DashboardPage({ searchParams }: Props) {
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
 
         {/* Top 5 equipamentos com mais corretivas (90 dias) */}
-        <div className="bg-white rounded-lg border border-border p-5">
+        <div className="bg-white rounded-2xl border border-border p-5">
           <div className="flex items-center gap-2 mb-4">
             <Cpu size={14} className="text-gray-400" />
-            <h2 className="text-sm font-semibold text-gray-700">Top equipamentos problemáticos</h2>
+            <h2 className="text-[15px] font-semibold text-gray-900">Top equipamentos problemáticos</h2>
             <span className="ml-auto text-xs text-gray-400">últimos 90 dias</span>
           </div>
           {topEquipamentos.length === 0 ? (
@@ -368,10 +347,10 @@ export default async function DashboardPage({ searchParams }: Props) {
         </div>
 
         {/* O.S. sem técnico atribuído */}
-        <div id="sem-tecnico" className="scroll-mt-20 bg-white rounded-lg border border-border p-5">
+        <div id="sem-tecnico" className="scroll-mt-20 bg-white rounded-2xl border border-border p-5">
           <div className="flex items-center gap-2 mb-4">
             <UserX size={14} className="text-gray-400" />
-            <h2 className="text-sm font-semibold text-gray-700">O.S. sem técnico</h2>
+            <h2 className="text-[15px] font-semibold text-gray-900">O.S. sem técnico</h2>
             <span className={`ml-auto text-xs font-bold tabular-nums px-2 py-0.5 rounded-full ${
               osSemTecnico.length > 0 ? 'bg-orange-100 text-orange-600' : 'bg-gray-100 text-gray-400'
             }`}>
