@@ -18,7 +18,7 @@ type Tecnico = {
   eficiencia?: number | null; previstoMin?: number; realizadoMin?: number; osAvaliadas?: number
 }
 const horasMin = (min: number) => { const h = Math.floor(min / 60), m = Math.round(min % 60); return h ? `${h}h${m ? String(m).padStart(2, '0') : ''}` : `${m}min` }
-type PlanoVencendo = { id: string; dataFim: string | null; ativo: boolean; cliente: string }
+type PlanoVencendo = { id: string; tipo: 'contrato' | 'plano'; dataFim: string | null; ativo: boolean; cliente: string }
 type PlanosVencendo = { vermelho: PlanoVencendo[]; amarelo: PlanoVencendo[]; verde: PlanoVencendo[] }
 type TopEquip = { id: string; nome: string; tipoEquipamento: string; cliente: string; totalCorretivas: number }
 type OsSemTecnico = { id: string; numero: number | null; tipo: string; dataAgendamento: string; cliente: string; ambiente: string }
@@ -270,13 +270,13 @@ export default async function DashboardPage({ searchParams }: Props) {
         <div className="bg-white rounded-lg border border-border p-5">
           <div className="flex items-center gap-2 mb-4">
             <CalendarClock size={14} className="text-gray-400" />
-            <h2 className="text-sm font-semibold text-gray-700">Planos preventivos vencendo</h2>
+            <h2 className="text-sm font-semibold text-gray-700">Contratos e planos vencendo</h2>
             <span className="ml-auto text-xs text-gray-400 tabular-nums">
               {todosPlanosVencendo.length} total
             </span>
           </div>
           {todosPlanosVencendo.length === 0 ? (
-            <p className="text-sm text-gray-400 text-center py-6">Todos os planos estão em dia.</p>
+            <p className="text-sm text-gray-400 text-center py-6">Nenhum contrato ou plano vencendo nos próximos 90 dias.</p>
           ) : (
             <div className="divide-y divide-border/60">
               {todosPlanosVencendo.slice(0, 10).map((p) => (
@@ -285,9 +285,10 @@ export default async function DashboardPage({ searchParams }: Props) {
                     p.zone === 'red' ? 'bg-red-400' :
                     p.zone === 'yellow' ? 'bg-amber-400' : 'bg-emerald-400'
                   }`} />
-                  <a href={`/planos-manutencao/${p.id}`}
+                  <a href={p.tipo === 'contrato' ? `/contratos/${p.id}` : `/planos-manutencao/${p.id}`}
                     className="text-sm text-gray-700 hover:text-primary flex-1 truncate">
                     {p.cliente}
+                    <span className="ml-1.5 text-[10px] text-gray-400 font-normal">{p.tipo === 'contrato' ? 'contrato' : 'plano'}</span>
                     {!p.ativo && <span className="ml-1.5 text-[10px] text-gray-400 font-normal">inativo</span>}
                   </a>
                   <span className="text-[11px] text-gray-400 tabular-nums shrink-0">{fmtData(p.dataFim)}</span>

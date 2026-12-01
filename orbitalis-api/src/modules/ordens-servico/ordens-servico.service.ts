@@ -23,6 +23,7 @@ import { calcularTotais } from '../orcamentos/orcamento-totais';
 import { ambienteVarios } from '../cron/geracao-preventiva';
 import { AdicionarFotoDto } from './dto/foto-auxiliares.dto';
 import { randomUUID } from 'crypto';
+import { idsSubstituidos } from '../contratos/situacao-contrato';
 import { ArmazenamentoService, chaveFoto } from '../armazenamento/armazenamento.service';
 import { FOTO_MAX_BYTES, FOTOS_MAX_POR_OS, OS_ENCERRADA, bytesDeImagemValidos } from './foto-bytes';
 
@@ -317,6 +318,7 @@ export class OrdensServicoService {
         this.prisma.planoManutencao.findMany({
           where: {
             dataFim: { gte: agora, lte: em90Dias },
+            contratoId: null, // plano de contrato vence junto com o contrato (abaixo)
           },
           select: {
             id: true,
@@ -420,16 +422,22 @@ export class OrdensServicoService {
       {} as Record<string, number>,
     );
 
+    // Vencimentos: contratos (data de fim da vigência) + planos avulsos, sem contrato
+    const contratosRaw = await this.prisma.contrato.findMany({
+      where: { ativo: true, vigenciaFim: { gte: agora, lte: em90Dias } },
+      select: { id: true, clienteId: true, descricao: true, vigenciaInicio: true, vigenciaFim: true, cliente: { select: { nomeFantasia: true, razaoSocial: true } }, renovacoes: { select: { id: true } } },
+    });
+    const contratosSubst = await idsSubstituidos(this.prisma, contratosRaw);
+    const vencimentos = [
+      ...contratosRaw
+        .filter((c) => c.renovacoes.length === 0 && !contratosSubst.has(c.id))
+        .map((c) => ({ id: c.id, tipo: 'contrato' as const, dataFim: c.vigenciaFim, ativo: true, cliente: c.cliente.nomeFantasia ?? c.cliente.razaoSocial })),
+      ...planosRaw.map((p) => ({ id: p.id, tipo: 'plano' as const, dataFim: p.dataFim!, ativo: p.ativo, cliente: p.cliente.nomeFantasia ?? p.cliente.razaoSocial })),
+    ].sort((x, y) => x.dataFim.getTime() - y.dataFim.getTime());
     const planosVencendo = {
-      vermelho: planosRaw
-        .filter((p) => p.dataFim! <= em30Dias)
-        .map((p) => ({ id: p.id, dataFim: p.dataFim, ativo: p.ativo, cliente: p.cliente.nomeFantasia ?? p.cliente.razaoSocial })),
-      amarelo: planosRaw
-        .filter((p) => p.dataFim! > em30Dias && p.dataFim! <= em60Dias)
-        .map((p) => ({ id: p.id, dataFim: p.dataFim, ativo: p.ativo, cliente: p.cliente.nomeFantasia ?? p.cliente.razaoSocial })),
-      verde: planosRaw
-        .filter((p) => p.dataFim! > em60Dias)
-        .map((p) => ({ id: p.id, dataFim: p.dataFim, ativo: p.ativo, cliente: p.cliente.nomeFantasia ?? p.cliente.razaoSocial })),
+      vermelho: vencimentos.filter((p) => p.dataFim <= em30Dias),
+      amarelo: vencimentos.filter((p) => p.dataFim > em30Dias && p.dataFim <= em60Dias),
+      verde: vencimentos.filter((p) => p.dataFim > em60Dias),
     };
 
     const custoTotalMes = custoMesRaw.reduce((s, o) => {
