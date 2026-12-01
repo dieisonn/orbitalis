@@ -189,7 +189,7 @@ export default async function DashboardPage({ searchParams }: Props) {
         <div className="bg-white rounded-2xl border border-border p-5">
           <div className="flex items-center gap-2 mb-4">
             <User size={14} className="text-gray-400" />
-            <h2 className="text-[15px] font-semibold text-gray-900">Carga e eficiência por técnico</h2>
+            <div><h2 className="text-[15px] font-semibold text-gray-900">Carga por técnico</h2><p className="text-xs text-gray-500 mt-0.5">O.S. ativas de cada um e como cumpriu o tempo previsto.</p></div>
           </div>
           {porTecnico.length === 0 ? (
             <p className="text-sm text-gray-400 text-center py-8">Nenhum técnico com O.S. ativa.</p>
@@ -212,34 +212,31 @@ export default async function DashboardPage({ searchParams }: Props) {
                       style={{ width: `${maxTecnico > 0 ? Math.round((t.total / maxTecnico) * 100) : 0}%` }}
                     />
                   </div>
-                  <div className="flex flex-wrap gap-1.5 mt-1.5">
-                    {t.concluiuUltimoMes > 0 && (
-                      <span className="text-[10px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
-                        {t.concluiuUltimoMes} concluídas/mês
-                      </span>
-                    )}
-                    {t.atrasadas > 0 && (
-                      <span className="text-[10px] text-red-600 bg-red-50 px-1.5 py-0.5 rounded">
-                        {t.atrasadas} atrasadas
-                      </span>
-                    )}
-                    {t.eficiencia != null && (
-                      <span
-                        title={`Tempo previsto na agenda ÷ tempo realizado (entrada → saída) nas O.S. concluídas este mês. Previsto ${horasMin(t.previstoMin ?? 0)} · realizado ${horasMin(t.realizadoMin ?? 0)} em ${t.osAvaliadas ?? 0} O.S.`}
-                        className={`text-[10px] px-1.5 py-0.5 rounded ${t.eficiencia >= 100 ? 'text-emerald-700 bg-emerald-50' : t.eficiencia >= 80 ? 'text-amber-700 bg-amber-50' : 'text-red-600 bg-red-50'}`}>
-                        eficiência {t.eficiencia}% · {horasMin(t.previstoMin ?? 0)} prev. / {horasMin(t.realizadoMin ?? 0)} real ({t.osAvaliadas ?? 0} O.S.)
-                      </span>
-                    )}
+                  <div className="flex flex-wrap gap-1.5 mt-2 text-[11px]">
+                    {t.concluiuUltimoMes > 0 && <span className="text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full">{t.concluiuUltimoMes} concluídas no mês</span>}
+                    {t.atrasadas > 0 && <span className="text-red-800 bg-red-50 px-2 py-0.5 rounded-full">{t.atrasadas} atrasadas</span>}
                   </div>
+                  {t.eficiencia != null && (
+                    <div className="mt-2" title={`Tempo previsto na agenda ÷ tempo realizado (entrada → saída) nas O.S. concluídas este mês. Previsto ${horasMin(t.previstoMin ?? 0)} · realizado ${horasMin(t.realizadoMin ?? 0)} em ${t.osAvaliadas ?? 0} O.S.`}>
+                      <div className="flex items-baseline justify-between text-[11px] text-gray-500">
+                        <span>Eficiência (previsto ÷ realizado)</span>
+                        <span className={`font-semibold tabular-nums ${t.eficiencia >= 100 ? 'text-emerald-700' : t.eficiencia >= 80 ? 'text-amber-700' : 'text-red-700'}`}>{t.eficiencia}%</span>
+                      </div>
+                      <div className="h-1.5 rounded-full bg-gray-100 overflow-hidden mt-1"><div className="h-full rounded-full" style={{ width: `${Math.min(100, t.eficiencia)}%`, background: t.eficiencia >= 100 ? '#2f9e6b' : t.eficiencia >= 80 ? '#d98a1c' : '#d64545' }} /></div>
+                      <p className="text-[10px] text-gray-400 mt-0.5">{horasMin(t.previstoMin ?? 0)} previstas · {horasMin(t.realizadoMin ?? 0)} realizadas · {t.osAvaliadas ?? 0} O.S.</p>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
           )}
         </div>
 
-        <Suspense fallback={null}>
-          <CardCancelamentos />
-        </Suspense>
+        <div className="xl:col-span-3">
+          <Suspense fallback={null}>
+            <CardCancelamentos />
+          </Suspense>
+        </div>
       </div>
 
       {/* Planos vencendo + tipos de equipamento */}
@@ -297,7 +294,7 @@ export default async function DashboardPage({ searchParams }: Props) {
                   <div key={tipo}>
                     <div className="flex items-center justify-between mb-1">
                       <span className="text-sm text-gray-600">{tipo}</span>
-                      <span className="text-sm font-bold tabular-nums text-gray-900">{count}</span>
+                      <span className="text-sm font-bold tabular-nums text-gray-900">{count}<span className="ml-1.5 text-xs font-normal text-gray-500">{Math.round((count / Math.max(1, tiposOrdenados.reduce((a, [, c]) => a + c, 0))) * 100)}%</span></span>
                     </div>
                     <div className="w-full bg-gray-100 rounded-full h-2">
                       <div className="bg-[#3b5bdb] h-2 rounded-full transition-all" style={{ width: `${pct}%` }} />
@@ -317,7 +314,7 @@ export default async function DashboardPage({ searchParams }: Props) {
         <div className="bg-white rounded-2xl border border-border p-5">
           <div className="flex items-center gap-2 mb-4">
             <Cpu size={14} className="text-gray-400" />
-            <h2 className="text-[15px] font-semibold text-gray-900">Top equipamentos problemáticos</h2>
+            <div><h2 className="text-[15px] font-semibold text-gray-900">Equipamentos que mais quebram</h2><p className="text-xs text-gray-500 mt-0.5">Mais corretivas nos últimos 90 dias. Vale revisar ou trocar.</p></div>
             <span className="ml-auto text-xs text-gray-400">últimos 90 dias</span>
           </div>
           {topEquipamentos.length === 0 ? (

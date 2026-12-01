@@ -22,10 +22,10 @@ const LABEL: Record<string, string> = {
 }
 
 const COR: Record<string, string> = {
-  aberta: '#4f6fb5',
-  em_andamento: '#d9a441',
-  concluida: '#3d9970',
-  cancelada: '#b3564f',
+  aberta: '#3b82f6',
+  em_andamento: '#d98a1c',
+  concluida: '#2f9e6b',
+  cancelada: '#d64545',
 }
 
 function mesAtual() {
@@ -79,8 +79,8 @@ export function OsChart({ data, ano }: { data: Ponto[]; ano: number }) {
 
   return (
     <ResponsiveContainer width="100%" height={260}>
-      <BarChart data={formatted} margin={{ top: 4, right: 16, left: -16, bottom: 0 }}>
-        <CartesianGrid strokeDasharray="2 4" stroke="#d9ddd7" />
+      <BarChart data={formatted} margin={{ top: 4, right: 16, left: -16, bottom: 0 }} barCategoryGap="25%">
+        <CartesianGrid strokeDasharray="2 4" stroke="#e5e7e3" vertical={false} />
         <XAxis
           dataKey="mes"
           tick={(props) => <CustomTick {...props} atualLabel={mostrarLinha ? atualLabel : ''} />}
@@ -90,12 +90,25 @@ export function OsChart({ data, ano }: { data: Ponto[]; ano: number }) {
         />
         <YAxis tick={{ fontSize: 11, fill: '#6b7280' }} allowDecimals={false} />
         <Tooltip
-          formatter={(value, name) => [value, LABEL[String(name)] ?? String(name)]}
-          contentStyle={{ fontSize: 12, borderRadius: 8, border: '1px solid #d9ddd7' }}
+          cursor={{ fill: 'rgba(59,91,219,0.06)' }}
+          content={({ active, payload, label }) => {
+            if (!active || !payload?.length) return null
+            return (
+              <div style={{ background: '#fff', border: '1px solid #d9ddd7', borderRadius: 10, padding: '8px 10px', fontSize: 12, color: '#111827', boxShadow: '0 2px 8px rgba(0,0,0,.08)' }}>
+                <p style={{ margin: '0 0 4px', fontWeight: 600 }}>{label}</p>
+                {payload.filter((x) => Number(x.value) > 0).map((x) => (
+                  <p key={String(x.dataKey)} style={{ margin: '2px 0', display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ width: 8, height: 8, borderRadius: 2, background: COR[String(x.dataKey)] }} />
+                    {LABEL[String(x.dataKey)] ?? String(x.dataKey)}: <strong>{String(x.value)}</strong>
+                  </p>
+                ))}
+              </div>
+            )
+          }}
         />
         <Legend formatter={(name) => LABEL[name] ?? name} wrapperStyle={{ fontSize: 12 }} />
         {mostrarLinha && (
-          <ReferenceLine x={atualLabel} stroke="#0505ad" strokeDasharray="4 2" strokeWidth={1.5} />
+          <ReferenceLine x={atualLabel} stroke="#16226b" strokeDasharray="4 2" strokeWidth={1.5} />
         )}
         {Object.keys(COR).map((key) => (
           <Bar key={key} dataKey={key} fill={COR[key]} stackId="a" radius={key === 'cancelada' ? [4, 4, 0, 0] : undefined} />

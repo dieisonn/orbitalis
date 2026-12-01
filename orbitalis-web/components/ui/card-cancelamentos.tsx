@@ -16,10 +16,10 @@ export async function CardCancelamentos() {
   if (!r) return null
   const resp = r.porResponsavel
   return (
-    <div className="bg-white rounded-lg border border-border p-5">
+    <div className="bg-white rounded-2xl border border-border p-5">
       <div className="flex items-center gap-2 mb-1">
         <XCircle size={14} className="text-gray-400" />
-        <h2 className="text-sm font-semibold text-gray-700">Cancelamentos (últimos 90 dias)</h2>
+        <h2 className="text-[15px] font-semibold text-gray-900">Cancelamentos (últimos 90 dias)</h2>
       </div>
       {r.total === 0 ? (
         <p className="text-sm text-gray-500 mt-3">Nenhuma O.S. cancelada no período.</p>
