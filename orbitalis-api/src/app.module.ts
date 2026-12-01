@@ -26,6 +26,9 @@ import { CapacidadeModule } from './modules/capacidade/capacidade.module';
 import { FeriadosModule } from './modules/feriados/feriados.module';
 import { TiposServicoModule } from './modules/tipos-servico/tipos-servico.module';
 import { FornecedoresModule } from './modules/fornecedores/fornecedores.module';
+import { DevolucoesModule } from './modules/devolucoes/devolucoes.module';
+import { PedidosCompraModule } from './modules/pedidos-compra/pedidos-compra.module';
+import { TransportadorasModule } from './modules/transportadoras/transportadoras.module';
 import { ProdutosModule } from './modules/produtos/produtos.module';
 import { InventariosModule } from './modules/inventarios/inventarios.module';
 import { ServicosCatalogoModule } from './modules/servicos-catalogo/servicos-catalogo.module';
@@ -72,6 +75,9 @@ import { OnboardingModule } from './modules/onboarding/onboarding.module';
     FeriadosModule,
     TiposServicoModule,
     FornecedoresModule,
+    DevolucoesModule,
+    PedidosCompraModule,
+    TransportadorasModule,
     ProdutosModule,
     InventariosModule,
     ServicosCatalogoModule,

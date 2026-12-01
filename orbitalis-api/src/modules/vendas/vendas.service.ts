@@ -2,10 +2,12 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { Prisma } from '@prisma/client';
 import { getTenantId } from '../../common/tenant.context';
 import { PrismaService } from '../../prisma/prisma.service';
+import { OrcamentosService } from '../orcamentos/orcamentos.service';
+import { CreateOrcamentoDto } from '../orcamentos/dto/create-orcamento.dto';
 
 @Injectable()
 export class VendasService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly orcamentos: OrcamentosService) {}
 
   /** Lista as vendas (mais recentes primeiro) com cliente, orçamento de origem e quantas notas já saíram. */
   async listar(q?: string, status?: string) {
@@ -70,5 +72,17 @@ export class VendasService {
       INSERT INTO contadores_empresa (empresa_id, nome, valor) VALUES (${empresaId}::uuid, 'venda', ${numero})
       ON CONFLICT (empresa_id, nome) DO UPDATE SET valor = GREATEST(contadores_empresa.valor, ${numero})`);
     return this.buscar(id);
+  }
+
+  /**
+   * Venda direta (balcão): cria o orçamento já aprovado, sem O.S. (a menos que peça). A venda, a baixa de estoque e o
+   * financeiro seguem exatamente o mesmo caminho de um orçamento aprovado, então nada do fluxo atual muda.
+   */
+  async criarDireta(dto: CreateOrcamentoDto, usuarioId: string) {
+    const orc = await this.orcamentos.criar({ ...dto, geraOs: dto.geraOs ?? false }, usuarioId);
+    const ap = await this.orcamentos.alterarStatus(orc.id, 'aprovado', usuarioId);
+    const venda = await this.prisma.venda.findFirst({ where: { orcamentoId: orc.id }, select: { id: true } });
+    if (!venda) throw new BadRequestException('A venda não foi criada');
+    return { vendaId: venda.id, orcamentoId: orc.id, avisos: ap.avisos ?? [] };
   }
 }

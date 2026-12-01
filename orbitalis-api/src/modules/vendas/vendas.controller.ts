@@ -1,10 +1,12 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { IsInt, Max, Min } from 'class-validator';
 import { UsuarioTipo } from '@prisma/client';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { Modulo } from '../../common/decorators/modulo.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { CreateOrcamentoDto } from '../orcamentos/dto/create-orcamento.dto';
 import { VendasService } from './vendas.service';
 
 class AlterarNumeroDto {
@@ -21,6 +23,11 @@ export class VendasController {
   @Get()
   listar(@Query('q') q?: string, @Query('status') status?: string) {
     return this.svc.listar(q, status);
+  }
+
+  @Post('direta')
+  criarDireta(@Body() dto: CreateOrcamentoDto, @CurrentUser() user: { id: string }) {
+    return this.svc.criarDireta(dto, user.id);
   }
 
   @Get(':id')

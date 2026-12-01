@@ -70,8 +70,10 @@ const doisDec = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100
 type TipoOsOrc = TipoOs | 'nao_se_aplica'
 
 export function OrcamentoForm({
-  clientes, ambientes, tiposServico, modelos, visitas = [], produtos, servicos, inicial, prefill, padroes,
+  clientes, ambientes, tiposServico, modelos, visitas = [], produtos, servicos, inicial, prefill, padroes, modoVenda = false,
 }: {
+  /** Venda direta: sem O.S., já nasce aprovada (baixa estoque e libera financeiro) */
+  modoVenda?: boolean
   clientes: Cliente[]
   ambientes: Ambiente[]
   visitas?: { id: string; clienteId: string; numero: number | null; sigla: string; dataConclusao: string | null }[]
@@ -94,7 +96,7 @@ export function OrcamentoForm({
   const [ambienteId, setAmbienteId] = useState(inicial?.ambienteId ?? prefill?.ambienteId ?? '')
   const [visitaOrigemId, setVisitaOrigemId] = useState(inicial?.visitaOrigemId ?? prefill?.visitaOrigemId ?? '')
   const [tipoOs, setTipoOs] = useState<TipoOsOrc>(inicial?.tipoOs ?? 'corretiva')
-  const [geraOs, setGeraOs] = useState(inicial?.geraOs ?? true)
+  const [geraOs, setGeraOs] = useState(modoVenda ? false : (inicial?.geraOs ?? true))
   const [novoCliente, setNovoCliente] = useState<string | null>(null)
   const [clientesExtras, setClientesExtras] = useState<Cliente[]>([])
   const [ambientesExtras, setAmbientesExtras] = useState<Ambiente[]>([])
@@ -189,7 +191,7 @@ export function OrcamentoForm({
       const { clienteId: _c, ...semCliente } = body
       void _c
       const bodyEdicao = clienteId !== inicial?.clienteId ? { ...semCliente, clienteId } : semCliente
-      const res = await fetch(editando ? `/api/orcamentos/${inicial!.id}` : '/api/orcamentos', {
+      const res = await fetch(editando ? `/api/orcamentos/${inicial!.id}` : modoVenda ? '/api/vendas/direta' : '/api/orcamentos', {
         method: editando ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(editando ? bodyEdicao : body),
@@ -197,6 +199,7 @@ export function OrcamentoForm({
       const d = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(Array.isArray(d.message) ? d.message[0] : (d.message ?? 'Erro ao salvar'))
       const avisos: string[] = d.avisos ?? []
+      if (modoVenda && d.vendaId) { router.push(`/vendas/${d.vendaId}${avisos.length ? `?aviso=${encodeURIComponent(avisos.join(' | '))}` : ''}`); router.refresh(); return }
       router.push(`/orcamentos/${d.id}${avisos.length ? `?aviso=${encodeURIComponent(avisos.join(' | '))}` : ''}`)
       router.refresh()
     } catch (err: any) {
@@ -402,15 +405,15 @@ export function OrcamentoForm({
             <p className="text-[11px] text-gray-400 mt-1">Liga este orçamento à visita que o originou, para medir quantas visitas viram serviço fechado.</p>
           </div>
         )}
-        <div>
+        {!modoVenda && <div>
           <label className="block text-xs font-medium text-gray-500 mb-1">Ao aprovar o orçamento</label>
           <select value={geraOs ? 'os' : 'venda'} onChange={(e) => setGeraOs(e.target.value === 'os')} className={inputCls}>
             <option value="os">Abrir uma O.S. de serviço</option>
             <option value="venda">Não abrir O.S. (venda de produtos)</option>
           </select>
           {!geraOs && <p className="text-[11px] text-gray-400 mt-1">Ideal para venda de produtos: a aprovação só baixa o estoque e libera o financeiro. Se precisar, dá para gerar a O.S. depois.</p>}
-        </div>
-        {geraOs && <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        </div>}
+        {geraOs && !modoVenda && <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="block text-xs font-medium text-gray-500 mb-1">Ambiente</label>
             <select value={ambienteId} onChange={(e) => setAmbienteId(e.target.value)} disabled={!clienteId} className={`${inputCls} disabled:opacity-50`}>
@@ -444,7 +447,7 @@ export function OrcamentoForm({
       <div className="flex items-center justify-end gap-3">
         <button type="button" onClick={() => router.back()} className="px-4 py-2 text-sm text-gray-500 hover:text-gray-900 transition-colors">Cancelar</button>
         <button type="submit" disabled={loading} className="inline-flex items-center gap-2 px-5 py-2 bg-action text-white text-sm font-medium rounded-lg hover:bg-action/90 disabled:opacity-50 transition-colors">
-          {loading ? <><Loader2 size={14} className="animate-spin" /> Salvando...</> : editando ? 'Salvar alterações' : 'Salvar rascunho'}
+          {loading ? <><Loader2 size={14} className="animate-spin" /> Salvando...</> : editando ? 'Salvar alterações' : modoVenda ? 'Registrar venda' : 'Salvar rascunho'}
         </button>
       </div>
     </form>

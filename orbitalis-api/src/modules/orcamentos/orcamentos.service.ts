@@ -365,6 +365,8 @@ export class OrcamentosService {
   async atualizar(id: string, dto: Partial<CreateOrcamentoDto>, usuarioId: string | null = null) {
     const orc = await this.prisma.orcamento.findUnique({ where: { id }, include: { itens: true, parcelas: true } });
     if (!orc) throw new NotFoundException('Orçamento não encontrado');
+    if (dto.itens && (await this.prisma.devolucaoVenda.count({ where: { venda: { orcamentoId: id } } })) > 0)
+      throw new BadRequestException('Esta venda já tem devolução registrada: os itens não podem mais ser alterados.');
 
     // Troca de cliente: só enquanto nada foi gerado a partir do orçamento (O.S., nota, conta a receber)
     const trocaCliente = !!dto.clienteId && dto.clienteId !== orc.clienteId;
@@ -473,7 +475,8 @@ export class OrcamentosService {
     const rotulo = `Orçamento #${String(orc.numero).padStart(4, '0')}`;
 
     for (const it of comProduto) {
-      const alvo = aprovado ? Number(it.quantidade) : 0;
+      // o que já voltou por devolução de venda não sai de novo
+      const alvo = aprovado ? Math.max(0, Number(it.quantidade) - Number(it.estoqueDevolvido)) : 0;
       const diff = Math.round((alvo - Number(it.estoqueBaixado)) * 1000) / 1000;
       if (Math.abs(diff) < 0.0005) continue;
       // produto que não controla estoque não tem saldo para mexer
@@ -849,6 +852,9 @@ export class OrcamentosService {
     if (!orc) throw new NotFoundException('Orçamento não encontrado');
     if (orc.ordemServicoId)
       throw new BadRequestException(`Este orçamento gerou a O.S. #${String(orc.ordemServico?.numero ?? '').padStart(4, '0')}. Exclua ou cancele a O.S. antes de excluir o orçamento.`);
+
+    if ((await this.prisma.devolucaoVenda.count({ where: { venda: { orcamentoId: id } } })) > 0)
+      throw new BadRequestException('Esta venda tem devolução registrada e não pode ser excluída.');
 
     // contas a receber já recebidas seguram o orçamento (o dinheiro entrou); as demais saem junto
     if ((await this.prisma.lancamento.count({ where: { orcamentoId: id, status: 'pago' } })) > 0)

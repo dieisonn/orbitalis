@@ -8,6 +8,7 @@ import { NumeroVenda } from './numero-venda'
 import type { ConfigNfe, NotaProduto } from '@/lib/nfe'
 import type { NotaFiscal, SugestaoNota } from '@/lib/nfse'
 import type { OrcamentoCompleto } from '@/lib/orcamento'
+import type { Devolucao } from '@/lib/compras'
 
 type Venda = {
   id: string; numero: number; status: 'ativa' | 'cancelada'; titulo: string; total: number; criadoEm: string
@@ -42,6 +43,8 @@ export default async function VendaPage({ params }: { params: Promise<{ id: stri
         api.get<ConfigNfe>('/fiscal/nfe-config'),
       ]).then(([r, cfg]) => ({ notas: r, cfg })).catch(() => null)
     : null
+
+  const devolucoes = await api.get<Devolucao[]>(`/devolucoes?vendaId=${id}`).catch(() => [] as Devolucao[])
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
@@ -81,7 +84,8 @@ export default async function VendaPage({ params }: { params: Promise<{ id: stri
 
       {orc && (
         <div className="bg-white border border-border rounded-lg overflow-hidden">
-          <div className="px-5 py-3 border-b border-border"><h2 className="text-sm font-semibold text-gray-900">Itens</h2></div>
+          <div className="px-5 py-3 border-b border-border flex items-center justify-between"><h2 className="text-sm font-semibold text-gray-900">Itens</h2>
+            {ativa && <Link href={`/vendas/${id}/devolver`} className="text-xs font-medium text-primary hover:underline">Registrar devolução</Link>}</div>
           <table className="w-full text-sm">
             <tbody className="divide-y divide-border">
               {orc.itens.map((i) => (
@@ -93,6 +97,21 @@ export default async function VendaPage({ params }: { params: Promise<{ id: stri
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+      {devolucoes.length > 0 && (
+        <div className="bg-white border border-border rounded-lg overflow-hidden">
+          <div className="px-5 py-3 border-b border-border"><h2 className="text-sm font-semibold text-gray-900">Devoluções</h2></div>
+          <ul className="divide-y divide-border">
+            {devolucoes.map((d) => (
+              <li key={d.id} className="px-5 py-3 text-sm">
+                <div className="flex justify-between gap-3"><span className="font-medium text-gray-900">Devolução #{String(d.numero).padStart(4, '0')} · {new Date(d.data).toLocaleDateString('pt-BR')}</span><span className="font-semibold text-gray-900">{brl(d.total)}</span></div>
+                <p className="text-gray-600 mt-0.5">{d.itens.map((i) => `${i.quantidade} ${i.unidade} ${i.descricao}${i.voltaEstoque ? ' (voltou ao estoque)' : ''}`).join(' · ')}</p>
+                {d.motivo && <p className="text-xs text-gray-500 mt-0.5">Motivo: {d.motivo}</p>}
+                {d.acaoFinanceira === 'reembolso' && <p className="text-xs text-amber-700 mt-0.5">Reembolso lançado em contas a pagar.</p>}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </div>

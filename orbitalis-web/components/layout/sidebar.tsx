@@ -89,7 +89,9 @@ const NAV_GROUPS: { id: string; label: string | null; aberto?: boolean; items: N
       { href: '/catalogo-servicos', label: 'Serviços',     icon: ListChecks },
       { href: '/estoque',           label: 'Estoque',      icon: Boxes },
       { href: '/notas-compra',      label: 'Notas de compras', icon: FileInput },
+      { href: '/pedidos-compra',    label: 'Pedidos de compra', icon: FileInput },
       { href: '/fornecedores',      label: 'Fornecedores', icon: Truck },
+      { href: '/transportadoras',   label: 'Transportadoras', icon: Truck },
     ],
   },
   {

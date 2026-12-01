@@ -613,6 +613,7 @@ model Venda {
 
   cliente   Cliente    @relation(fields: [clienteId], references: [id])
   orcamento Orcamento? @relation(fields: [orcamentoId], references: [id], onDelete: SetNull)
+  devolucoes DevolucaoVenda[]
 
   @@unique([empresaId, numero])
   @@index([empresaId])
@@ -695,6 +696,8 @@ model OrcamentoItem {
   ordem         Int       @default(0)
   // Quanto deste item já saiu do estoque (a baixa é conciliada ao aprovar, editar ou reabrir o orçamento)
   estoqueBaixado Decimal  @default(0) @map("estoque_baixado") @db.Decimal(14, 3)
+  // quanto do que saiu do estoque já voltou por devolução de venda (a conciliação por status desconta isto)
+  estoqueDevolvido Decimal @default(0) @map("estoque_devolvido") @db.Decimal(14, 3)
 
   orcamentoId String    @map("orcamento_id") @db.Uuid
   orcamento   Orcamento @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
@@ -765,6 +768,7 @@ model Fornecedor {
 
   produtos   Produto[]
   movimentos MovimentoEstoque[]
+  pedidosCompra PedidoCompra[]
 
   @@unique([empresaId, numero])
   @@index([empresaId])
@@ -1558,4 +1562,105 @@ model TransferenciaConta {
 
   @@index([empresaId, data])
   @@map("transferencias_conta")
+}
+
+model Transportadora {
+  id                 String   @id @default(uuid()) @db.Uuid
+  empresaId          String?  @map("empresa_id") @db.Uuid
+  nome               String   @db.VarChar(255)
+  cpfCnpj            String?  @map("cpf_cnpj") @db.VarChar(18)
+  inscricaoEstadual  String?  @map("inscricao_estadual") @db.VarChar(30)
+  telefone           String?  @db.VarChar(30)
+  email              String?  @db.VarChar(255)
+  placa              String?  @db.VarChar(10)
+  ufPlaca            String?  @map("uf_placa") @db.VarChar(2)
+  observacoes        String?  @db.Text
+  ativo              Boolean  @default(true)
+  criadoEm           DateTime @default(now()) @map("criado_em")
+  atualizadoEm       DateTime @updatedAt @map("atualizado_em")
+
+  @@index([empresaId])
+  @@map("transportadoras")
+}
+
+/// Devolução (parcial ou total) de uma venda: devolve ao estoque e, se pedido, gera o reembolso a pagar.
+model DevolucaoVenda {
+  id             String   @id @default(uuid()) @db.Uuid
+  empresaId      String?  @map("empresa_id") @db.Uuid
+  numero         Int      @default(autoincrement())
+  vendaId        String   @map("venda_id") @db.Uuid
+  data           DateTime @db.Date
+  motivo         String?  @db.VarChar(255)
+  total          Decimal  @db.Decimal(14, 2)
+  // 'nenhuma' | 'reembolso'
+  acaoFinanceira String   @default("nenhuma") @map("acao_financeira") @db.VarChar(20)
+  lancamentoId   String?  @map("lancamento_id") @db.Uuid
+  criadoPorId    String?  @map("criado_por_id") @db.Uuid
+  criadoEm       DateTime @default(now()) @map("criado_em")
+
+  venda Venda            @relation(fields: [vendaId], references: [id], onDelete: Restrict)
+  itens DevolucaoItem[]
+
+  @@unique([empresaId, numero])
+  @@index([vendaId])
+  @@map("devolucoes_venda")
+}
+
+model DevolucaoItem {
+  id              String  @id @default(uuid()) @db.Uuid
+  devolucaoId     String  @map("devolucao_id") @db.Uuid
+  orcamentoItemId String? @map("orcamento_item_id") @db.Uuid
+  produtoId       String? @map("produto_id") @db.Uuid
+  descricao       String  @db.VarChar(255)
+  unidade         String  @default("un") @db.VarChar(20)
+  quantidade      Decimal @db.Decimal(10, 3)
+  valorUnitario   Decimal @map("valor_unitario") @db.Decimal(12, 2)
+  voltaEstoque    Boolean @default(false) @map("volta_estoque")
+
+  devolucao DevolucaoVenda @relation(fields: [devolucaoId], references: [id], onDelete: Cascade)
+
+  @@index([devolucaoId])
+  @@index([orcamentoItemId])
+  @@map("devolucao_itens")
+}
+
+/// Cotação → pedido → recebimento (entra no estoque e, se pedido, gera a conta a pagar).
+model PedidoCompra {
+  id              String    @id @default(uuid()) @db.Uuid
+  empresaId       String?   @map("empresa_id") @db.Uuid
+  numero          Int       @default(autoincrement())
+  fornecedorId    String?   @map("fornecedor_id") @db.Uuid
+  // 'cotacao' | 'pedido' | 'parcial' | 'recebido' | 'cancelado'
+  status          String    @default("cotacao") @db.VarChar(12)
+  previsaoEntrega DateTime? @map("previsao_entrega") @db.Date
+  frete           Decimal   @default(0) @db.Decimal(12, 2)
+  observacoes     String?   @db.Text
+  recebidoEm      DateTime? @map("recebido_em")
+  criadoPorId     String?   @map("criado_por_id") @db.Uuid
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+  atualizadoEm    DateTime  @updatedAt @map("atualizado_em")
+
+  fornecedor Fornecedor?        @relation(fields: [fornecedorId], references: [id], onDelete: SetNull)
+  itens      PedidoCompraItem[]
+
+  @@unique([empresaId, numero])
+  @@index([empresaId, status])
+  @@map("pedidos_compra")
+}
+
+model PedidoCompraItem {
+  id                 String  @id @default(uuid()) @db.Uuid
+  pedidoId           String  @map("pedido_id") @db.Uuid
+  produtoId          String? @map("produto_id") @db.Uuid
+  descricao          String  @db.VarChar(255)
+  unidade            String  @default("un") @db.VarChar(20)
+  quantidade         Decimal @db.Decimal(14, 3)
+  custoUnitario      Decimal @map("custo_unitario") @db.Decimal(12, 2)
+  quantidadeRecebida Decimal @default(0) @map("quantidade_recebida") @db.Decimal(14, 3)
+  ordem              Int     @default(0)
+
+  pedido PedidoCompra @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+
+  @@index([pedidoId])
+  @@map("pedido_compra_itens")
 }
