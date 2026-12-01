@@ -196,7 +196,7 @@ export class AlertasService {
       }
     }
 
-    // ── Regra 5: Planos de manutenção vencendo ───────────────────────────────
+    // ── Regra 5: Planos de manutenção vencendo (só planos avulsos, sem contrato) ──
     const limiarPlano = new Date(agora);
     limiarPlano.setDate(limiarPlano.getDate() + cfg.planoVencendoDias);
 
@@ -226,7 +226,16 @@ export class AlertasService {
       return !!sucessor;
     };
 
+    // Alertas de plano abertos de planos que pertencem a contrato (gerados antes desta regra): somem
+    const comContrato = await this.prisma.planoManutencao.findMany({ where: { contratoId: { not: null } }, select: { id: true } });
+    if (comContrato.length) await this.prisma.alertaOcorrencia.updateMany({ where: { tipo: AlertaTipo.plano_vencendo, resolvido: false, referenciaId: { in: comContrato.map((p) => p.id) } }, data: { resolvido: true, resolvidoEm: new Date() } });
+
     for (const plano of planosVencendo) {
+      // Plano ligado a contrato: o vencimento que importa é o do contrato (Regra 3), não o fim das visitas do plano
+      if (plano.contratoId) {
+        await this.prisma.alertaOcorrencia.updateMany({ where: { tipo: AlertaTipo.plano_vencendo, referenciaId: plano.id, resolvido: false }, data: { resolvido: true, resolvidoEm: new Date() } });
+        continue;
+      }
       if (await renovado(plano)) {
         // some com o alerta que já estava aberto
         await this.prisma.alertaOcorrencia.updateMany({ where: { tipo: AlertaTipo.plano_vencendo, referenciaId: plano.id, resolvido: false }, data: { resolvido: true, resolvidoEm: new Date() } });
