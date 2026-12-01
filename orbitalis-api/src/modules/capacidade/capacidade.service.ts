@@ -102,9 +102,9 @@ export class CapacidadeService {
 
   /**
    * Capacidade x programado x realizado, em horas-pessoa, de `de` a `ate` (AAAA-MM-DD, horário de Brasília).
-   *  - Capacidade: jornada de cada técnico RESPONSÁVEL no dia (jornada da empresa, da pessoa ou ajuste do dia).
-   *    Só conta quem lidera O.S. (ou tem jornada própria definida): auxiliares não somam horas, pois
-   *    trabalham junto com o responsável. 1 responsável × 9 h = 9 h no dia.
+   *  - Capacidade do dia: nasce dos responsáveis que lideram O.S. nesse dia. O principal tem a jornada (9 h);
+   *    cada responsável adicional em outra O.S. soma as horas dessa O.S. Dia útil sem O.S.: jornada da empresa.
+   *    Auxiliares não somam horas, pois trabalham junto com o responsável.
    *  - Programado: duração dos eventos de agenda das O.S. (uma vez, no responsável). Eventos sem O.S. não contam.
    *  - Realizado: tempo entre entrada e saída registrado no fechamento da O.S. (uma vez, no responsável). Só O.S. concluídas.
    *  - Eficiência operacional: dos dias já passados, quanto do programado foi cumprido dentro do tempo previsto
@@ -123,7 +123,7 @@ export class CapacidadeService {
     }
     const ini = dia(de), fim = dia(somaDias(ate, 1));
 
-    const [empresa, todosTecnicos, semanais, ajustes, oss, lideres] = await Promise.all([
+    const [empresa, todosTecnicos, semanais, ajustes, oss] = await Promise.all([
       this.semanaEmpresa(),
       this.prisma.usuario.findMany({ where: { tipo: 'tecnico' }, select: { id: true, nome: true, email: true } }),
       this.prisma.jornadaSemanal.findMany({ where: { tecnicoId: { not: null } } }),
@@ -145,11 +145,8 @@ export class CapacidadeService {
           eventos: { select: { inicio: true, fim: true, diaInteiro: true } },
         },
       }),
-      this.prisma.ordemServico.findMany({ where: { status: { not: 'cancelada' }, tecnicoId: { not: null } }, select: { tecnicoId: true }, distinct: ['tecnicoId'] }),
     ]);
-    // Capacidade só dos técnicos responsáveis (quem lidera O.S. ou tem jornada própria); auxiliares não somam
-    const responsaveis = new Set<string>([...lideres.map((l) => l.tecnicoId!), ...semanais.map((x) => x.tecnicoId!)]);
-    const tecnicos = todosTecnicos.filter((t) => responsaveis.has(t.id));
+    const tecnicos = todosTecnicos;
 
     const semTec = new Map(semanais.map((s) => [s.tecnicoId!, s.minutos]));
     const ajuste = new Map(ajustes.map((a) => [`${a.tecnicoId}|${a.data.toISOString().slice(0, 10)}`, a.minutos]));
@@ -206,22 +203,36 @@ export class CapacidadeService {
       }
     }
 
-    // Consolidação por dia e por técnico
-    const porTec = new Map<string, { cap: number; prog: number; real: number; dias: number; progPas: number; cumpr: number }>();
-    for (const t of tecnicos) porTec.set(t.id, { cap: 0, prog: 0, real: 0, dias: 0, progPas: 0, cumpr: 0 });
+    // Consolidação por dia. A capacidade nasce dos RESPONSÁVEIS do dia (quem lidera O.S. com horário):
+    //  - o responsável principal (o que mais trabalhou no dia) tem a jornada do dia (9 h por padrão);
+    //  - cada responsável adicional, em outra O.S., soma as horas dessa O.S. (limitadas à jornada dele);
+    //  - dia útil sem nenhuma O.S.: jornada padrão da empresa (1 equipe disponível);
+    //  - auxiliares nunca somam horas.
+    const SEM_OS = '#sem-os';
+    const porTec = new Map<string, { nome: string; cap: number; prog: number; real: number; dias: number; progPas: number; cumpr: number }>();
+    const nomeTec = new Map(tecnicos.map((t) => [t.id, t.nome ?? t.email]));
+    const acc = (id: string) => { let a = porTec.get(id); if (!a) { a = { nome: id === SEM_OS ? 'Dias úteis sem O.S.' : (nomeTec.get(id) ?? 'Técnico'), cap: 0, prog: 0, real: 0, dias: 0, progPas: 0, cumpr: 0 }; porTec.set(id, a); } return a; };
     let semTecnicoProg = 0, progPasTotal = 0, cumprTotal = 0;
     const saidaDias = dias.map((d) => {
-      let cap = 0, prog = 0, real = 0, capCampo = 0, emCampo = 0;
+      let cap = 0, prog = 0, real = 0, capCampo = 0;
+      const resp: { id: string; c: Cel }[] = [];
       for (const t of tecnicos) {
-        const j = jornadaDe(t.id, d);
         const c = cel.get(`${t.id}|${d}`);
-        const acc = porTec.get(t.id)!;
-        acc.cap += j; cap += j;
-        if (c && (c.prog > 0 || c.real > 0)) { prog += c.prog; real += c.real; acc.prog += c.prog; acc.real += c.real; acc.progPas += c.progPas; acc.cumpr += c.cumpr; progPasTotal += c.progPas; cumprTotal += c.cumpr; acc.dias++; emCampo++; capCampo += j; }
+        if (c && (c.prog > 0 || c.real > 0)) resp.push({ id: t.id, c });
       }
+      resp.sort((x, y) => Math.max(y.c.prog, y.c.real) - Math.max(x.c.prog, x.c.real));
+      resp.forEach(({ id, c }, i) => {
+        const j = jornadaDe(id, d);
+        const horas = i === 0 ? j : Math.min(c.prog || c.real, j);
+        const a = acc(id);
+        a.cap += horas; cap += horas; capCampo += horas;
+        prog += c.prog; real += c.real; a.prog += c.prog; a.real += c.real; a.progPas += c.progPas; a.cumpr += c.cumpr; a.dias++;
+        progPasTotal += c.progPas; cumprTotal += c.cumpr;
+      });
+      if (resp.length === 0) { const base = empresa[diaSemana(d)] ?? 0; if (base > 0) { cap += base; acc(SEM_OS).cap += base; } }
       const orf = cel.get(`-|${d}`);
       if (orf) { prog += orf.prog; semTecnicoProg += orf.prog; progPasTotal += orf.progPas; }
-      return { data: d, capacidadeMin: Math.round(cap), programadoMin: Math.round(prog), realizadoMin: Math.round(real), tecnicosEmCampo: emCampo, capacidadeEmCampoMin: Math.round(capCampo) };
+      return { data: d, capacidadeMin: Math.round(cap), programadoMin: Math.round(prog), realizadoMin: Math.round(real), tecnicosEmCampo: resp.length, capacidadeEmCampoMin: Math.round(capCampo) };
     });
 
     const soma = (k: 'capacidadeMin' | 'programadoMin' | 'realizadoMin' | 'capacidadeEmCampoMin') => saidaDias.reduce((t, x) => t + x[k], 0);
@@ -237,10 +248,10 @@ export class CapacidadeService {
         programadoSemTecnicoMin: Math.round(semTecnicoProg),
       },
       dias: saidaDias,
-      tecnicos: tecnicos
-        .map((t) => { const a = porTec.get(t.id)!; return { id: t.id, nome: t.nome ?? t.email, capacidadeMin: Math.round(a.cap), programadoMin: Math.round(a.prog), realizadoMin: Math.round(a.real), diasEmCampo: a.dias, ocupacao: pct(a.prog, a.cap), eficiencia: pct(a.cumpr, a.progPas) }; })
+      tecnicos: [...porTec.entries()]
+        .map(([id, a]) => ({ id, nome: a.nome, capacidadeMin: Math.round(a.cap), programadoMin: Math.round(a.prog), realizadoMin: Math.round(a.real), diasEmCampo: a.dias, ocupacao: pct(a.prog, a.cap), eficiencia: pct(a.cumpr, a.progPas) }))
         .filter((t) => t.capacidadeMin > 0 || t.programadoMin > 0 || t.realizadoMin > 0)
-        .sort((a, b) => (a.nome ?? '').localeCompare(b.nome ?? '')),
+        .sort((a, b) => (a.id === SEM_OS ? 1 : b.id === SEM_OS ? -1 : a.nome.localeCompare(b.nome))),
     };
   }
 }

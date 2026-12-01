@@ -66,7 +66,7 @@ export default async function CapacidadePage({ searchParams }: Props) {
   const t = cap?.totais
 
   const cartoes = t ? [
-    { titulo: 'Horas disponíveis', valor: fmtHoras(t.capacidadeMin), sub: 'Jornada dos técnicos responsáveis (auxiliares não somam)', cor: 'bg-slate-400' },
+    { titulo: 'Horas disponíveis', valor: fmtHoras(t.capacidadeMin), sub: 'Por responsável de O.S. no dia; auxiliares não somam', cor: 'bg-slate-400' },
     { titulo: 'Horas programadas', valor: fmtHoras(t.programadoMin), sub: t.ocupacao === null ? '—' : `${t.ocupacao}% do disponível`, cor: 'bg-[#4f6fb5]' },
     { titulo: 'Horas realizadas', valor: fmtHoras(t.realizadoMin), sub: t.capacidadeMin > 0 ? `${Math.round((t.realizadoMin / t.capacidadeMin) * 100)}% do disponível` : '—', cor: 'bg-[#3d9970]' },
     { titulo: 'Eficiência operacional', valor: t.eficiencia === null ? '—' : `${t.eficiencia}%`, sub: 'Do programado (dias já passados), quanto foi cumprido no tempo previsto', cor: 'bg-amber-500' },
@@ -110,7 +110,7 @@ export default async function CapacidadePage({ searchParams }: Props) {
           <div className="bg-white border border-border rounded-xl p-4">
             <h2 className="font-semibold text-gray-900 mb-1">Dia a dia</h2>
             <p className="text-xs text-gray-500 mb-3">
-              A capacidade é por técnico responsável: 1 responsável = 9 h no dia, com ou sem auxiliares na O.S. Só somam horas responsáveis de O.S. diferentes (2 × 9 h = 18 h).
+              Disponível = 9 h do responsável principal do dia (com ou sem auxiliares) + as horas de cada responsável extra em outra O.S. (ex.: 9 h + 4 h = 13 h). Dia útil sem O.S. = 9 h.
             </p>
             <CapacidadeChart dias={cap.dias} />
             {t.programadoSemTecnicoMin > 0 && (
@@ -132,7 +132,7 @@ export default async function CapacidadePage({ searchParams }: Props) {
                 </tr>
               </thead>
               <tbody>
-                {cap.tecnicos.length === 0 && <tr><td colSpan={6} className="px-4 py-6 text-center text-gray-500">Sem técnicos com jornada no período.</td></tr>}
+                {cap.tecnicos.length === 0 && <tr><td colSpan={6} className="px-4 py-6 text-center text-gray-500">Sem horas no período.</td></tr>}
                 {ordenarLista(cap.tecnicos, ordem, CAMPOS_TEC).map((x) => (
                   <tr key={x.id} className="border-b border-border last:border-0">
                     <td className="px-4 py-2.5 text-gray-800">{x.nome}</td>
