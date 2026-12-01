@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { api } from '@/lib/api'
-import { Filter } from 'lucide-react'
+import { BadgeDollarSign, CheckCircle2, ClipboardList, Filter, Hourglass, XCircle } from 'lucide-react'
+import { BarraH, Insight, Kpi, Secao } from '@/components/ui/dash'
 import { VincularAntigos, type Sugestao } from './vincular-antigos'
 
 import { ThOrdenavel } from '@/components/ui/th-ordenavel'
@@ -98,26 +99,44 @@ export default async function FunilVisitasPage({ searchParams }: Props) {
         <div className="bg-white border border-border rounded-xl p-6 text-sm text-gray-500">Não foi possível carregar o funil agora.</div>
       ) : (
         <>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            {[
-              ['Visitas concluídas', String(t.visitas), `${t.semOrcamento} sem orçamento`],
-              ['Geraram orçamento', String(t.comOrcamento), `${t.emAberto} em aberto · ${t.perdidas} não fecharam`],
-              ['Serviços fechados', String(t.fechadas), t.taxaConversao === null ? '—' : `${t.taxaConversao}% de conversão`],
-              ['Valor fechado', brl(t.valorFechado), t.valorEmAberto > 0 ? `${brl(t.valorEmAberto)} em aberto` : 'nada em aberto'],
-            ].map(([titulo, valor, sub]) => (
-              <div key={titulo} className="bg-white border border-border rounded-xl p-4">
-                <p className="text-xs text-gray-500">{titulo}</p>
-                <p className="text-2xl font-bold tabular-nums text-gray-900 mt-2">{valor}</p>
-                <p className="text-[11px] text-gray-500 mt-1">{sub}</p>
-              </div>
-            ))}
-          </div>
+          {(() => {
+            const pct = (x: number, base: number) => (base > 0 ? Math.round((x / base) * 100) : 0)
+            const conv = t.comOrcamento > 0 ? pct(t.fechadas, t.comOrcamento) : null
+            const gargalo = t.visitas > 0 && pct(t.comOrcamento, t.visitas) < 60
+              ? { tom: 'ambar' as const, titulo: 'Onde o funil vaza', texto: `${t.semOrcamento} de ${t.visitas} visitas (${pct(t.semOrcamento, t.visitas)}%) não geraram orçamento. Esse é o maior ponto de perda: vale revisar essas visitas.` }
+              : t.comOrcamento > 0 && (conv ?? 0) < 40
+                ? { tom: 'ambar' as const, titulo: 'Onde o funil vaza', texto: `${t.comOrcamento} visitas viraram orçamento, mas só ${conv}% fecharam. O gargalo está no fechamento: acompanhe os orçamentos em aberto e os que não fecharam.` }
+                : { tom: 'verde' as const, titulo: 'Funil saudável', texto: t.visitas > 0 ? `De ${t.visitas} visitas, ${t.fechadas} viraram serviço (${pct(t.fechadas, t.visitas)}%).` : 'Sem visitas no período.' }
+            return (
+              <>
+                {t.visitas > 0 && <Insight tom={gargalo.tom} titulo={gargalo.titulo}>{gargalo.texto}</Insight>}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  <Kpi icone={ClipboardList} rotulo="Visitas concluídas" valor={String(t.visitas)} detalhe="Ponto de partida do funil" dica="Ordens de serviço do tipo visita que foram concluídas no período." />
+                  <Kpi icone={Hourglass} tom="azul" rotulo="Geraram orçamento" valor={String(t.comOrcamento)} progresso={{ pct: pct(t.comOrcamento, t.visitas), legenda: 'visitas com orçamento' }} detalhe={`${pct(t.comOrcamento, t.visitas)}% das visitas`} />
+                  <Kpi icone={CheckCircle2} tom="verde" rotulo="Serviços fechados" valor={String(t.fechadas)} progresso={{ pct: conv }} detalhe={conv === null ? '—' : `${conv}% dos orçamentos fecharam`} dica="Taxa de conversão: fechados ÷ visitas que geraram orçamento." />
+                  <Kpi icone={BadgeDollarSign} tom="verde" rotulo="Valor fechado" valor={brl(t.valorFechado)} detalhe={t.valorEmAberto > 0 ? `${brl(t.valorEmAberto)} ainda em aberto` : 'nada em aberto'} />
+                </div>
+                {t.visitas > 0 && (
+                  <Secao titulo="O caminho da visita até o serviço" comoLer="Cada barra mostra quantas visitas chegaram àquela etapa, em relação ao total de visitas do período.">
+                    <BarraH rotulo="1. Visitas concluídas" valor={String(t.visitas)} texto="100%" pct={100} tom="neutro" />
+                    <BarraH rotulo="2. Geraram orçamento" valor={String(t.comOrcamento)} texto={`${pct(t.comOrcamento, t.visitas)}%`} pct={pct(t.comOrcamento, t.visitas)} tom="azul" />
+                    <BarraH rotulo="3. Serviço fechado" valor={String(t.fechadas)} texto={`${pct(t.fechadas, t.visitas)}%`} pct={pct(t.fechadas, t.visitas)} tom="verde" />
+                    <div className="mt-4 flex flex-wrap gap-2 text-xs">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 text-blue-700 px-2.5 py-1"><Hourglass size={12} aria-hidden />{t.emAberto} em aberto</span>
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 text-red-700 px-2.5 py-1"><XCircle size={12} aria-hidden />{t.perdidas} não fecharam</span>
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 text-gray-600 px-2.5 py-1">{t.semOrcamento} sem orçamento</span>
+                    </div>
+                  </Secao>
+                )}
+              </>
+            )
+          })()}
 
           <div className="flex flex-wrap gap-2">
             {FILTROS.map(([k, label]) => (
               <Link
                 key={k} href={qs(k ? { r: k } : {})}
-                className={`px-3 py-1.5 text-xs rounded-full border ${(r ?? '') === k ? 'bg-primary text-white border-primary' : 'bg-white text-gray-600 border-border'}`}
+                className={`px-3.5 py-1.5 text-xs font-medium rounded-full border transition ${(r ?? '') === k ? 'bg-primary text-white border-primary' : 'bg-white text-gray-600 border-border hover:bg-gray-50'}`}
               >
                 {label}
               </Link>

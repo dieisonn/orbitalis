@@ -6,7 +6,7 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 export type DiaCap = { data: string; capacidadeMin: number; programadoMin: number; realizadoMin: number; tecnicosEmCampo: number }
 
 const ROTULO: Record<string, string> = { capacidade: 'Disponível', programado: 'Programado', realizado: 'Realizado' }
-const COR: Record<string, string> = { capacidade: '#94a3b8', programado: '#4f6fb5', realizado: '#3d9970' }
+const COR: Record<string, string> = { capacidade: '#94a3b8', programado: '#3b5bdb', realizado: '#2f9e6b' }
 const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
 
 
@@ -24,7 +24,7 @@ export function CapacidadeChart({ dias }: { dias: DiaCap[] }) {
   return (
     <div role="img" aria-label="Gráfico de horas disponíveis, programadas e realizadas por dia">
       <ResponsiveContainer width="100%" height={280}>
-        <BarChart data={dados} margin={{ top: 4, right: 8, left: -12, bottom: 0 }} barCategoryGap="18%">
+        <BarChart data={dados} margin={{ top: 4, right: 8, left: -12, bottom: 0 }} barCategoryGap="12%" barGap={2}>
           <CartesianGrid strokeDasharray="2 4" stroke="#d9ddd7" vertical={false} />
           <XAxis dataKey="rotulo" tick={{ fontSize: 11, fill: '#6b7280' }} tickLine={false} interval={0} />
           <YAxis tick={{ fontSize: 11, fill: '#6b7280' }} unit="h" allowDecimals={false} />
@@ -48,7 +48,7 @@ export function CapacidadeChart({ dias }: { dias: DiaCap[] }) {
             }}
           />
           <Legend formatter={(n) => ROTULO[n] ?? n} wrapperStyle={{ fontSize: 12 }} />
-          {Object.keys(COR).map((k) => <Bar key={k} dataKey={k} fill={COR[k]} radius={[3, 3, 0, 0]} />)}
+          {Object.keys(COR).map((k) => <Bar key={k} dataKey={k} fill={COR[k]} radius={[3, 3, 0, 0]} maxBarSize={dados.length > 10 ? 8 : 26} minPointSize={0} />)}
         </BarChart>
       </ResponsiveContainer>
     </div>

@@ -3,6 +3,8 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { api } from '@/lib/api'
 import { CapacidadeChart, type DiaCap } from '@/components/ui/capacidade-chart'
 import { fmtHoras } from '@/lib/horas'
+import { CalendarCheck, Clock, Gauge, Target } from 'lucide-react'
+import { Insight, Kpi, Seletor } from '@/components/ui/dash'
 import { JornadaConfig, type Jornada } from './jornada-config'
 
 import { ThOrdenavel } from '@/components/ui/th-ordenavel'
@@ -24,6 +26,16 @@ const mais = (s: string, n: number) => { const d = utc(s); d.setUTCDate(d.getUTC
 const hojeBR = () => iso(new Date(Date.now() - 3 * 3600_000))
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 const br = (s: string) => s.split('-').reverse().slice(0, 2).join('/')
+
+function Mini({ pct, tom }: { pct: number | null; tom: string }) {
+  if (pct === null) return <span className="block text-right text-gray-400">—</span>
+  return (
+    <div className="flex items-center justify-end gap-2">
+      <div className="w-20 h-1.5 rounded-full bg-gray-100 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${Math.min(100, pct)}%`, background: tom }} /></div>
+      <span className="tabular-nums w-10 text-right">{pct}%</span>
+    </div>
+  )
+}
 
 type Props = { searchParams: Promise<{ p?: string; d?: string; ordem?: string; dir?: string }> }
 
@@ -65,13 +77,6 @@ export default async function CapacidadePage({ searchParams }: Props) {
   ])
   const t = cap?.totais
 
-  const cartoes = t ? [
-    { titulo: 'Horas disponíveis', valor: fmtHoras(t.capacidadeMin), sub: 'Por responsável de O.S. no dia; auxiliares não somam', cor: 'bg-slate-400' },
-    { titulo: 'Horas programadas', valor: fmtHoras(t.programadoMin), sub: t.ocupacao === null ? '—' : `${t.ocupacao}% do disponível`, cor: 'bg-[#4f6fb5]' },
-    { titulo: 'Horas realizadas', valor: fmtHoras(t.realizadoMin), sub: t.capacidadeMin > 0 ? `${Math.round((t.realizadoMin / t.capacidadeMin) * 100)}% do disponível` : '—', cor: 'bg-[#3d9970]' },
-    { titulo: 'Eficiência operacional', valor: t.eficiencia === null ? '—' : `${t.eficiencia}%`, sub: 'Do programado (dias já passados), quanto foi cumprido no tempo previsto', cor: 'bg-amber-500' },
-  ] : []
-
   return (
     <div className="max-w-[1200px] space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -80,11 +85,7 @@ export default async function CapacidadePage({ searchParams }: Props) {
           <p className="text-sm text-gray-500 mt-0.5">Quanto da equipe está disponível, quanto foi programado em O.S. e quanto foi realmente executado.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-lg border border-border overflow-hidden text-sm">
-            {(['semana', 'mes'] as const).map((m) => (
-              <Link key={m} href={href(m, ref)} className={`px-3 py-2 ${modo === m ? 'bg-primary text-white' : 'bg-white text-gray-600 hover:bg-surface'}`}>{m === 'semana' ? 'Semana' : 'Mês'}</Link>
-            ))}
-          </div>
+          <Seletor rotulo="Visão" atual={modo} itens={[{ chave: 'semana', rotulo: 'Semana', href: href('semana', ref) }, { chave: 'mes', rotulo: 'Mês', href: href('mes', ref) }]} />
           <div className="inline-flex items-center gap-1">
             <Link href={href(modo, ant)} aria-label="Período anterior" className="p-2 border border-border rounded-lg hover:bg-surface text-gray-600"><ChevronLeft size={16} /></Link>
             <span className="px-2 text-sm font-medium text-gray-800 min-w-44 text-center">{titulo}</span>
@@ -97,29 +98,42 @@ export default async function CapacidadePage({ searchParams }: Props) {
         <div className="bg-white border border-border rounded-xl p-6 text-sm text-gray-500">Não foi possível carregar os dados agora.</div>
       ) : (
         <>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            {cartoes.map((c) => (
-              <div key={c.titulo} className="bg-white border border-border rounded-xl p-4">
-                <p className="text-xs text-gray-500 flex items-center gap-1.5"><span className={`w-2 h-2 rounded-full ${c.cor}`} />{c.titulo}</p>
-                <p className="text-2xl font-bold tabular-nums text-gray-900 mt-2">{c.valor}</p>
-                <p className="text-[11px] text-gray-500 mt-1">{c.sub}</p>
-              </div>
-            ))}
-          </div>
+          {(() => {
+            const dispo = t.capacidadeMin
+            const pctProg = t.ocupacao
+            const pctReal = dispo > 0 ? Math.round((t.realizadoMin / dispo) * 100) : null
+            const ef = t.eficiencia
+            const insight = dispo === 0
+              ? null
+              : (pctProg ?? 0) > 100
+                ? { tom: 'vermelho' as const, titulo: 'Equipe sobrecarregada', texto: `Há mais horas programadas (${fmtHoras(t.programadoMin)}) do que disponíveis (${fmtHoras(dispo)}). Redistribua O.S. ou reforce a equipe.` }
+                : (pctProg ?? 0) < 50
+                  ? { tom: 'ambar' as const, titulo: 'Agenda com folga', texto: `Só ${pctProg}% das horas disponíveis estão programadas. Há espaço para encaixar mais serviços neste período.` }
+                  : { tom: 'verde' as const, titulo: 'Agenda bem aproveitada', texto: `${pctProg}% das horas disponíveis estão programadas${ef !== null ? ` e ${ef}% do que já passou foi cumprido no tempo previsto` : ''}.` }
+            return (
+              <>
+                {insight && <Insight tom={insight.tom} titulo={insight.titulo}>{insight.texto}</Insight>}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  <Kpi icone={Clock} tom="neutro" rotulo="Horas disponíveis" valor={fmtHoras(dispo)} detalhe="Quanto a equipe poderia trabalhar" dica="Por dia: jornada (9 h) do responsável principal + as horas de cada responsável extra em outra O.S. Dia útil sem O.S. conta 9 h. Auxiliares não somam." />
+                  <Kpi icone={CalendarCheck} tom="azul" rotulo="Horas programadas" valor={fmtHoras(t.programadoMin)} progresso={{ pct: pctProg, legenda: 'programado sobre disponível' }} detalhe={pctProg === null ? '—' : `${pctProg}% do disponível`} dica="Duração dos eventos de agenda das O.S. (contada uma vez por O.S.)." />
+                  <Kpi icone={Gauge} tom="verde" rotulo="Horas realizadas" valor={fmtHoras(t.realizadoMin)} progresso={{ pct: pctReal, legenda: 'realizado sobre disponível' }} detalhe={pctReal === null ? '—' : `${pctReal}% do disponível`} dica="Tempo entre entrada e saída registrado no fechamento das O.S. concluídas." />
+                  <Kpi icone={Target} tom={ef === null ? 'neutro' : ef >= 85 ? 'verde' : ef >= 60 ? 'ambar' : 'vermelho'} rotulo="Eficiência operacional" valor={ef === null ? '—' : `${ef}%`} progresso={{ pct: ef }} detalhe="Do programado nos dias que já passaram, quanto foi cumprido no tempo previsto" dica="Por O.S. e dia: menor valor entre realizado e programado, dividido pelo programado. O.S. não concluída conta como não cumprida." />
+                </div>
+              </>
+            )
+          })()}
 
-          <div className="bg-white border border-border rounded-xl p-4">
-            <h2 className="font-semibold text-gray-900 mb-1">Dia a dia</h2>
-            <p className="text-xs text-gray-500 mb-3">
-              Disponível = 9 h do responsável principal do dia (com ou sem auxiliares) + as horas de cada responsável extra em outra O.S. (ex.: 9 h + 4 h = 13 h). Dia útil sem O.S. = 9 h.
-            </p>
+          <div className="bg-white border border-border rounded-2xl p-5">
+            <h2 className="text-[15px] font-semibold text-gray-900">Dia a dia</h2>
+            <p className="text-xs text-gray-500 mt-1 mb-4">Compare, em cada dia, a barra cinza (quanto dava para trabalhar), a azul (quanto foi programado) e a verde (quanto foi feito). Azul acima do cinza = dia sobrecarregado.</p>
             <CapacidadeChart dias={cap.dias} />
             {t.programadoSemTecnicoMin > 0 && (
               <p className="text-xs text-amber-700 mt-2">{fmtHoras(t.programadoSemTecnicoMin)} programadas em O.S. ainda sem técnico (entram no programado, mas não em nenhum técnico).</p>
             )}
           </div>
 
-          <div className="bg-white border border-border rounded-xl overflow-x-auto">
-            <div className="px-4 pt-4"><h2 className="font-semibold text-gray-900">Por técnico</h2></div>
+          <div className="bg-white border border-border rounded-2xl overflow-x-auto">
+            <div className="px-5 pt-5"><h2 className="text-[15px] font-semibold text-gray-900">Por técnico</h2><p className="text-xs text-gray-500 mt-1">Ocupação = programado ÷ disponível. Eficiência = quanto do programado (dias passados) foi cumprido no tempo previsto.</p></div>
             <table className="w-full text-sm mt-2">
               <thead>
                 <tr className="text-left text-xs text-gray-500 border-b border-border">
@@ -139,14 +153,14 @@ export default async function CapacidadePage({ searchParams }: Props) {
                     <td className="px-4 py-2.5 text-right tabular-nums">{fmtHoras(x.capacidadeMin)}</td>
                     <td className="px-4 py-2.5 text-right tabular-nums">{fmtHoras(x.programadoMin)}</td>
                     <td className="px-4 py-2.5 text-right tabular-nums">{fmtHoras(x.realizadoMin)}</td>
-                    <td className="px-4 py-2.5 text-right tabular-nums">{x.ocupacao === null ? '—' : `${x.ocupacao}%`}</td>
-                    <td className="px-4 py-2.5 text-right tabular-nums">{x.eficiencia === null ? '—' : `${x.eficiencia}%`}</td>
+                    <td className="px-4 py-2.5"><Mini pct={x.ocupacao} tom={x.ocupacao !== null && x.ocupacao > 100 ? '#d64545' : '#3b5bdb'} /></td>
+                    <td className="px-4 py-2.5"><Mini pct={x.eficiencia} tom={x.eficiencia === null ? '#64748b' : x.eficiencia >= 85 ? '#2f9e6b' : x.eficiencia >= 60 ? '#d98a1c' : '#d64545'} /></td>
                   </tr>
                 ))}
               </tbody>
             </table>
             <p className="px-4 py-3 text-[11px] text-gray-500 border-t border-border">
-              Conta só O.S. (eventos sem O.S. não entram). Programado = duração dos eventos da O.S. × pessoas (técnico + auxiliares). Realizado = entrada e saída registradas no fechamento, só O.S. concluídas.
+              Conta só O.S. (eventos sem O.S. não entram). Programado e realizado contam uma vez por O.S., no responsável; auxiliares não multiplicam horas. Realizado = entrada e saída registradas no fechamento, só O.S. concluídas.
             </p>
           </div>
         </>
