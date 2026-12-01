@@ -341,21 +341,26 @@ export class ContratosService {
    * as previstas, ainda não geradas) e os feriados. Só existe para contratos — sem plano vinculado
    * a lista de visitas vem vazia.
    */
-  async calendario(id: string, anoParam?: number) {
+  async calendario(id: string, inicioParam?: string) {
     const contrato = await this.prisma.contrato.findUnique({
       where: { id },
       include: { cliente: { select: { id: true, razaoSocial: true, nomeFantasia: true } } },
     });
     if (!contrato) throw new NotFoundException('Contrato não encontrado');
 
+    // Janela de 12 meses começando no mês do início da vigência (ex.: nov/2026 → out/2027),
+    // para o cliente ter todas as visitas do contrato em um só calendário.
+    const mesBase = contrato.vigenciaInicio.getUTCMonth();
     const anoIni = contrato.vigenciaInicio.getUTCFullYear();
-    const anoFim = contrato.vigenciaFim.getUTCFullYear();
-    const hoje = new Date().getUTCFullYear();
-    const ano = anoParam ?? Math.min(Math.max(hoje, anoIni), anoFim);
-    if (!Number.isInteger(ano) || ano < 1970 || ano > 2100) throw new BadRequestException('Ano inválido');
-
-    const dia0 = new Date(Date.UTC(ano, 0, 1));
-    const dia1 = new Date(Date.UTC(ano + 1, 0, 1));
+    const ciclos: { inicio: string; ano: number; mes: number }[] = [];
+    for (let y = anoIni; Date.UTC(y, mesBase, 1) <= contrato.vigenciaFim.getTime() && ciclos.length < 60; y++) ciclos.push({ inicio: `${y}-${String(mesBase + 1).padStart(2, '0')}`, ano: y, mes: mesBase });
+    const hojeMs = Date.now();
+    let cicloSel = ciclos.find((c) => /^\d{4}-\d{2}$/.test(inicioParam ?? '') && c.inicio === inicioParam);
+    if (!cicloSel && inicioParam) throw new BadRequestException('Período do calendário inválido');
+    cicloSel ??= [...ciclos].reverse().find((c) => Date.UTC(c.ano, c.mes, 1) <= hojeMs) ?? ciclos[0];
+    const ano = cicloSel.ano;
+    const dia0 = new Date(Date.UTC(cicloSel.ano, cicloSel.mes, 1));
+    const dia1 = new Date(Date.UTC(cicloSel.ano + 1, cicloSel.mes, 1));
     const dentro = (d: Date) => d >= dia0 && d < dia1;
     const iso = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -434,7 +439,8 @@ export class ContratosService {
     }
     visitas.sort((a, b) => a.data.localeCompare(b.data));
 
-    const feriados = await this.feriados.listar(ano);
+    const anosJanela = cicloSel.mes === 0 ? [ano] : [ano, ano + 1];
+    const feriados = (await Promise.all(anosJanela.map((a) => this.feriados.listar(a)))).flat();
     return {
       contrato: {
         id: contrato.id,
@@ -445,7 +451,9 @@ export class ContratosService {
         cliente: contrato.cliente,
       },
       ano,
-      anosDaVigencia: Array.from({ length: anoFim - anoIni + 1 }, (_, i) => anoIni + i),
+      mesInicio: cicloSel.mes,
+      inicio: cicloSel.inicio,
+      ciclos: ciclos.map((c) => ({ inicio: c.inicio, rotulo: c.mes === 0 ? `${c.ano}` : `${c.ano} - ${c.ano + 1}` })),
       visitas,
       feriados: feriados.map(({ data, nome, tipo }) => ({ data, nome, tipo })),
     };

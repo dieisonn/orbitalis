@@ -23,7 +23,9 @@ export type DadosCalendario = {
     cliente: { id: string; razaoSocial: string; nomeFantasia: string | null }
   }
   ano: number
-  anosDaVigencia: number[]
+  mesInicio: number
+  inicio: string
+  ciclos: { inicio: string; rotulo: string }[]
   visitas: Visita[]
   feriados: { data: string; nome: string; tipo: string }[]
 }
@@ -46,7 +48,10 @@ const fmtVigencia = (s: string) => fmtData(s.slice(0, 10))
 const diaSemana = (iso: string) => ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][new Date(iso + 'T00:00:00Z').getUTCDay()]
 
 export function CalendarioContrato({ dados, config }: { dados: DadosCalendario; config?: Config }) {
-  const { contrato, ano, visitas, feriados, anosDaVigencia } = dados
+  const { contrato, ano, mesInicio, inicio, visitas, feriados, ciclos } = dados
+  const rotulo = ciclos.find((c) => c.inicio === inicio)?.rotulo ?? String(ano)
+  // 12 meses a partir do mês de início (ex.: nov/2026 … out/2027)
+  const meses = Array.from({ length: 12 }, (_, i) => ({ ano: ano + Math.floor((mesInicio + i) / 12), m: (mesInicio + i) % 12 }))
   const nomeEmpresa = config?.nomeFantasia ?? config?.nomeEmpresa ?? 'Orbitalis'
   const cor = config?.corPrimaria ?? COR_SEM_TIPO
   const cliente = contrato.cliente.nomeFantasia ?? contrato.cliente.razaoSocial
@@ -61,7 +66,7 @@ export function CalendarioContrato({ dados, config }: { dados: DadosCalendario; 
     if (!atual || (atual.local && !local)) feriadoDo.set(f.data, { nome: f.nome, local })
   }
 
-  // Legenda: só os tipos que aparecem neste ano
+  // Legenda: só os tipos que aparecem neste período
   // Cada tipo precisa de uma cor própria no papel: se dois tipos compartilham a cor, o segundo recebe outra
   const corDoTipo = new Map<string, string>()
   const tipos = new Map<string, { nome: string; cor: string }>()
@@ -93,12 +98,12 @@ export function CalendarioContrato({ dados, config }: { dados: DadosCalendario; 
       <div className="no-print fixed top-0 left-0 right-0 z-50 bg-white border-b border-gray-200 px-6 py-3 flex items-center justify-between gap-4">
         <Link href={`/contratos/${contrato.id}`} className="text-sm text-gray-600 hover:text-gray-900 font-medium">← Voltar ao contrato</Link>
         <div className="flex items-center gap-3">
-          {anosDaVigencia.length > 1 && (
-            <nav aria-label="Ano do calendário" className="flex items-center gap-1">
-              {anosDaVigencia.map((a) => (
-                <a key={a} href={`?ano=${a}`} aria-current={a === ano ? 'page' : undefined}
-                  className={`px-2.5 py-1 text-sm rounded-md ${a === ano ? 'bg-gray-900 text-white font-semibold' : 'text-gray-600 hover:bg-gray-100'}`}>
-                  {a}
+          {ciclos.length > 1 && (
+            <nav aria-label="Período do calendário" className="flex items-center gap-1">
+              {ciclos.map((c) => (
+                <a key={c.inicio} href={`?inicio=${c.inicio}`} aria-current={c.inicio === inicio ? 'page' : undefined}
+                  className={`px-2.5 py-1 text-sm rounded-md ${c.inicio === inicio ? 'bg-gray-900 text-white font-semibold' : 'text-gray-600 hover:bg-gray-100'}`}>
+                  {c.rotulo}
                 </a>
               ))}
             </nav>
@@ -118,7 +123,7 @@ export function CalendarioContrato({ dados, config }: { dados: DadosCalendario; 
               ? <img src={config.logoUrl} alt={nomeEmpresa} style={{ height: '40px', width: 'auto', objectFit: 'contain' }} />
               : <span style={{ fontWeight: 900, fontSize: '18pt', color: cor }}>{nomeEmpresa.toUpperCase()}</span>}
           </div>
-          <h1 style={{ margin: 0, fontSize: '28pt', letterSpacing: '6px', color: cor, fontWeight: 700 }}>CALENDÁRIO {ano}</h1>
+          <h1 style={{ margin: 0, fontSize: rotulo.length > 4 ? '20pt' : '28pt', letterSpacing: rotulo.length > 4 ? '2px' : '6px', whiteSpace: 'nowrap', color: cor, fontWeight: 700 }}>CALENDÁRIO {rotulo}</h1>
           <div style={{ minWidth: '60mm', textAlign: 'right', fontSize: '8.5pt', lineHeight: 1.4, color: '#262626' }}>
             <strong style={{ fontSize: '10pt' }}>{cliente}</strong><br />
             {contrato.descricao}<br />
@@ -127,14 +132,15 @@ export function CalendarioContrato({ dados, config }: { dados: DadosCalendario; 
         </header>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px 22px', padding: '6px 14px 0' }}>
-          {MESES.map((nome, m) => {
-            const primeiro = new Date(Date.UTC(ano, m, 1)).getUTCDay()
-            const dias = new Date(Date.UTC(ano, m + 1, 0)).getUTCDate()
+          {meses.map(({ ano: anoM, m }) => {
+            const nome = MESES[m]
+            const primeiro = new Date(Date.UTC(anoM, m, 1)).getUTCDay()
+            const dias = new Date(Date.UTC(anoM, m + 1, 0)).getUTCDate()
             const celulas: (number | null)[] = [...Array(primeiro).fill(null), ...Array.from({ length: dias }, (_, i) => i + 1)]
             while (celulas.length % 7) celulas.push(null)
             return (
-              <section key={nome} aria-label={`${nome} de ${ano}`}>
-                <h2 style={{ margin: '0 0 3px', textAlign: 'center', fontSize: '12pt', fontWeight: 400, color: cor }}>{nome}</h2>
+              <section key={`${anoM}-${m}`} aria-label={`${nome} de ${anoM}`}>
+                <h2 style={{ margin: '0 0 3px', textAlign: 'center', fontSize: '12pt', fontWeight: 400, color: cor }}>{nome}{rotulo.length > 4 ? ` ${anoM}` : ''}</h2>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', borderBottom: '1px solid #333', paddingBottom: '2px', marginBottom: '2px' }}>
                   {SEMANA.map((s, i) => (
                     <span key={i} style={{ textAlign: 'center', fontSize: '7.5pt', color: i === 0 ? cor : '#111' }}>{s}</span>
@@ -143,7 +149,7 @@ export function CalendarioContrato({ dados, config }: { dados: DadosCalendario; 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', rowGap: '2px' }}>
                   {celulas.map((d, i) => {
                     if (d === null) return <span key={i} style={{ height: '14px' }} />
-                    const k = chave(ano, m, d)
+                    const k = chave(anoM, m, d)
                     const vs = porDia.get(k)
                     const fer = feriadoDo.get(k)
                     const domingo = i % 7 === 0
@@ -178,13 +184,13 @@ export function CalendarioContrato({ dados, config }: { dados: DadosCalendario; 
 
         {/* Página 2 — o que será feito */}
         <section className="quebra" aria-label="Detalhamento das visitas" style={{ paddingTop: '4px' }}>
-          <h2 style={{ margin: '0 0 2px', fontSize: '15pt', color: cor }}>O que será feito em {ano}</h2>
+          <h2 style={{ margin: '0 0 2px', fontSize: '15pt', color: cor }}>O que será feito em {rotulo}</h2>
           <p style={{ margin: '0 0 8px', fontSize: '8.5pt', color: '#404040' }}>
             {cliente} · {contrato.descricao}
           </p>
           {visitas.length === 0 ? (
             <p style={{ fontSize: '10pt', color: '#404040' }}>
-              Nenhuma visita neste ano. Vincule planos preventivos a este contrato (campo “Contrato atendido”) para que as visitas apareçam aqui.
+              Nenhuma visita neste período. Vincule planos preventivos a este contrato (campo “Contrato atendido”) para que as visitas apareçam aqui.
             </p>
           ) : (
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '8.5pt' }}>

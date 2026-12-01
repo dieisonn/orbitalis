@@ -20,8 +20,8 @@ export class ContratosController {
 
   // Calendário anual de visitas do contrato (base do PDF entregue ao cliente)
   @Get(':id/calendario')
-  calendario(@Param('id', ParseUUIDPipe) id: string, @Query('ano') ano?: string) {
-    return this.contratosService.calendario(id, ano ? Number(ano) : undefined);
+  calendario(@Param('id', ParseUUIDPipe) id: string, @Query('inicio') inicio?: string) {
+    return this.contratosService.calendario(id, inicio);
   }
 
   // Dados para a tela de renovação: contrato, planos com equipamentos e datas sugeridas

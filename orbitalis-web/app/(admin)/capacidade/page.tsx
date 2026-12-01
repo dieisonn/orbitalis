@@ -12,10 +12,10 @@ type Cap = {
   periodo: { de: string; ate: string }
   totais: {
     capacidadeMin: number; programadoMin: number; realizadoMin: number; capacidadeEmCampoMin: number
-    ocupacao: number | null; aproveitamento: number | null; aderencia: number | null; programadoSemTecnicoMin: number
+    ocupacao: number | null; eficiencia: number | null; programadoPassadoMin: number; programadoSemTecnicoMin: number
   }
   dias: (DiaCap & { capacidadeEmCampoMin: number })[]
-  tecnicos: { id: string; nome: string; capacidadeMin: number; programadoMin: number; realizadoMin: number; diasEmCampo: number; ocupacao: number | null; aproveitamento: number | null }[]
+  tecnicos: { id: string; nome: string; capacidadeMin: number; programadoMin: number; realizadoMin: number; diasEmCampo: number; ocupacao: number | null; eficiencia: number | null }[]
 }
 
 const utc = (iso: string) => new Date(`${iso}T12:00:00Z`)
@@ -35,7 +35,7 @@ const CAMPOS_TEC = {
   programado: (x: TecCap) => x.programadoMin,
   realizado: (x: TecCap) => x.realizadoMin,
   ocupacao: (x: TecCap) => x.ocupacao,
-  aproveitamento: (x: TecCap) => x.aproveitamento,
+  eficiencia: (x: TecCap) => x.eficiencia,
 }
 
 export default async function CapacidadePage({ searchParams }: Props) {
@@ -66,10 +66,10 @@ export default async function CapacidadePage({ searchParams }: Props) {
   const t = cap?.totais
 
   const cartoes = t ? [
-    { titulo: 'Horas disponíveis', valor: fmtHoras(t.capacidadeMin), sub: `Jornada de todos os técnicos no período`, cor: 'bg-slate-400' },
+    { titulo: 'Horas disponíveis', valor: fmtHoras(t.capacidadeMin), sub: 'Jornada dos técnicos responsáveis (auxiliares não somam)', cor: 'bg-slate-400' },
     { titulo: 'Horas programadas', valor: fmtHoras(t.programadoMin), sub: t.ocupacao === null ? '—' : `${t.ocupacao}% do disponível`, cor: 'bg-[#4f6fb5]' },
-    { titulo: 'Horas realizadas', valor: fmtHoras(t.realizadoMin), sub: t.aproveitamento === null ? '—' : `${t.aproveitamento}% do disponível`, cor: 'bg-[#3d9970]' },
-    { titulo: 'Realizado ÷ programado', valor: t.aderencia === null ? '—' : `${t.aderencia}%`, sub: 'Quanto do programado foi executado', cor: 'bg-amber-500' },
+    { titulo: 'Horas realizadas', valor: fmtHoras(t.realizadoMin), sub: t.capacidadeMin > 0 ? `${Math.round((t.realizadoMin / t.capacidadeMin) * 100)}% do disponível` : '—', cor: 'bg-[#3d9970]' },
+    { titulo: 'Eficiência operacional', valor: t.eficiencia === null ? '—' : `${t.eficiencia}%`, sub: 'Do programado (dias já passados), quanto foi cumprido no tempo previsto', cor: 'bg-amber-500' },
   ] : []
 
   return (
@@ -110,7 +110,7 @@ export default async function CapacidadePage({ searchParams }: Props) {
           <div className="bg-white border border-border rounded-xl p-4">
             <h2 className="font-semibold text-gray-900 mb-1">Dia a dia</h2>
             <p className="text-xs text-gray-500 mb-3">
-              Com dois ou mais técnicos em O.S. diferentes no mesmo dia, as horas se somam: 2 técnicos × 9 h = 18 h disponíveis.
+              A capacidade é por técnico responsável: 1 responsável = 9 h no dia, com ou sem auxiliares na O.S. Só somam horas responsáveis de O.S. diferentes (2 × 9 h = 18 h).
             </p>
             <CapacidadeChart dias={cap.dias} />
             {t.programadoSemTecnicoMin > 0 && (
@@ -128,7 +128,7 @@ export default async function CapacidadePage({ searchParams }: Props) {
                   <ThOrdenavel campo="programado" atual={ordem} padrao={PADRAO_ORDEM} className="px-4 py-2.5 font-medium text-right">Programado</ThOrdenavel>
                   <ThOrdenavel campo="realizado" atual={ordem} padrao={PADRAO_ORDEM} className="px-4 py-2.5 font-medium text-right">Realizado</ThOrdenavel>
                   <ThOrdenavel campo="ocupacao" atual={ordem} padrao={PADRAO_ORDEM} className="px-4 py-2.5 font-medium text-right">Ocupação</ThOrdenavel>
-                  <ThOrdenavel campo="aproveitamento" atual={ordem} padrao={PADRAO_ORDEM} className="px-4 py-2.5 font-medium text-right">Aproveitamento</ThOrdenavel>
+                  <ThOrdenavel campo="eficiencia" atual={ordem} padrao={PADRAO_ORDEM} className="px-4 py-2.5 font-medium text-right">Eficiência operacional</ThOrdenavel>
                 </tr>
               </thead>
               <tbody>
@@ -140,7 +140,7 @@ export default async function CapacidadePage({ searchParams }: Props) {
                     <td className="px-4 py-2.5 text-right tabular-nums">{fmtHoras(x.programadoMin)}</td>
                     <td className="px-4 py-2.5 text-right tabular-nums">{fmtHoras(x.realizadoMin)}</td>
                     <td className="px-4 py-2.5 text-right tabular-nums">{x.ocupacao === null ? '—' : `${x.ocupacao}%`}</td>
-                    <td className="px-4 py-2.5 text-right tabular-nums">{x.aproveitamento === null ? '—' : `${x.aproveitamento}%`}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums">{x.eficiencia === null ? '—' : `${x.eficiencia}%`}</td>
                   </tr>
                 ))}
               </tbody>
