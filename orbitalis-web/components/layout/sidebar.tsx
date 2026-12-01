@@ -37,6 +37,7 @@ import {
   Receipt,
   ChevronDown,
   ShoppingBag,
+  FileInput,
 } from 'lucide-react'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
 import { SearchButton } from '@/components/ui/search-palette'
@@ -87,6 +88,7 @@ const NAV_GROUPS: { id: string; label: string | null; aberto?: boolean; items: N
       { href: '/produtos',          label: 'Produtos',     icon: Package },
       { href: '/catalogo-servicos', label: 'Serviços',     icon: ListChecks },
       { href: '/estoque',           label: 'Estoque',      icon: Boxes },
+      { href: '/notas-compra',      label: 'Notas de compras', icon: FileInput },
       { href: '/fornecedores',      label: 'Fornecedores', icon: Truck },
     ],
   },

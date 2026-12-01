@@ -12,7 +12,7 @@ const TENANT_MODELS = new Set([
   'jornadaSemanal', 'jornadaAjuste',
   'fornecedor', 'produto', 'movimentoEstoque', 'servico', 'inventario', 'inventarioItem', 'markupRegra',
   'contaFinanceira', 'categoriaFinanceira', 'lancamento',
-  'configuracaoFiscal', 'notaFiscalServico', 'venda',
+  'configuracaoFiscal', 'notaFiscalServico', 'venda', 'notaCompra', 'vinculoProdutoFornecedor',
 ]);
 
 // Operações em lote que aceitam where livre
@@ -52,6 +52,8 @@ const REFERENCIAS: Record<string, Record<string, string>> = {
   inventarioItem:         { inventarioId: 'inventario', produtoId: 'produto' },
   lancamento:             { contaId: 'contaFinanceira', categoriaId: 'categoriaFinanceira', clienteId: 'cliente', fornecedorId: 'fornecedor', orcamentoId: 'orcamento' },
   venda:                  { clienteId: 'cliente', orcamentoId: 'orcamento' },
+  notaCompra:             { fornecedorId: 'fornecedor' },
+  vinculoProdutoFornecedor: { produtoId: 'produto' },
   notaFiscalServico:      { clienteId: 'cliente', orcamentoId: 'orcamento', ordemServicoId: 'ordemServico' },
   orcamento: {
     clienteId: 'cliente', ambienteId: 'ambiente', tipoServicoId: 'tipoServico',

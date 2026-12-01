@@ -814,6 +814,7 @@ model Produto {
   fornecedorPadrao Fornecedor?        @relation(fields: [fornecedorPadraoId], references: [id], onDelete: SetNull)
   movimentos       MovimentoEstoque[]
   inventarioItens  InventarioItem[]
+  vinculosFornecedor VinculoProdutoFornecedor[]
 
   @@unique([empresaId, numero])
   @@index([empresaId])
@@ -838,6 +839,7 @@ model MovimentoEstoque {
   // Origem (referências sem relation Prisma, como visitaOrigemId)
   ordemServicoId String?  @map("ordem_servico_id") @db.Uuid
   orcamentoId    String?  @map("orcamento_id") @db.Uuid
+  notaCompraId   String?  @map("nota_compra_id") @db.Uuid
   observacao     String?  @db.Text
   usuarioId      String?  @map("usuario_id") @db.Uuid
   criadoEm       DateTime @default(now()) @map("criado_em")
@@ -1231,6 +1233,7 @@ model Lancamento {
   orcamentoId   String?   @map("orcamento_id") @db.Uuid
   // compra de estoque que originou esta conta a pagar (referência, sem relation)
   movimentoEstoqueId String? @map("movimento_estoque_id") @db.Uuid
+  notaCompraId String? @map("nota_compra_id") @db.Uuid
   criadoPorId   String?   @map("criado_por_id") @db.Uuid
 
   conta      ContaFinanceira?     @relation(fields: [contaId], references: [id], onDelete: SetNull)
@@ -1395,4 +1398,52 @@ model ArquivoOrfao {
   criadoEm DateTime @default(now()) @map("criado_em")
 
   @@map("arquivos_orfaos")
+}
+
+// ─────────────────────────────────────────
+// Notas de compra (NF-e recebidas dos fornecedores): importadas por XML ou buscadas na SEFAZ
+// ─────────────────────────────────────────
+model NotaCompra {
+  id           String    @id @default(uuid()) @db.Uuid
+  empresaId    String?   @map("empresa_id") @db.Uuid
+  chave        String    @db.VarChar(44)
+  numero       String?   @db.VarChar(12)
+  serie        String?   @db.VarChar(5)
+  emitenteCnpj String?   @map("emitente_cnpj") @db.VarChar(14)
+  emitenteNome String?   @map("emitente_nome") @db.VarChar(255)
+  dataEmissao  DateTime? @map("data_emissao")
+  valorTotal   Decimal   @default(0) @map("valor_total") @db.Decimal(14, 2)
+  // 'xml' (importada) | 'sefaz' (distribuição DF-e)
+  origem       String    @default("xml") @db.VarChar(10)
+  // 'sem_xml' (só o resumo da SEFAZ) | 'pendente' (XML completo, aguardando compra) | 'compra_gerada' | 'ignorada'
+  situacao     String    @default("pendente") @db.VarChar(15)
+  // null | 'ciencia' | 'confirmada' | 'desconhecida' | 'nao_realizada'
+  manifestacao String?   @db.VarChar(15)
+  xml          String?   @db.Text
+  fornecedorId String?   @map("fornecedor_id") @db.Uuid
+  compraGeradaEm DateTime? @map("compra_gerada_em")
+  nsu          String?   @db.VarChar(15)
+  criadoEm     DateTime  @default(now()) @map("criado_em")
+  atualizadoEm DateTime  @updatedAt @map("atualizado_em")
+
+  @@unique([empresaId, chave])
+  @@index([empresaId, dataEmissao])
+  @@map("notas_compra")
+}
+
+// Lembra "código do produto no fornecedor → produto do estoque" para vincular sozinho nas próximas notas
+model VinculoProdutoFornecedor {
+  id         String   @id @default(uuid()) @db.Uuid
+  empresaId  String?  @map("empresa_id") @db.Uuid
+  cnpj       String   @db.VarChar(14)
+  codigo     String   @db.VarChar(60)
+  produtoId  String   @map("produto_id") @db.Uuid
+  // quantas unidades de estoque vêm em cada unidade da nota (ex.: caixa com 12 → 12)
+  fator      Decimal  @default(1) @db.Decimal(12, 4)
+  criadoEm   DateTime @default(now()) @map("criado_em")
+
+  produto Produto @relation(fields: [produtoId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, cnpj, codigo])
+  @@map("vinculos_produto_fornecedor")
 }

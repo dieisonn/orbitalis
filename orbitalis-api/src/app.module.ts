@@ -31,6 +31,7 @@ import { InventariosModule } from './modules/inventarios/inventarios.module';
 import { ServicosCatalogoModule } from './modules/servicos-catalogo/servicos-catalogo.module';
 import { BuscaModule } from './modules/busca/busca.module';
 import { OrcamentosModule } from './modules/orcamentos/orcamentos.module';
+import { NotasCompraModule } from './modules/notas-compra/notas-compra.module';
 import { VendasModule } from './modules/vendas/vendas.module';
 import { FinanceiroModule } from './modules/financeiro/financeiro.module';
 import { NfseModule } from './modules/nfse/nfse.module';
@@ -76,6 +77,7 @@ import { OnboardingModule } from './modules/onboarding/onboarding.module';
     BuscaModule,
     OrcamentosModule,
     VendasModule,
+    NotasCompraModule,
     FinanceiroModule,
     NfseModule,
     CobrancaModule,
