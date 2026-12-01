@@ -24,11 +24,15 @@ const SITUACOES: Record<string, { rotulo: string; cor: string }> = {
 }
 const MANIF: Record<string, string> = { ciencia: 'Ciência dada', confirmada: 'Confirmada', desconhecida: 'Desconhecida', nao_realizada: 'Não realizada' }
 
-export default async function NotasCompraPage({ searchParams }: { searchParams: Promise<{ q?: string; situacao?: string }> }) {
+export default async function NotasCompraPage({ searchParams }: { searchParams: Promise<{ q?: string; situacao?: string; de?: string; ate?: string }> }) {
   const sp = await searchParams
   const q = (sp.q ?? '').trim()
   const situacao = ['pendente', 'sem_xml', 'compra_gerada', 'ignorada'].includes(sp.situacao ?? '') ? sp.situacao! : ''
+  const data = (v?: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v ?? '') ? v! : '')
+  const de = data(sp.de), ate = data(sp.ate)
   const qs = new URLSearchParams()
+  if (de) qs.set('de', de)
+  if (ate) qs.set('ate', ate)
   if (q) qs.set('q', q)
   if (situacao) qs.set('situacao', situacao)
   const [{ notas, contagem }, estado] = await Promise.all([
@@ -36,7 +40,7 @@ export default async function NotasCompraPage({ searchParams }: { searchParams: 
     api.get<EstadoSefaz>('/notas-compra/sefaz/estado').catch(() => ({ certificado: false, sincronizadoEm: null, bloqueadoAte: null }) as EstadoSefaz),
   ])
   const aba = (v: string, rotulo: string) => (
-    <Link href={`/notas-compra?situacao=${v}${q ? `&q=${encodeURIComponent(q)}` : ''}`} className={`px-3 py-1.5 text-sm rounded-lg border ${situacao === v ? 'bg-primary text-white border-primary' : 'border-border text-gray-600 hover:bg-white'}`}>
+    <Link href={`/notas-compra?situacao=${v}${q ? `&q=${encodeURIComponent(q)}` : ''}${de ? `&de=${de}` : ''}${ate ? `&ate=${ate}` : ''}`} className={`px-3 py-1.5 text-sm rounded-lg border ${situacao === v ? 'bg-primary text-white border-primary' : 'border-border text-gray-600 hover:bg-white'}`}>
       {rotulo}{v && contagem[v] ? ` (${contagem[v]})` : ''}
     </Link>
   )
@@ -57,14 +61,17 @@ export default async function NotasCompraPage({ searchParams }: { searchParams: 
       <form className="flex flex-wrap items-center gap-2">
         <input name="q" defaultValue={q} placeholder="Buscar por fornecedor, número, CNPJ ou chave…" className="flex-1 min-w-56 px-3 py-2 text-sm bg-white border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30" />
         {situacao && <input type="hidden" name="situacao" value={situacao} />}
+        <label className="text-xs text-gray-500 flex items-center gap-1">Emissão de <input type="date" name="de" defaultValue={de} className="px-2 py-1.5 text-sm bg-white border border-border rounded-lg" /></label>
+        <label className="text-xs text-gray-500 flex items-center gap-1">até <input type="date" name="ate" defaultValue={ate} className="px-2 py-1.5 text-sm bg-white border border-border rounded-lg" /></label>
         <button className="px-4 py-2 text-sm font-medium border border-border rounded-lg bg-white hover:bg-surface">Buscar</button>
-        <div className="flex flex-wrap gap-1.5">{aba('', 'Todas')}{aba('pendente', 'Aguardando compra')}{aba('compra_gerada', 'Compra gerada')}{aba('sem_xml', 'Sem XML')}{aba('ignorada', 'Ignoradas')}{aba('cancelada', 'Canceladas')}</div>
+        {(q || de || ate || situacao) && <Link href="/notas-compra" className="text-sm text-primary hover:underline">Limpar filtros</Link>}
+        <div className="flex flex-wrap gap-1.5 w-full">{aba('', 'Todas')}{aba('pendente', 'Aguardando compra')}{aba('compra_gerada', 'Compra gerada')}{aba('sem_xml', 'Sem XML')}{aba('ignorada', 'Ignoradas')}{aba('cancelada', 'Canceladas')}</div>
       </form>
 
       {notas.length === 0 ? (
         <div className="bg-white border border-dashed border-border rounded-xl py-14 text-center text-sm text-gray-500">
           <FileInput size={28} className="mx-auto text-gray-300 mb-2" aria-hidden />
-          Nenhuma nota{q || situacao ? ' encontrada' : ' importada ainda'}. Use “Importar XML” com o arquivo que o fornecedor enviou.
+          {q || situacao || de || ate ? 'Nenhuma nota encontrada com esses filtros.' : 'Nenhuma nota importada ainda. Use “Importar da SEFAZ” (traz as notas recentes) ou “Importar XML” para notas antigas.'}
         </div>
       ) : (
         <div className="bg-white border border-border rounded-xl overflow-x-auto">
