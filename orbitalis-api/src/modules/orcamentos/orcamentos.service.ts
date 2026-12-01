@@ -345,8 +345,24 @@ export class OrcamentosService {
     const orc = await this.prisma.orcamento.findUnique({ where: { id }, include: { itens: true, parcelas: true } });
     if (!orc) throw new NotFoundException('Orçamento não encontrado');
 
-    await this.validarAmbienteDoCliente(dto.ambienteId, orc.clienteId);
-    await this.validarVisitaOrigem(dto.visitaOrigemId, orc.clienteId);
+    // Troca de cliente: só enquanto nada foi gerado a partir do orçamento (O.S., nota, conta a receber)
+    const trocaCliente = !!dto.clienteId && dto.clienteId !== orc.clienteId;
+    if (trocaCliente) {
+      const [lanc, notas] = await Promise.all([
+        this.prisma.lancamento.count({ where: { orcamentoId: id } }),
+        this.prisma.notaFiscalServico.count({ where: { orcamentoId: id } }),
+      ]);
+      if (orc.ordemServicoId || lanc > 0 || notas > 0)
+        throw new BadRequestException('Não dá para trocar o cliente: este orçamento já tem O.S., conta a receber ou nota fiscal. Duplique o orçamento e escolha o outro cliente.');
+      const novo = await this.prisma.cliente.findFirst({ where: { id: dto.clienteId!, deletedAt: null }, select: { id: true } });
+      if (!novo) throw new NotFoundException('Cliente não encontrado');
+    }
+    const clienteFinal = trocaCliente ? dto.clienteId! : orc.clienteId;
+    // ambiente e visita de origem pertencem ao cliente: ao trocar, saem se não vierem do novo
+    const ambienteDoPedido = dto.ambienteId !== undefined ? dto.ambienteId : (trocaCliente ? null : undefined);
+    const visitaDoPedido = dto.visitaOrigemId !== undefined ? dto.visitaOrigemId : (trocaCliente ? null : undefined);
+    await this.validarAmbienteDoCliente(ambienteDoPedido ?? undefined, clienteFinal);
+    await this.validarVisitaOrigem(visitaDoPedido, clienteFinal);
     if (dto.itens) await this.validarItensDoCadastro(dto.itens);
 
     const itensNovos = dto.itens ?? orc.itens;
@@ -366,8 +382,9 @@ export class OrcamentosService {
     await this.prisma.orcamento.update({
       where: { id },
       data: {
-        ...(dto.ambienteId !== undefined ? { ambienteId: dto.ambienteId } : {}),
-        ...(dto.visitaOrigemId !== undefined ? { visitaOrigemId: dto.visitaOrigemId } : {}),
+        ...(trocaCliente ? { clienteId: clienteFinal } : {}),
+        ...(ambienteDoPedido !== undefined ? { ambienteId: ambienteDoPedido } : {}),
+        ...(visitaDoPedido !== undefined ? { visitaOrigemId: visitaDoPedido } : {}),
         ...(dto.tipoOs ? { tipoOs: dto.tipoOs } : {}),
         ...(dto.geraOs !== undefined ? { geraOs: dto.geraOs } : {}),
         ...(dto.tipoServicoId !== undefined ? { tipoServicoId: dto.tipoServicoId } : {}),

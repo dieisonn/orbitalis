@@ -160,9 +160,10 @@ export function OrcamentoForm({
           produtoId: it.produtoId, servicoId: it.servicoId,
         })),
       }
-      // na edição o cliente não muda (a API não aceita trocar)
-      const { clienteId: _c, ...bodyEdicao } = body
+      // na edição o cliente só vai quando foi trocado (a API barra se já houver O.S., conta ou nota)
+      const { clienteId: _c, ...semCliente } = body
       void _c
+      const bodyEdicao = clienteId !== inicial?.clienteId ? { ...semCliente, clienteId } : semCliente
       const res = await fetch(editando ? `/api/orcamentos/${inicial!.id}` : '/api/orcamentos', {
         method: editando ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -191,11 +192,8 @@ export function OrcamentoForm({
           </div>
           <div>
             <label className="block text-xs font-medium text-gray-500 mb-1">Cliente *</label>
-            {editando ? (
-              <p className="px-3 py-2 text-sm bg-surface border border-border rounded-lg text-gray-700">{inicial!.cliente.nomeFantasia ?? inicial!.cliente.razaoSocial}</p>
-            ) : (
-              <ClienteSelect clientes={todosClientes} value={clienteId} required ariaLabel="Cliente" onCriar={(busca) => setNovoCliente(busca)} onChange={(id) => { setClienteId(id); setAmbienteId(''); setVisitaOrigemId('') }} />
-            )}
+            <ClienteSelect clientes={todosClientes} value={clienteId} required ariaLabel="Cliente" onCriar={(busca) => setNovoCliente(busca)} onChange={(id) => { if (id !== clienteId) { setAmbienteId(''); setVisitaOrigemId('') } setClienteId(id) }} />
+            {editando && clienteId !== inicial!.clienteId && <p className="text-[11px] text-amber-700 mt-1">Ao trocar o cliente, o ambiente e a visita de origem são limpos.</p>}
           </div>
           {novoCliente !== null && (
             <ClienteRapidoModal nomeInicial={novoCliente} comAmbiente onFechar={() => setNovoCliente(null)}
