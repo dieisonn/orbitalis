@@ -3,6 +3,7 @@ import {
   IsBoolean,
   IsDateString,
   IsEnum,
+  IsIn,
   IsOptional,
   IsString,
   MaxLength,
@@ -107,4 +108,8 @@ export class CreateOrdemServicoDto {
   @IsOptional()
   @IsString()
   observacoesGerais?: string;
+
+  @IsOptional()
+  @IsIn(['baixa', 'normal', 'alta', 'urgente'])
+  prioridade?: string;
 }

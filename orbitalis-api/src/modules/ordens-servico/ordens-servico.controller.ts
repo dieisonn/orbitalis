@@ -55,6 +55,7 @@ export class OrdensServicoController {
     @Query('dataInicio') dataInicio?: string,
     @Query('dataFim') dataFim?: string,
     @Query('atrasadas') atrasadas?: string,
+    @Query('prioridade') prioridade?: string,
     @Query('q') q?: string,
     @Query('page') page?: string,
     @Query('perPage') perPage?: string,
@@ -67,6 +68,7 @@ export class OrdensServicoController {
       dataInicio,
       dataFim,
       atrasadas: atrasadas === '1' || atrasadas === 'true',
+      prioridade,
       q,
       page: page ? parseInt(page, 10) : 1,
       perPage: perPage ? parseInt(perPage, 10) : 20,
@@ -251,6 +253,7 @@ export class OrdensServicoController {
     @Body() body: {
       dataAgendamento?: string;
       observacoesGerais?: string | null;
+      prioridade?: string;
       tecnicoId?: string | null;
       tipo?: string;
       tipoServicoId?: string | null;

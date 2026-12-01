@@ -365,6 +365,8 @@ model OrdemServico {
   observacoesTecnico    String?  @map("observacoes_tecnico") @db.Text
   observacoesTecnicoPor String?  @map("observacoes_tecnico_por") @db.VarChar(120)
   observacoesTecnicoEm  DateTime? @map("observacoes_tecnico_em")
+  // Prioridade operacional: baixa | normal | alta | urgente (só organiza a fila; não muda nenhum fluxo)
+  prioridade            String   @default("normal") @db.VarChar(10)
   dataCriacao           DateTime @default(now()) @map("data_criacao")
   empresaId             String?  @map("empresa_id") @db.Uuid
 

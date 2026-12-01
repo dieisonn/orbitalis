@@ -190,7 +190,25 @@ export class ClientesService {
       }),
       this.prisma.cliente.count({ where }),
     ]);
-    return { data, total, page, perPage };
+    return { data: await this.comSituacao(data), total, page, perPage };
+  }
+
+  /**
+   * Situação comercial de cada cliente da página: "atrasado" (conta a receber vencida e não paga),
+   * "novo" (ainda sem venda nem O.S.) ou "em_dia". Só leitura: não altera nenhum dado.
+   */
+  private async comSituacao<T extends { id: string }>(clientes: T[]): Promise<(T & { situacao: 'novo' | 'em_dia' | 'atrasado' })[]> {
+    if (!clientes.length) return [];
+    const ids = clientes.map((c) => c.id);
+    const hoje = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+    const [atrasados, comVenda, comOs] = await Promise.all([
+      this.prisma.lancamento.findMany({ where: { clienteId: { in: ids }, tipo: 'receber', status: 'aberto', vencimento: { lt: new Date(hoje) } }, select: { clienteId: true }, distinct: ['clienteId'] }),
+      this.prisma.venda.findMany({ where: { clienteId: { in: ids } }, select: { clienteId: true }, distinct: ['clienteId'] }),
+      this.prisma.ordemServico.findMany({ where: { ambiente: { clienteId: { in: ids } } }, select: { ambiente: { select: { clienteId: true } } }, take: 5000 }),
+    ]);
+    const atras = new Set(atrasados.map((l) => l.clienteId));
+    const ativos = new Set<string | null>([...comVenda.map((v) => v.clienteId), ...comOs.map((o) => o.ambiente.clienteId)]);
+    return clientes.map((c) => ({ ...c, situacao: atras.has(c.id) ? 'atrasado' : ativos.has(c.id) ? 'em_dia' : 'novo' }));
   }
 
   async findOne(id: string) {

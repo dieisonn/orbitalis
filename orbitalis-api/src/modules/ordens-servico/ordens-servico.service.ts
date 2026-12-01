@@ -35,6 +35,8 @@ function inicioHojeBR(): Date {
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
 }
 
+const PRIORIDADES_OS = ['baixa', 'normal', 'alta', 'urgente'];
+
 @Injectable()
 export class OrdensServicoService {
   constructor(
@@ -179,6 +181,7 @@ export class OrdensServicoService {
           ...(orcOrigem ? { valorMaoObra: orcOrigem.valorMaoObra, valorPecas: orcOrigem.valorPecas } : {}),
           status:            statusInicial,
           tipo:              dto.tipo ?? 'corretiva',
+          ...(dto.prioridade ? { prioridade: dto.prioridade } : {}),
           origem:            dto.origem,
           dataAgendamento:   new Date(multiDia ? diasOs![0].data : dto.dataAgendamento),
           observacoesGerais: dto.observacoesGerais,
@@ -772,6 +775,7 @@ export class OrdensServicoService {
     dataInicio?: string;
     dataFim?: string;
     atrasadas?: boolean;
+    prioridade?: string;
     q?: string;
     page?: number;
     perPage?: number;
@@ -779,7 +783,7 @@ export class OrdensServicoService {
   }) {
     const {
       status, tecnicoId, clienteId,
-      dataInicio, dataFim, atrasadas,
+      dataInicio, dataFim, atrasadas, prioridade,
       q, page = 1, perPage = 20, orderBy = 'numero_desc',
     } = filters;
 
@@ -800,6 +804,7 @@ export class OrdensServicoService {
     if (tecnicoId === 'sem') where.tecnicoId = null;
     else if (tecnicoId) where.tecnicoId = tecnicoId;
     if (clienteId) where.ambiente = { clienteId };
+    if (prioridade && PRIORIDADES_OS.includes(prioridade)) (where as any).prioridade = prioridade;
 
     // Date range (só se não for filtro "atrasadas")
     if (!atrasadas && (dataInicio || dataFim)) {
@@ -1334,6 +1339,7 @@ export class OrdensServicoService {
   async update(id: string, dto: {
     dataAgendamento?: string;
     observacoesGerais?: string | null;
+    prioridade?: string;
     tecnicoId?: string | null;
     tipo?: string;
     tipoServicoId?: string | null;
@@ -1458,6 +1464,7 @@ export class OrdensServicoService {
         ...(dto.observacoesGerais !== undefined ? { observacoesGerais: dto.observacoesGerais || null } : {}),
         ...(dto.tecnicoId !== undefined ? { tecnicoId: dto.tecnicoId || null } : {}),
         ...(dto.tipo ? { tipo: dto.tipo as any } : {}),
+        ...(dto.prioridade && PRIORIDADES_OS.includes(dto.prioridade) ? { prioridade: dto.prioridade } : {}),
         ...(dto.tipoServicoId !== undefined ? { tipoServicoId: dto.tipoServicoId || null } : {}),
         ...(dto.tipoServicoId !== undefined || dto.tiposServicoExtras !== undefined
           ? { tiposServicoExtras: this.extrasValidos(dto.tipoServicoId !== undefined ? dto.tipoServicoId : os.tipoServicoId, dto.tiposServicoExtras ?? os.tiposServicoExtras) }

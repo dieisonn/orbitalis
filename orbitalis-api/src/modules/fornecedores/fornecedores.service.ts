@@ -70,6 +70,34 @@ export class FornecedoresService {
     return f;
   }
 
+  /** Resumo do relacionamento com o fornecedor: compras, pedidos em andamento e contas a pagar. Só leitura. */
+  async painel(id: string) {
+    const fornecedor = await this.buscar(id);
+    const hoje = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+    const [notas, pedidos, abertos, pagos] = await Promise.all([
+      this.prisma.notaCompra.findMany({ where: { fornecedorId: id, situacao: 'compra_gerada' }, orderBy: { dataEmissao: 'desc' }, take: 10, select: { id: true, numero: true, dataEmissao: true, valorTotal: true } }),
+      this.prisma.pedidoCompra.findMany({ where: { fornecedorId: id }, orderBy: { criadoEm: 'desc' }, take: 10, include: { itens: true } }),
+      this.prisma.lancamento.findMany({ where: { fornecedorId: id, tipo: 'pagar', status: 'aberto' }, orderBy: { vencimento: 'asc' }, take: 50, select: { id: true, descricao: true, valor: true, vencimento: true } }),
+      this.prisma.lancamento.aggregate({ where: { fornecedorId: id, tipo: 'pagar', status: 'pago' }, _sum: { valorPago: true }, _count: true }),
+    ]);
+    const n = (v: unknown) => Number(v ?? 0);
+    const totalPedido = (p: { frete: unknown; itens: { quantidade: unknown; custoUnitario: unknown }[] }) => p.itens.reduce((t, i) => t + n(i.quantidade) * n(i.custoUnitario), 0) + n(p.frete);
+    const vencidos = abertos.filter((l) => l.vencimento.toISOString().slice(0, 10) < hoje);
+    return {
+      fornecedor,
+      totais: {
+        pagoNoTotal: n(pagos._sum.valorPago),
+        pagamentos: pagos._count,
+        emAberto: Math.round(abertos.reduce((t, l) => t + n(l.valor), 0) * 100) / 100,
+        vencido: Math.round(vencidos.reduce((t, l) => t + n(l.valor), 0) * 100) / 100,
+        pedidosEmAndamento: pedidos.filter((p) => ['cotacao', 'pedido', 'parcial'].includes(p.status)).length,
+      },
+      contasAbertas: abertos.slice(0, 10).map((l) => ({ id: l.id, descricao: l.descricao, valor: n(l.valor), vencimento: l.vencimento.toISOString().slice(0, 10), vencida: l.vencimento.toISOString().slice(0, 10) < hoje })),
+      pedidos: pedidos.map((p) => ({ id: p.id, numero: p.numero, status: p.status, total: Math.round(totalPedido(p) * 100) / 100, criadoEm: p.criadoEm })),
+      notas: notas.map((x) => ({ id: x.id, numero: x.numero, dataEmissao: x.dataEmissao, valorTotal: n(x.valorTotal) })),
+    };
+  }
+
   private documento(valor: string | undefined, tipo: 'F' | 'J'): string | null | undefined {
     if (valor === undefined) return undefined;
     try {

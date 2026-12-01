@@ -49,6 +49,11 @@ export class FornecedoresController {
     });
   }
 
+  @Get(':id/painel')
+  painel(@Param('id', ParseUUIDPipe) id: string) {
+    return this.svc.painel(id);
+  }
+
   @Get(':id')
   buscar(@Param('id', ParseUUIDPipe) id: string) {
     return this.svc.buscar(id);

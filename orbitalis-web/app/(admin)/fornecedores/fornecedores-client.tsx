@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 
 import { useState, useTransition } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -122,7 +123,7 @@ export function FornecedoresClient({ fornecedores, total, pagina, limite, q, ati
                   <tr key={f.id} className={`${f.ativo ? '' : 'opacity-60'} ${sel.marcado(f.id) ? 'bg-primary/5' : ''}`}>
                     <td className="w-10 px-4 py-3"><CheckSelecao marcado={sel.marcado(f.id)} onChange={() => sel.alternar(f.id)} rotulo={`Selecionar ${f.razaoSocial}`} /></td>
                     <td className="px-4 py-3">
-                      <p className="font-medium text-gray-900">{f.razaoSocial}{!f.ativo && <span className="ml-2 text-xs text-gray-500">(inativo)</span>}</p>
+                      <p className="font-medium text-gray-900"><Link href={`/fornecedores/${f.id}`} className="hover:text-primary hover:underline">{f.razaoSocial}</Link>{!f.ativo && <span className="ml-2 text-xs text-gray-500">(inativo)</span>}</p>
                       {f.nomeFantasia && <p className="text-xs text-gray-500">{f.nomeFantasia}</p>}
                     </td>
                     <td className="hidden md:table-cell px-4 py-3 text-gray-700">{formatarDocumento(f.cpfCnpj) || '—'}</td>

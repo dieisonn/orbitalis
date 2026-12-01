@@ -30,6 +30,11 @@ export class VendasController {
     return this.svc.criarDireta(dto, user.id);
   }
 
+  @Get('relatorio')
+  relatorio(@Query('de') de?: string, @Query('ate') ate?: string) {
+    return this.svc.relatorio(de, ate);
+  }
+
   @Get(':id')
   buscar(@Param('id', ParseUUIDPipe) id: string) {
     return this.svc.buscar(id);

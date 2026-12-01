@@ -23,6 +23,7 @@ type Cliente = {
   uf: string | null
   usuarioId: string | null
   ambientes: { id: string }[]
+  situacao?: 'novo' | 'em_dia' | 'atrasado'
 }
 
 type ApiResponse = { data: Cliente[]; total: number; page: number; perPage: number }
@@ -94,7 +95,11 @@ export default async function ClientesPage({ searchParams }: Props) {
               {clientes.map((c) => (
                 <tr key={c.id} className="hover:bg-surface transition-colors">
                   <td className="px-3 @xl:px-4 py-3 min-w-0 break-words">
-                    <p className="font-medium text-gray-900">{c.razaoSocial}</p>
+                    <p className="font-medium text-gray-900">{c.razaoSocial}
+                      {c.situacao === 'atrasado' && <span title="Tem conta a receber vencida" className="ml-2 align-middle text-[10px] font-semibold px-1.5 py-0.5 rounded border bg-red-50 text-red-700 border-red-200">Atrasado</span>}
+                      {c.situacao === 'novo' && <span title="Ainda sem venda nem O.S." className="ml-2 align-middle text-[10px] font-semibold px-1.5 py-0.5 rounded border bg-blue-50 text-blue-700 border-blue-200">Novo</span>}
+                      {c.situacao === 'em_dia' && <span title="Sem pendências financeiras" className="ml-2 align-middle text-[10px] font-semibold px-1.5 py-0.5 rounded border bg-green-50 text-green-700 border-green-200">Em dia</span>}
+                    </p>
                     {c.nomeFantasia && <p className="text-xs text-gray-400">{c.nomeFantasia}</p>}
                   </td>
                   <td className="hidden @xl:table-cell px-4 py-3 text-gray-600 font-mono text-xs">{c.documento ?? <span className="text-gray-400">sem documento</span>}</td>

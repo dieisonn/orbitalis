@@ -21,6 +21,7 @@ export async function criarOs(params: {
   horaInicio: string
   horaFim: string
   orcamentoId?: string
+  prioridade?: string
 }) {
   await api.post('/ordens-servico', {
     // sem ambiente escolhido, a API usa o ambiente padrão "Sem local definido" do cliente
@@ -28,6 +29,7 @@ export async function criarOs(params: {
     tecnicoId:         params.tecnicoId        || undefined,
     ...(params.tecnicoId && params.auxiliaresIds?.length ? { auxiliaresIds: params.auxiliaresIds } : {}),
     tipo:              params.tipo             || undefined,
+    ...(params.prioridade && params.prioridade !== 'normal' ? { prioridade: params.prioridade } : {}),
     modeloChecklistId: params.semChecklist ? undefined : params.modeloChecklistId || undefined,
     ...(params.semChecklist ? { semChecklist: true } : {}),
     tipoServicoId:     params.tipoServicoId    || undefined,

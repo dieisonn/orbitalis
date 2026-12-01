@@ -59,6 +59,41 @@ export class VendasService {
   }
 
   /** Altera o número da venda (ex.: vindo de outro sistema). Não pode repetir; a contagem passa a seguir dele. */
+  /** Relatório de vendas do período (só vendas ativas, descontadas as devoluções). Só leitura. */
+  async relatorio(de?: string, ate?: string) {
+    const fim = new Date(`${ate ?? new Date().toISOString().slice(0, 10)}T23:59:59.999Z`);
+    const ini = new Date(`${de ?? new Date(Date.now() - 90 * 86400_000).toISOString().slice(0, 10)}T00:00:00.000Z`);
+    if (Number.isNaN(ini.getTime()) || Number.isNaN(fim.getTime())) throw new BadRequestException('Período inválido');
+    const vendas = await this.prisma.venda.findMany({
+      where: { status: 'ativa', criadoEm: { gte: ini, lte: fim } },
+      select: { id: true, total: true, criadoEm: true, cliente: { select: { id: true, razaoSocial: true, nomeFantasia: true } }, devolucoes: { select: { total: true } } },
+      take: 20000,
+    });
+    const n = (v: unknown) => Number(v ?? 0);
+    const liquido = (v: (typeof vendas)[number]) => n(v.total) - v.devolucoes.reduce((t, d) => t + n(d.total), 0);
+    const porMes = new Map<string, { vendas: number; total: number }>();
+    const porCliente = new Map<string, { id: string; nome: string; vendas: number; total: number }>();
+    let total = 0;
+    let devolvido = 0;
+    for (const v of vendas) {
+      const liq = liquido(v);
+      total += liq;
+      devolvido += v.devolucoes.reduce((t, d) => t + n(d.total), 0);
+      const mes = v.criadoEm.toISOString().slice(0, 7);
+      const m = porMes.get(mes) ?? { vendas: 0, total: 0 };
+      m.vendas++; m.total += liq; porMes.set(mes, m);
+      const c = porCliente.get(v.cliente.id) ?? { id: v.cliente.id, nome: v.cliente.nomeFantasia ?? v.cliente.razaoSocial, vendas: 0, total: 0 };
+      c.vendas++; c.total += liq; porCliente.set(v.cliente.id, c);
+    }
+    const r2 = (x: number) => Math.round(x * 100) / 100;
+    return {
+      de: ini.toISOString().slice(0, 10), ate: fim.toISOString().slice(0, 10),
+      quantidade: vendas.length, total: r2(total), devolvido: r2(devolvido), ticketMedio: vendas.length ? r2(total / vendas.length) : 0,
+      porMes: [...porMes.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([mes, x]) => ({ mes, vendas: x.vendas, total: r2(x.total) })),
+      topClientes: [...porCliente.values()].sort((a, b) => b.total - a.total).slice(0, 10).map((c) => ({ ...c, total: r2(c.total) })),
+    };
+  }
+
   async alterarNumero(id: string, numero: number) {
     const v = await this.prisma.venda.findUnique({ where: { id }, select: { id: true } });
     if (!v) throw new NotFoundException('Venda não encontrada');

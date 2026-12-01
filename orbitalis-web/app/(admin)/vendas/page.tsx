@@ -35,7 +35,7 @@ export default async function VendasPage({ searchParams }: { searchParams: Promi
           <h1 className="text-xl font-semibold text-gray-900">Vendas</h1>
           <p className="text-sm text-gray-500 mt-0.5">Cada orçamento aprovado vira uma venda. É dela que saem a nota fiscal e as contas a receber.</p>
         </div>
-        <Link href="/vendas/nova" className="inline-flex items-center gap-2 px-4 py-2 bg-action text-white text-sm font-medium rounded-lg hover:bg-action/90">+ Nova venda</Link>
+        <div className="flex gap-2"><Link href="/vendas/relatorio" className="inline-flex items-center px-4 py-2 border border-border text-sm font-medium text-gray-600 rounded-lg hover:bg-surface">Relatório</Link><Link href="/vendas/nova" className="inline-flex items-center gap-2 px-4 py-2 bg-action text-white text-sm font-medium rounded-lg hover:bg-action/90">+ Nova venda</Link></div>
       </div>
 
       <form className="flex flex-wrap items-center gap-2">

@@ -111,6 +111,12 @@ export default async function OrdensServicoPage({ searchParams }: Props) {
         <div className="flex flex-wrap items-center gap-2">
           <a href="/ordens-servico/configuracoes" title="Configurações de O.S." aria-label="Configurações de ordens de serviço" className="p-2 text-gray-500 hover:text-primary hover:bg-white rounded-lg border border-transparent hover:border-border"><Settings size={17} /></a>
           <a
+            href="/ordens-servico/prazos"
+            className="inline-flex items-center gap-2 px-4 py-2 border border-border text-sm font-semibold text-gray-600 rounded-lg hover:bg-surface transition-colors"
+          >
+            Prazos e prioridade
+          </a>
+          <a
             href="/ordens-servico/dia"
             className="inline-flex items-center gap-2 px-4 py-2 border border-border text-sm font-semibold text-gray-600 rounded-lg hover:bg-surface transition-colors"
           >

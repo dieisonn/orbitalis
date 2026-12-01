@@ -13,6 +13,7 @@ import { excluirOsLote, unirOsLote } from './excluir-os-action'
 import { Trash2, X, Loader2, Layers } from 'lucide-react'
 import { ThOrdenavel, useOrdemUrl } from '@/components/ui/th-ordenavel'
 import type { Ordem } from '@/lib/ordenacao'
+import { corPrioridade, rotuloPrioridade } from '@/lib/prioridade-os'
 
 type OrdemServico = {
   id: string
@@ -21,6 +22,7 @@ type OrdemServico = {
   origem: string
   dataAgendamento: string
   observacoesGerais: string | null
+  prioridade?: string
   horaInicio: string | null
   dias?: { data: string; horaInicio: string | null; horaFim: string | null }[]
   horaFim: string | null
@@ -181,6 +183,7 @@ export function OsTable({ ordens, tecnicos, currentPage, total, perPage }: Props
                       )}
                       {os.tipoServico?.sigla ?? 'OS'}-{numero}
                     </a>
+                    {(os.prioridade === 'urgente' || os.prioridade === 'alta') && <span className={`ml-1.5 align-middle text-[10px] font-semibold px-1.5 py-0.5 rounded border ${corPrioridade(os.prioridade)}`}>{rotuloPrioridade(os.prioridade)}</span>}
                     {!!os.tiposServicoExtrasInfo?.length && (
                       <div className="flex flex-wrap gap-1 mt-0.5">
                         {os.tiposServicoExtrasInfo.map((t) => (

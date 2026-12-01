@@ -110,6 +110,7 @@ export function NovaOsForm({
           horaFim,
           dias,
           orcamentoId: orcamento?.id,
+          prioridade: (fd.get('prioridade') as string) || 'normal',
         })
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Erro ao criar O.S.'
@@ -261,6 +262,14 @@ export function NovaOsForm({
 
       {/* Data e horários */}
       <HorarioOs dataInicial={hoje} />
+
+      {/* Prioridade */}
+      <div>
+        <label htmlFor="prioridade" className="block text-sm font-medium text-gray-700 mb-1">Prioridade</label>
+        <select id="prioridade" name="prioridade" defaultValue="normal" className="w-full px-4 py-2.5 border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 bg-white">
+          <option value="urgente">Urgente</option><option value="alta">Alta</option><option value="normal">Normal</option><option value="baixa">Baixa</option>
+        </select>
+      </div>
 
       {/* Observações */}
       <div>
