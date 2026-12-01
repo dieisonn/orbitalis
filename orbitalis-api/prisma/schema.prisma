@@ -784,6 +784,10 @@ model Produto {
   categoria           String?  @db.VarChar(80)
   unidade             String   @default("un") @db.VarChar(20)
   ncm                 String?  @db.VarChar(10)
+  // Tributação própria (vazio = padrão da empresa em Configurações → Fiscal)
+  cfop                String?  @db.VarChar(4)
+  tribIcms            String?  @map("trib_icms") @db.VarChar(3)
+  icmsAliquota        Decimal? @map("icms_aliquota") @db.Decimal(5, 2)
   precoCusto          Decimal  @default(0) @map("preco_custo") @db.Decimal(12, 2)
   precoVenda          Decimal  @default(0) @map("preco_venda") @db.Decimal(12, 2)
   // Se desmarcado (ex.: item sob encomenda), não há saldo nem bloqueio de saída
@@ -1295,6 +1299,25 @@ model ConfiguracaoFiscal {
   nfeUltNsu       String    @default("000000000000000") @map("nfe_ult_nsu") @db.VarChar(15)
   nfeBloqueadoAte DateTime? @map("nfe_bloqueado_ate")
   nfeSincronizadoEm DateTime? @map("nfe_sincronizado_em")
+  // Emissão de NF-e (55) e NFC-e (65): endereço do emitente, séries, CSC e tributação padrão (cada empresa configura a sua)
+  inscricaoEstadual String? @map("inscricao_estadual") @db.VarChar(14)
+  endLogradouro     String? @map("end_logradouro") @db.VarChar(120)
+  endNumero         String? @map("end_numero") @db.VarChar(20)
+  endComplemento    String? @map("end_complemento") @db.VarChar(60)
+  endBairro         String? @map("end_bairro") @db.VarChar(80)
+  endCep            String? @map("end_cep") @db.VarChar(8)
+  endFone           String? @map("end_fone") @db.VarChar(14)
+  serieNfe          Int     @default(1) @map("serie_nfe")
+  serieNfce         Int     @default(1) @map("serie_nfce")
+  // Código de Segurança do Contribuinte (NFC-e): id + segredo (cifrado, nunca sai pela API)
+  cscId             String? @map("csc_id") @db.VarChar(6)
+  cscToken          String? @map("csc_token") @db.Text
+  cfopPadrao        String  @default("5102") @map("cfop_padrao") @db.VarChar(4)
+  // CSOSN (Simples) ou CST (regime normal) padrão do ICMS
+  tribIcmsPadrao    String  @default("102") @map("trib_icms_padrao") @db.VarChar(3)
+  icmsAliquotaPadrao Decimal @default(0) @map("icms_aliquota_padrao") @db.Decimal(5, 2)
+  cstPisPadrao      String  @default("49") @map("cst_pis_padrao") @db.VarChar(2)
+  cstCofinsPadrao   String  @default("49") @map("cst_cofins_padrao") @db.VarChar(2)
   certTitular      String?   @map("cert_titular") @db.VarChar(255)
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
@@ -1450,4 +1473,44 @@ model VinculoProdutoFornecedor {
 
   @@unique([empresaId, cnpj, codigo])
   @@map("vinculos_produto_fornecedor")
+}
+
+// ─────────────────────────────────────────
+// NF-e (55) e NFC-e (65) emitidas direto na SEFAZ
+// ─────────────────────────────────────────
+model NotaFiscalProduto {
+  id        String  @id @default(uuid()) @db.Uuid
+  empresaId String? @map("empresa_id") @db.Uuid
+  numero    Int     @default(autoincrement())
+  // '55' NF-e · '65' NFC-e
+  modelo    String  @db.VarChar(2)
+  // pendente (enviando) | desconhecido (resposta perdida: conferir na SEFAZ) | autorizada | rejeitada | cancelada
+  status    String  @default("pendente") @db.VarChar(12)
+  ambiente  String  @db.VarChar(10)
+  serie     Int
+  nNF       Int     @map("n_nf")
+  chave     String  @default("") @db.VarChar(44)
+  protocolo String? @db.VarChar(20)
+  cStat     String? @map("c_stat") @db.VarChar(5)
+  motivo    String? @db.VarChar(500)
+  clienteId   String? @map("cliente_id") @db.Uuid
+  vendaId     String? @map("venda_id") @db.Uuid
+  valorTotal  Decimal @default(0) @map("valor_total") @db.Decimal(14, 2)
+  emitidaEm   DateTime @default(now()) @map("emitida_em")
+  // Dados que originaram a nota (itens, destinatário, pagamentos) para reenviar sem digitar tudo de novo
+  dados       Json
+  qrCode      String? @map("qr_code") @db.Text
+  xmlAssinado String? @map("xml_assinado") @db.Text
+  xmlAutorizado String? @map("xml_autorizado") @db.Text
+  canceladaEm DateTime? @map("cancelada_em")
+  protocoloCancelamento String? @map("protocolo_cancelamento") @db.VarChar(20)
+  criadoPorId String? @map("criado_por_id") @db.Uuid
+  criadoEm    DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  @@unique([empresaId, numero])
+  @@unique([empresaId, ambiente, modelo, serie, nNF])
+  @@index([empresaId, criadoEm])
+  @@index([vendaId])
+  @@map("notas_fiscais_produto")
 }
