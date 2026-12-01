@@ -9,7 +9,7 @@ const atualizar = () => { revalidatePath('/financeiro', 'layout') }
 
 export type DadosLancamento = {
   tipo: 'receber' | 'pagar'; descricao: string; valor: number; vencimento: string
-  categoriaId?: string; centroCustoId?: string; formaPagamento?: string; clienteId?: string; fornecedorId?: string; contaId?: string; documento?: string; observacoes?: string
+  categoriaId?: string; centroCustoId?: string; filialId?: string; formaPagamento?: string; clienteId?: string; fornecedorId?: string; contaId?: string; documento?: string; observacoes?: string
   parcelas?: number; intervalo?: 'mensal' | 'quinzenal' | 'semanal'
   baixa?: { pagoEm: string; contaId?: string; formaPagamento?: string }
 }

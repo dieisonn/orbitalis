@@ -58,8 +58,8 @@ export class FinanceiroController {
   @Delete('transferencias/:id') excluirTransferencia(@Param('id', ParseUUIDPipe) id: string) { return this.svc.excluirTransferencia(id); }
 
   @Get('dre')
-  dre(@Query('de') de: string, @Query('ate') ate: string, @Query('regime') regime?: string, @Query('centroCustoId') centroCustoId?: string) {
-    return this.svc.dre(de, ate, regime === 'competencia' ? 'competencia' : 'caixa', centroCustoId || undefined);
+  dre(@Query('de') de: string, @Query('ate') ate: string, @Query('regime') regime?: string, @Query('centroCustoId') centroCustoId?: string, @Query('filialId') filialId?: string) {
+    return this.svc.dre(de, ate, regime === 'competencia' ? 'competencia' : 'caixa', centroCustoId || undefined, filialId || undefined);
   }
 
   @Get('lancamentos/resumo')
@@ -69,11 +69,11 @@ export class FinanceiroController {
   @Get('lancamentos')
   listar(
     @Query('tipo') tipo?: string, @Query('status') status?: string, @Query('q') q?: string, @Query('de') de?: string, @Query('ate') ate?: string,
-    @Query('contaId') contaId?: string, @Query('categoriaId') categoriaId?: string, @Query('centroCustoId') centroCustoId?: string, @Query('formaPagamento') formaPagamento?: string, @Query('clienteId') clienteId?: string,
+    @Query('contaId') contaId?: string, @Query('categoriaId') categoriaId?: string, @Query('centroCustoId') centroCustoId?: string, @Query('filialId') filialId?: string, @Query('formaPagamento') formaPagamento?: string, @Query('clienteId') clienteId?: string,
     @Query('fornecedorId') fornecedorId?: string, @Query('orcamentoId') orcamentoId?: string,
     @Query('pagina') pagina?: string, @Query('limite') limite?: string, @Query('ordem') ordem?: string, @Query('dir') dir?: string,
   ) {
-    return this.svc.listar({ tipo, status, q, de, ate, contaId, categoriaId, centroCustoId, formaPagamento, clienteId, fornecedorId, orcamentoId, pagina: Number(pagina) || 1, limite: Number(limite) || 50, ordem, dir });
+    return this.svc.listar({ tipo, status, q, de, ate, contaId, categoriaId, centroCustoId, filialId, formaPagamento, clienteId, fornecedorId, orcamentoId, pagina: Number(pagina) || 1, limite: Number(limite) || 50, ordem, dir });
   }
 
   @Post('lancamentos')

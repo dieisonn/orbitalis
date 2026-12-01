@@ -61,6 +61,7 @@ const NAV_GROUPS: { id: string; label: string | null; aberto?: boolean; items: N
     items: [
       { href: '/clientes',      label: 'Clientes',         icon: Users },
       { href: '/orcamentos',    label: 'Orçamentos',       icon: ReceiptText, config: '/orcamentos/configuracoes' },
+      { href: '/locacoes', label: 'Locações', icon: Truck },
       { href: '/vendas',        label: 'Vendas',           icon: ShoppingBag },
       { href: '/contratos',     label: 'Contratos',        icon: FileText },
       { href: '/funil-visitas', label: 'Funil de visitas', icon: Filter },

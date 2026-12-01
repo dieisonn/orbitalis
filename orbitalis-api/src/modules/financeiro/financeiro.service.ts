@@ -28,7 +28,7 @@ const INCLUDE_LANC = {
 } as const;
 
 type FiltroLancamentos = {
-  tipo?: string; status?: string; q?: string; de?: string; ate?: string; contaId?: string; categoriaId?: string; centroCustoId?: string; formaPagamento?: string
+  tipo?: string; status?: string; q?: string; de?: string; ate?: string; contaId?: string; categoriaId?: string; centroCustoId?: string; filialId?: string; formaPagamento?: string
   clienteId?: string; fornecedorId?: string; orcamentoId?: string; pagina?: number; limite?: number; ordem?: string; dir?: string
 };
 
@@ -162,6 +162,7 @@ export class FinanceiroService {
     if (f.contaId) and.push({ contaId: f.contaId });
     if (f.categoriaId) and.push({ categoriaId: f.categoriaId });
     if (f.centroCustoId) and.push({ centroCustoId: f.centroCustoId });
+    if (f.filialId) and.push({ filialId: f.filialId });
     if (f.formaPagamento) and.push({ formaPagamento: f.formaPagamento });
     if (f.clienteId) and.push({ clienteId: f.clienteId });
     if (f.fornecedorId) and.push({ fornecedorId: f.fornecedorId });
@@ -218,7 +219,7 @@ export class FinanceiroService {
             tipo: dto.tipo, descricao: n > 1 ? `${dto.descricao.trim()} (${i + 1}/${n})` : dto.descricao.trim(),
             valor: valores[i], vencimento: diaUtc(datas[i]), documento: dto.documento || null, observacoes: dto.observacoes || null,
             categoriaId: dto.categoriaId ?? null, clienteId: dto.clienteId ?? null, fornecedorId: dto.fornecedorId ?? null,
-            contaId: dto.contaId ?? null, formaPagamento: dto.formaPagamento ?? dto.baixa?.formaPagamento ?? null, centroCustoId: dto.centroCustoId ?? null, grupoId, parcela: n > 1 ? i + 1 : null, totalParcelas: n > 1 ? n : null, criadoPorId: usuarioId,
+            contaId: dto.contaId ?? null, formaPagamento: dto.formaPagamento ?? dto.baixa?.formaPagamento ?? null, centroCustoId: dto.centroCustoId ?? null, filialId: dto.filialId ?? null, grupoId, parcela: n > 1 ? i + 1 : null, totalParcelas: n > 1 ? n : null, criadoPorId: usuarioId,
             ...(dto.baixa ? { status: 'pago', pagoEm: diaUtc(dto.baixa.pagoEm ?? hojeBR()), valorPago: dto.baixa.valorPago ?? valores[i], contaId: contaBaixa } : {}),
           },
           include: INCLUDE_LANC,
@@ -249,6 +250,7 @@ export class FinanceiroService {
         ...(dto.contaId !== undefined ? { contaId: dto.contaId } : {}),
         ...(dto.formaPagamento !== undefined ? { formaPagamento: dto.formaPagamento } : {}),
         ...(dto.centroCustoId !== undefined ? { centroCustoId: dto.centroCustoId } : {}),
+        ...(dto.filialId !== undefined ? { filialId: dto.filialId } : {}),
         ...(dto.documento !== undefined ? { documento: dto.documento || null } : {}),
         ...(dto.observacoes !== undefined ? { observacoes: dto.observacoes || null } : {}),
       },
@@ -361,12 +363,13 @@ export class FinanceiroService {
    * Demonstrativo de resultado. regime 'caixa' = pelo pagamento (lançamentos baixados);
    * 'competencia' = pelo vencimento (tudo que não foi cancelado). Transferências entre contas não entram.
    */
-  async dre(de: string, ate: string, regime: 'caixa' | 'competencia' = 'caixa', centroCustoId?: string) {
+  async dre(de: string, ate: string, regime: 'caixa' | 'competencia' = 'caixa', centroCustoId?: string, filialId?: string) {
     if (!de || !ate || de > ate) throw new BadRequestException('Período inválido');
     const faixa = { gte: diaUtc(de), lte: diaUtc(ate) };
     const where: Prisma.LancamentoWhereInput = {
       ...(regime === 'caixa' ? { status: 'pago', pagoEm: faixa } : { status: { not: 'cancelado' }, vencimento: faixa }),
       ...(centroCustoId ? { centroCustoId } : {}),
+      ...(filialId ? { filialId } : {}),
     };
     const [rows, cats] = await Promise.all([
       this.prisma.lancamento.groupBy({ by: ['tipo', 'categoriaId'], where, _sum: { valor: true, valorPago: true } }),

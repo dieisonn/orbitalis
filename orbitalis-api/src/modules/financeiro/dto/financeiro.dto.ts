@@ -26,6 +26,7 @@ export class CreateLancamentoDto {
   @IsOptional() @Transform(vazioParaNull) @IsUUID() contaId?: string | null;
   @IsOptional() @Transform(vazioParaNull) @IsIn(FORMAS_PAGAMENTO as unknown as string[]) formaPagamento?: string | null;
   @IsOptional() @Transform(vazioParaNull) @IsUUID() centroCustoId?: string | null;
+  @IsOptional() @Transform(vazioParaNull) @IsUUID() filialId?: string | null;
   @IsOptional() @IsString() @MaxLength(60) documento?: string;
   @IsOptional() @IsString() @MaxLength(2000) observacoes?: string;
   /** Parcelamento: divide o valor total em N lançamentos */
@@ -45,6 +46,7 @@ export class UpdateLancamentoDto {
   @IsOptional() @Transform(vazioParaNull) @IsUUID() contaId?: string | null;
   @IsOptional() @Transform(vazioParaNull) @IsIn(FORMAS_PAGAMENTO as unknown as string[]) formaPagamento?: string | null;
   @IsOptional() @Transform(vazioParaNull) @IsUUID() centroCustoId?: string | null;
+  @IsOptional() @Transform(vazioParaNull) @IsUUID() filialId?: string | null;
   @IsOptional() @IsString() @MaxLength(60) documento?: string;
   @IsOptional() @IsString() @MaxLength(2000) observacoes?: string;
 }

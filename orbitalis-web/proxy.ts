@@ -11,7 +11,7 @@ const ADMIN_ONLY = [
   '/dashboard', '/clientes', '/ambientes', '/equipamentos', '/ordens-servico', '/planos-manutencao',
   '/usuarios', '/checklists', '/alertas', '/orcamentos', '/contratos', '/equipe', '/financeiro',
   '/relatorios', '/funil-visitas', '/capacidade', '/servicos', '/tecnicos', '/configuracoes', '/agenda', '/auditoria',
-  '/vendas', '/notas-compra', '/produtos', '/estoque', '/fornecedores', '/catalogo-servicos', '/pedidos-compra', '/transportadoras',
+  '/vendas', '/notas-compra', '/produtos', '/estoque', '/fornecedores', '/catalogo-servicos', '/pedidos-compra', '/transportadoras', '/locacoes',
 ]
 const CLIENT_ONLY = ['/meus-ambientes', '/abrir-chamado', '/historico', '/meu-painel', '/meus-orcamentos']
 const TECNICO_ONLY = ['/minhas-os', '/minha-agenda', '/avisos']

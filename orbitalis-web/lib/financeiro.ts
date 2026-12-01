@@ -8,7 +8,7 @@ export type Lancamento = {
   status: 'aberto' | 'pago' | 'cancelado'; situacao: SituacaoLanc; pagoEm: string | null; valorPago: number | null
   documento: string | null; observacoes: string | null; grupoId: string | null; parcela: number | null; totalParcelas: number | null
   conta: { id: string; nome: string } | null; categoria: { id: string; nome: string } | null
-  formaPagamento?: string | null; centroCusto?: { id: string; nome: string } | null
+  formaPagamento?: string | null; centroCusto?: { id: string; nome: string } | null; filialId?: string | null
   cliente: { id: string; razaoSocial: string; nomeFantasia: string | null } | null
   fornecedor: { id: string; razaoSocial: string; nomeFantasia: string | null } | null
   orcamento: { id: string; numero: number; titulo: string } | null
@@ -16,6 +16,7 @@ export type Lancamento = {
 
 export type Conta = { id: string; nome: string; tipo: string; saldoInicial: number; saldoAtual: number; ativa: boolean }
 export type Categoria = { id: string; nome: string; tipo: 'receita' | 'despesa'; ativa: boolean; parentId?: string | null; grupoDre?: string | null }
+export type Filial = { id: string; nome: string; cnpj: string | null; cidade: string | null; uf: string | null; ativo: boolean }
 export type CentroCusto = { id: string; nome: string; ativo: boolean }
 export type Transferencia = { id: string; valor: number; data: string; descricao: string | null; origem: { id: string; nome: string }; destino: { id: string; nome: string } }
 export type ResumoLista = { aberto: Soma; vencido: Soma; proximos7: Soma; pagoMes: Soma }

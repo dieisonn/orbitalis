@@ -16,6 +16,7 @@ export const NUMERACOES = [
   { nome: 'lancamento', rotulo: 'Lançamentos financeiros' },
   { nome: 'devolucao', rotulo: 'Devoluções de venda' },
   { nome: 'pedido_compra', rotulo: 'Pedidos de compra' },
+  { nome: 'locacao', rotulo: 'Locações' },
 ];
 
 const DEFAULT_ID = '00000000-0000-0000-0000-000000000001';

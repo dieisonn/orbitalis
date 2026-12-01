@@ -190,6 +190,7 @@ model Cliente {
   @@index([empresaId])
   @@map("clientes")
   lancamentos Lancamento[]
+  locacoes Locacao[]
 }
 
 // ─────────────────────────────────────────
@@ -1259,6 +1260,10 @@ model Lancamento {
   centroCustoId  String?  @map("centro_custo_id") @db.Uuid
   // conta fixa (Recorrencia) que gerou este lançamento; sem relation para não acoplar
   recorrenciaId  String?  @map("recorrencia_id") @db.Uuid
+  // unidade (filial) a que o lançamento pertence; só para filtrar relatórios
+  filialId       String?  @map("filial_id") @db.Uuid
+  // locação que originou esta conta a receber (referência, sem relation)
+  locacaoId      String?  @map("locacao_id") @db.Uuid
 
   centroCusto CentroCusto?         @relation(fields: [centroCustoId], references: [id], onDelete: SetNull)
   conta      ContaFinanceira?     @relation(fields: [contaId], references: [id], onDelete: SetNull)
@@ -1275,6 +1280,7 @@ model Lancamento {
   @@index([orcamentoId])
   @@index([grupoId])
   @@index([recorrenciaId])
+  @@index([filialId])
   @@map("lancamentos_financeiros")
 }
 
@@ -1695,4 +1701,43 @@ model Recorrencia {
 
   @@index([empresaId])
   @@map("recorrencias")
+}
+
+// Unidade/filial: cadastro leve para filtrar o financeiro. Não separa dados entre unidades.
+model Filial {
+  id        String   @id @default(uuid()) @db.Uuid
+  empresaId String?  @map("empresa_id") @db.Uuid
+  nome      String   @db.VarChar(120)
+  cnpj      String?  @db.VarChar(14)
+  cidade    String?  @db.VarChar(80)
+  uf        String?  @db.VarChar(2)
+  ativo     Boolean  @default(true)
+  criadoEm  DateTime @default(now()) @map("criado_em")
+
+  @@index([empresaId])
+  @@map("filiais")
+}
+
+// Locação de equipamento/bem a um cliente (período, valor e devolução). Não mexe no estoque.
+model Locacao {
+  id              String    @id @default(uuid()) @db.Uuid
+  empresaId       String?   @map("empresa_id") @db.Uuid
+  numero          Int       @default(autoincrement())
+  clienteId       String    @map("cliente_id") @db.Uuid
+  descricao       String    @db.VarChar(255)
+  // 'ativa' | 'devolvida' | 'cancelada'
+  status          String    @default("ativa") @db.VarChar(10)
+  dataInicio      DateTime  @map("data_inicio") @db.Date
+  dataPrevistaFim DateTime? @map("data_prevista_fim") @db.Date
+  dataDevolucao   DateTime? @map("data_devolucao") @db.Date
+  valor           Decimal   @db.Decimal(14, 2)
+  observacoes     String?   @db.Text
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+  atualizadoEm    DateTime  @updatedAt @map("atualizado_em")
+
+  cliente Cliente @relation(fields: [clienteId], references: [id])
+
+  @@unique([empresaId, numero])
+  @@index([empresaId, status])
+  @@map("locacoes")
 }

@@ -7,6 +7,7 @@ const ABAS = [
   { href: '/financeiro/receber', rotulo: 'A receber' },
   { href: '/financeiro/pagar', rotulo: 'A pagar' },
   { href: '/financeiro/fixas', rotulo: 'Contas fixas' },
+  { href: '/financeiro/filiais', rotulo: 'Filiais' },
   { href: '/financeiro/dre', rotulo: 'Resultado (DRE)' },
   { href: '/financeiro/notas', rotulo: 'Notas fiscais' },
   { href: '/financeiro/contas', rotulo: 'Contas e categorias' },
