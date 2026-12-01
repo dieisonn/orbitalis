@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import { api } from '@/lib/api'
-import { ShoppingBag } from 'lucide-react'
+import { Hash, ShoppingBag } from 'lucide-react'
+import { ConfigSecao } from '@/components/ui/config-secao'
+import { NumeracaoLinhas, type Numeracao } from '../configuracoes/numeracao-card'
 
 type Venda = {
   id: string; numero: number; status: 'ativa' | 'cancelada'; titulo: string; total: number; criadoEm: string
@@ -18,7 +20,10 @@ export default async function VendasPage({ searchParams }: { searchParams: Promi
   const qs = new URLSearchParams()
   if (q) qs.set('q', q)
   if (status) qs.set('status', status)
-  const vendas = await api.get<Venda[]>(`/vendas?${qs}`).catch(() => [] as Venda[])
+  const [vendas, numeracoes] = await Promise.all([
+    api.get<Venda[]>(`/vendas?${qs}`).catch(() => [] as Venda[]),
+    api.get<Numeracao[]>('/configuracao/numeracao').catch(() => [] as Numeracao[]),
+  ])
   const aba = (v: string, rotulo: string, atual: boolean) => (
     <Link href={`/vendas?status=${v}${q ? `&q=${encodeURIComponent(q)}` : ''}`} className={`px-3 py-1.5 text-sm rounded-lg border ${atual ? 'bg-primary text-white border-primary' : 'border-border text-gray-600 hover:bg-white'}`}>{rotulo}</Link>
   )
@@ -53,6 +58,7 @@ export default async function VendasPage({ searchParams }: { searchParams: Promi
                 <th className="px-4 py-2.5 text-left font-medium">Data</th>
                 <th className="px-4 py-2.5 text-right font-medium">Total</th>
                 <th className="px-4 py-2.5 text-left font-medium">Notas</th>
+                <th className="px-4 py-2.5 text-right font-medium">Ação</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -73,12 +79,26 @@ export default async function VendasPage({ searchParams }: { searchParams: Promi
                         ? <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-50 text-amber-800">Sem nota</span>
                         : <span className="text-[11px] px-2 py-0.5 rounded-full bg-green-50 text-green-700">{v.notasAutorizadas} emitida{v.notasAutorizadas === 1 ? '' : 's'}</span>}
                   </td>
+                  <td className="px-4 py-3 text-right whitespace-nowrap">
+                    {v.status === 'ativa'
+                      ? <Link href={`/vendas/${v.id}`} className="inline-flex px-3 py-1.5 text-xs font-semibold rounded-lg bg-action text-white hover:bg-action/90">Emitir nota</Link>
+                      : <span className="text-xs text-gray-400">—</span>}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
+
+      <details className="group">
+        <summary className="cursor-pointer text-sm text-gray-600 hover:text-gray-900 inline-flex items-center gap-1.5"><Hash size={14} aria-hidden />Numeração das vendas</summary>
+        <div className="mt-3">
+          <ConfigSecao icone={<Hash size={16} />} titulo="Numeração" descricao="Vindo de outro sistema? Defina o número da próxima venda. Para mudar o número de uma venda já criada, abra a venda e clique no lápis ao lado do número.">
+            <NumeracaoLinhas numeracoes={numeracoes.filter((n) => n.nome === 'venda')} />
+          </ConfigSecao>
+        </div>
+      </details>
     </div>
   )
 }

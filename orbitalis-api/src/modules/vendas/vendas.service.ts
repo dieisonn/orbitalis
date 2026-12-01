@@ -1,4 +1,6 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { getTenantId } from '../../common/tenant.context';
 import { PrismaService } from '../../prisma/prisma.service';
 
 @Injectable()
@@ -52,5 +54,21 @@ export class VendasService {
     });
     if (!v) throw new NotFoundException('Venda não encontrada');
     return { ...v, total: Number(v.total) };
+  }
+
+  /** Altera o número da venda (ex.: vindo de outro sistema). Não pode repetir; a contagem passa a seguir dele. */
+  async alterarNumero(id: string, numero: number) {
+    const v = await this.prisma.venda.findUnique({ where: { id }, select: { id: true } });
+    if (!v) throw new NotFoundException('Venda não encontrada');
+    const dup = await this.prisma.venda.findFirst({ where: { numero, NOT: { id } }, select: { id: true } });
+    if (dup) throw new ConflictException(`Já existe a venda nº ${numero}`);
+    const empresaId = getTenantId();
+    if (!empresaId) throw new BadRequestException('Empresa não identificada');
+    await this.prisma.venda.update({ where: { id }, data: { numero } });
+    // o próximo número nunca pode cair em um já usado
+    await this.prisma.$executeRaw(Prisma.sql`
+      INSERT INTO contadores_empresa (empresa_id, nome, valor) VALUES (${empresaId}::uuid, 'venda', ${numero})
+      ON CONFLICT (empresa_id, nome) DO UPDATE SET valor = GREATEST(contadores_empresa.valor, ${numero})`);
+    return this.buscar(id);
   }
 }

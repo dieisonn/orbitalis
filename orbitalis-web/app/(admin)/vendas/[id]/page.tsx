@@ -4,6 +4,7 @@ import { api } from '@/lib/api'
 import { NfsePanel } from '@/app/(admin)/orcamentos/[id]/nfse-panel'
 import { ReceberPanel } from '@/app/(admin)/orcamentos/[id]/receber-panel'
 import { NotasProdutoPanel } from './notas-produto-panel'
+import { NumeroVenda } from './numero-venda'
 import type { ConfigNfe, NotaProduto } from '@/lib/nfe'
 import type { NotaFiscal, SugestaoNota } from '@/lib/nfse'
 import type { OrcamentoCompleto } from '@/lib/orcamento'
@@ -47,7 +48,7 @@ export default async function VendaPage({ params }: { params: Promise<{ id: stri
       <div>
         <Link href="/vendas" className="text-sm text-gray-500 hover:text-primary">← Vendas</Link>
         <div className="flex items-center gap-2 mt-2">
-          <span className="text-xs font-mono text-gray-500">#{String(venda.numero).padStart(4, '0')}</span>
+          <NumeroVenda id={venda.id} numero={venda.numero} />
           <span className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium ${ativa ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>{ativa ? 'Ativa' : 'Cancelada'}</span>
         </div>
         <h1 className="text-xl font-bold text-gray-900 mt-1">{venda.titulo}</h1>
@@ -67,14 +68,14 @@ export default async function VendaPage({ params }: { params: Promise<{ id: stri
         <div className="bg-white border border-border rounded-lg px-5 py-4">
           <p className="text-sm font-semibold text-gray-900">Nota fiscal</p>
           <div className="flex flex-wrap gap-2 mt-2" role="list" aria-label="Tipo de nota">
-            <span role="listitem" className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-primary text-white">NFS-e · serviços</span>
-            <span role="listitem" className="px-3 py-1.5 text-xs rounded-lg border border-border text-gray-600">NF-e · produtos</span>
-            <span role="listitem" className="px-3 py-1.5 text-xs rounded-lg border border-border text-gray-600">NFC-e · consumidor</span>
+            <a role="listitem" href="#nfse" className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-primary text-white hover:bg-primary/90">Emitir NFS-e · serviços</a>
+            <Link role="listitem" href={`/vendas/${id}/emitir?modelo=55`} className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-border text-gray-700 hover:bg-gray-50">Emitir NF-e · produtos</Link>
+            <Link role="listitem" href={`/vendas/${id}/emitir?modelo=65`} className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-border text-gray-700 hover:bg-gray-50">Emitir NFC-e · consumidor</Link>
           </div>
         </div>
       )}
 
-      {nfse && orcId && <NfsePanel orcamentoId={orcId} clienteNome={nfse.sugestao.tomador.nome} sugestao={nfse.sugestao} notas={nfse.notas} />}
+      {nfse && orcId && <div id="nfse" className="scroll-mt-4"><NfsePanel orcamentoId={orcId} clienteNome={nfse.sugestao.tomador.nome} sugestao={nfse.sugestao} notas={nfse.notas} /></div>}
       {prod && <NotasProdutoPanel vendaId={id} notas={prod.notas} pronta={prod.cfg.pronta} pendencias={prod.cfg.pendencias} />}
       {receber && orcId && <ReceberPanel orcamentoId={orcId} lancamentos={receber.itens} />}
 

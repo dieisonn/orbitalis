@@ -62,7 +62,17 @@ export async function salvarThresholdsConfiabilidade(
 export async function definirNumeracao(nome: string, proximo: number) {
   try {
     await api.put('/configuracao/numeracao', { nome, proximo })
-    for (const r of ['/configuracoes', '/orcamentos/configuracoes', '/ordens-servico/configuracoes']) revalidatePath(r)
+    for (const r of ['/configuracoes', '/orcamentos/configuracoes', '/ordens-servico/configuracoes', '/vendas']) revalidatePath(r)
+    return { ok: true as const }
+  } catch (err) {
+    return { ok: false as const, error: err instanceof Error ? err.message : 'Erro ao salvar' }
+  }
+}
+
+export async function alterarNumeroVenda(id: string, numero: number) {
+  try {
+    await api.patch(`/vendas/${id}/numero`, { numero })
+    for (const r of ['/vendas', `/vendas/${id}`, '/configuracoes']) revalidatePath(r)
     return { ok: true as const }
   } catch (err) {
     return { ok: false as const, error: err instanceof Error ? err.message : 'Erro ao salvar' }
