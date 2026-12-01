@@ -126,14 +126,19 @@ export class AlertasService {
         ativo: true,
         vigenciaFim: { gte: agora, lte: limiarContrato },
       },
-      include: { cliente: { select: { razaoSocial: true } } },
+      include: { cliente: { select: { razaoSocial: true } }, renovacoes: { select: { id: true } } },
     });
 
     const substituidos = await idsSubstituidos(this.prisma, contratosVencendo);
     for (const c of contratosVencendo) {
-      if (substituidos.has(c.id)) continue; // contrato já renovado
+      if (substituidos.has(c.id) || c.renovacoes.length > 0) {
+        // contrato já renovado: some com o alerta que já estava aberto
+        await this.prisma.alertaOcorrencia.updateMany({ where: { tipo: AlertaTipo.contrato_vencendo, referenciaId: c.id, resolvido: false }, data: { resolvido: true, resolvidoEm: new Date() } });
+        continue;
+      }
+      // alerta já criado (aberto ou dispensado pelo usuário): não recria
       const existente = await this.prisma.alertaOcorrencia.findFirst({
-        where: { tipo: AlertaTipo.contrato_vencendo, referenciaId: c.id, resolvido: false },
+        where: { tipo: AlertaTipo.contrato_vencendo, referenciaId: c.id },
       });
       if (!existente) {
         const dias = Math.ceil((c.vigenciaFim.getTime() - agora.getTime()) / 86_400_000);
@@ -200,12 +205,36 @@ export class AlertasService {
         ativo: true,
         dataFim: { gte: agora, lte: limiarPlano },
       },
-      include: { cliente: { select: { razaoSocial: true } } },
+      include: {
+        cliente: { select: { razaoSocial: true } },
+        contrato: { select: { id: true, clienteId: true, descricao: true, vigenciaInicio: true, renovacoes: { select: { id: true } } } },
+      },
     });
+    const contratosDosPlanos = planosVencendo.map((p) => p.contrato).filter((c): c is NonNullable<typeof c> => !!c);
+    const contratosSubst = await idsSubstituidos(this.prisma, contratosDosPlanos);
+    // Plano "renovado": o contrato que ele atende já foi renovado, ou existe outro plano ativo do mesmo
+    // cliente e serviço que continua depois dele (novo plano criado para o período seguinte)
+    const renovado = async (plano: (typeof planosVencendo)[number]) => {
+      if (plano.contrato && (plano.contrato.renovacoes.length > 0 || contratosSubst.has(plano.contrato.id))) return true;
+      const sucessor = await this.prisma.planoManutencao.findFirst({
+        where: {
+          id: { not: plano.id }, ativo: true, clienteId: plano.clienteId, tipoServicoId: plano.tipoServicoId,
+          OR: [{ dataFim: null }, { dataFim: { gt: plano.dataFim! } }],
+        },
+        select: { id: true },
+      });
+      return !!sucessor;
+    };
 
     for (const plano of planosVencendo) {
+      if (await renovado(plano)) {
+        // some com o alerta que já estava aberto
+        await this.prisma.alertaOcorrencia.updateMany({ where: { tipo: AlertaTipo.plano_vencendo, referenciaId: plano.id, resolvido: false }, data: { resolvido: true, resolvidoEm: new Date() } });
+        continue;
+      }
+      // Alerta já criado (aberto ou dispensado pelo usuário): não recria
       const existente = await this.prisma.alertaOcorrencia.findFirst({
-        where: { tipo: AlertaTipo.plano_vencendo, referenciaId: plano.id, resolvido: false },
+        where: { tipo: AlertaTipo.plano_vencendo, referenciaId: plano.id },
       });
       if (!existente) {
         const dias = Math.ceil((plano.dataFim!.getTime() - agora.getTime()) / 86_400_000);
