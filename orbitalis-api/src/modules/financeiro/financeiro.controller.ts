@@ -7,13 +7,14 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { BaixaDto, CategoriaDto, CentroCustoDto, ContaDto, CreateLancamentoDto, GerarReceberDto, TransferenciaDto, UpdateLancamentoDto } from './dto/financeiro.dto';
 import { FinanceiroService } from './financeiro.service';
+import { AtualizarRecorrenciaDto, RecorrenciaDto, RecorrenciasService } from './recorrencias.service';
 
 @Controller('financeiro')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(UsuarioTipo.admin)
 @Modulo('financeiro')
 export class FinanceiroController {
-  constructor(private readonly svc: FinanceiroService) {}
+  constructor(private readonly svc: FinanceiroService, private readonly recorr: RecorrenciasService) {}
 
   @Get('resumo')
   resumo() { return this.svc.resumo(); }
@@ -39,6 +40,13 @@ export class FinanceiroController {
   @Get('categorias') categorias(@Query('tipo') tipo?: string) { return this.svc.listarCategorias(tipo); }
   @Post('categorias') criarCategoria(@Body() dto: CategoriaDto) { return this.svc.criarCategoria(dto); }
   @Patch('categorias/:id') atualizarCategoria(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CategoriaDto) { return this.svc.atualizarCategoria(id, dto); }
+
+  // ─── contas fixas (recorrências) ───
+  @Get('recorrencias') recorrencias() { return this.recorr.listar(); }
+  @Post('recorrencias') criarRecorrencia(@Body() dto: RecorrenciaDto) { return this.recorr.criar(dto); }
+  @Post('recorrencias/gerar') gerarRecorrencias() { return this.recorr.gerarTodas(); }
+  @Patch('recorrencias/:id') atualizarRecorrencia(@Param('id', ParseUUIDPipe) id: string, @Body() dto: AtualizarRecorrenciaDto) { return this.recorr.atualizar(id, dto); }
+  @Delete('recorrencias/:id') excluirRecorrencia(@Param('id', ParseUUIDPipe) id: string) { return this.recorr.excluir(id); }
 
   @Get('centros-custo') centros() { return this.svc.listarCentros(); }
   @Post('centros-custo') criarCentro(@Body() dto: CentroCustoDto) { return this.svc.criarCentro(dto); }

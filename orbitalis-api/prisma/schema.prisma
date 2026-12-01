@@ -1257,6 +1257,8 @@ model Lancamento {
   // dinheiro | pix | boleto | cartao_credito | cartao_debito | transferencia | cheque | outro
   formaPagamento String?  @map("forma_pagamento") @db.VarChar(20)
   centroCustoId  String?  @map("centro_custo_id") @db.Uuid
+  // conta fixa (Recorrencia) que gerou este lançamento; sem relation para não acoplar
+  recorrenciaId  String?  @map("recorrencia_id") @db.Uuid
 
   centroCusto CentroCusto?         @relation(fields: [centroCustoId], references: [id], onDelete: SetNull)
   conta      ContaFinanceira?     @relation(fields: [contaId], references: [id], onDelete: SetNull)
@@ -1272,6 +1274,7 @@ model Lancamento {
   @@index([empresaId, tipo, status, vencimento])
   @@index([orcamentoId])
   @@index([grupoId])
+  @@index([recorrenciaId])
   @@map("lancamentos_financeiros")
 }
 
@@ -1665,4 +1668,31 @@ model PedidoCompraItem {
 
   @@index([pedidoId])
   @@map("pedido_compra_itens")
+}
+
+// Conta fixa que se repete (aluguel, assinatura, mensalidade). Os lançamentos são gerados sob demanda,
+// sempre a partir da própria regra, sem duplicar (um por data de vencimento).
+model Recorrencia {
+  id             String    @id @default(uuid()) @db.Uuid
+  empresaId      String?   @map("empresa_id") @db.Uuid
+  // 'receber' | 'pagar'
+  tipo           String    @db.VarChar(10)
+  descricao      String    @db.VarChar(255)
+  valor          Decimal   @db.Decimal(14, 2)
+  // 'semanal' | 'mensal' | 'anual'
+  frequencia     String    @db.VarChar(10)
+  inicio         DateTime  @db.Date
+  fim            DateTime? @db.Date
+  categoriaId    String?   @map("categoria_id") @db.Uuid
+  contaId        String?   @map("conta_id") @db.Uuid
+  centroCustoId  String?   @map("centro_custo_id") @db.Uuid
+  clienteId      String?   @map("cliente_id") @db.Uuid
+  fornecedorId   String?   @map("fornecedor_id") @db.Uuid
+  formaPagamento String?   @map("forma_pagamento") @db.VarChar(20)
+  ativo          Boolean   @default(true)
+  criadoEm       DateTime  @default(now()) @map("criado_em")
+  atualizadoEm   DateTime  @updatedAt @map("atualizado_em")
+
+  @@index([empresaId])
+  @@map("recorrencias")
 }
