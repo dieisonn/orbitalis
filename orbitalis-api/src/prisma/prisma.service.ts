@@ -11,7 +11,7 @@ const TENANT_MODELS = new Set([
   'ordemServicoAuxiliar', 'ordemServicoFoto', 'pushAssinatura', 'avisoUsuario',
   'jornadaSemanal', 'jornadaAjuste',
   'fornecedor', 'produto', 'movimentoEstoque', 'servico', 'inventario', 'inventarioItem', 'markupRegra',
-  'contaFinanceira', 'categoriaFinanceira', 'lancamento', 'centroCusto', 'transferenciaConta', 'transportadora', 'recorrencia', 'inutilizacaoNfe', 'filial', 'locacao', 'devolucaoVenda', 'pedidoCompra',
+  'contaFinanceira', 'categoriaFinanceira', 'lancamento', 'centroCusto', 'transferenciaConta', 'transportadora', 'recorrencia', 'configCobranca', 'inutilizacaoNfe', 'filial', 'locacao', 'devolucaoVenda', 'pedidoCompra',
   'configuracaoFiscal', 'notaFiscalServico', 'venda', 'notaCompra', 'vinculoProdutoFornecedor', 'notaFiscalProduto',
 ]);
 

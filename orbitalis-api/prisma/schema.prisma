@@ -1760,3 +1760,19 @@ model InutilizacaoNfe {
   @@index([empresaId, criadoEm])
   @@map("inutilizacoes_nfe")
 }
+
+// Como a empresa recebe: chave PIX, instruções e encargos por atraso. Alimenta a fatura (PDF) com PIX copia-e-cola.
+model ConfigCobranca {
+  id                 String   @id @default(uuid()) @db.Uuid
+  empresaId          String?  @map("empresa_id") @db.Uuid
+  pixChave           String?  @map("pix_chave") @db.VarChar(77)
+  pixBeneficiario    String?  @map("pix_beneficiario") @db.VarChar(25)
+  pixCidade          String?  @map("pix_cidade") @db.VarChar(15)
+  instrucoes         String?  @db.Text
+  multaPercentual    Decimal  @default(0) @map("multa_percentual") @db.Decimal(5, 2)
+  jurosMensalPercentual Decimal @default(0) @map("juros_mensal_percentual") @db.Decimal(5, 2)
+  atualizadoEm       DateTime @updatedAt @map("atualizado_em")
+
+  @@unique([empresaId])
+  @@map("config_cobranca")
+}

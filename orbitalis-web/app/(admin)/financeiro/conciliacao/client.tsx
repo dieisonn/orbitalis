@@ -46,12 +46,12 @@ export function ConciliacaoClient({ contas }: { contas: Conta[] }) {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-gray-500 max-w-2xl">Envie o extrato do banco (arquivo <strong>.ofx</strong>). O Orbitalis sugere qual conta a pagar ou a receber corresponde a cada linha (mesmo valor e vencimento próximo). Nada é baixado até você confirmar.</p>
+      <p className="text-sm text-gray-500 max-w-2xl">Envie o extrato do banco (<strong>.ofx</strong>) ou o arquivo de retorno de cobrança (<strong>CNAB 240</strong>). O Orbitalis sugere qual conta a pagar ou a receber corresponde a cada linha (mesmo valor e vencimento próximo). Nada é baixado até você confirmar.</p>
       <div className="bg-white border border-border rounded-xl p-5 flex flex-wrap items-end gap-4">
         <label className="text-xs font-medium text-gray-600">Conta do extrato
           <select value={contaId} onChange={(e) => setContaId(e.target.value)} className={`${inputCls} mt-1 min-w-56`}>{contas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></label>
-        <label className="inline-flex items-center gap-2 px-4 py-2.5 bg-action text-white text-sm font-medium rounded-lg hover:bg-action/90 cursor-pointer"><Upload size={15} /> {pend && !analise ? 'Lendo…' : 'Enviar extrato OFX'}
-          <input type="file" accept=".ofx,.OFX,text/plain" onChange={arquivo} className="sr-only" disabled={pend} /></label>
+        <label className="inline-flex items-center gap-2 px-4 py-2.5 bg-action text-white text-sm font-medium rounded-lg hover:bg-action/90 cursor-pointer"><Upload size={15} /> {pend && !analise ? 'Lendo…' : 'Enviar extrato ou retorno'}
+          <input type="file" accept=".ofx,.OFX,.ret,.RET,.rem,.txt,text/plain" onChange={arquivo} className="sr-only" disabled={pend} /></label>
       </div>
       {erro && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{erro}</p>}
       {okMsg && <p role="status" className="text-sm text-green-800 bg-green-50 border border-green-200 rounded-lg px-3 py-2">{okMsg}</p>}

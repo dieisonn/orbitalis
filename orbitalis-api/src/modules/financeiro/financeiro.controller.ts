@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query, StreamableFile, UseGuards } from '@nestjs/common';
 import { UsuarioTipo } from '@prisma/client';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -7,6 +7,7 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { BaixaDto, CategoriaDto, CentroCustoDto, ContaDto, CreateLancamentoDto, GerarReceberDto, TransferenciaDto, UpdateLancamentoDto } from './dto/financeiro.dto';
 import { FinanceiroService } from './financeiro.service';
+import { CobrancaService, ConfigCobrancaDto } from './cobranca.service';
 import { AnalisarOfxDto, ConciliacaoService, ConciliarDto } from './conciliacao.service';
 import { AtualizarRecorrenciaDto, RecorrenciaDto, RecorrenciasService } from './recorrencias.service';
 
@@ -15,7 +16,7 @@ import { AtualizarRecorrenciaDto, RecorrenciaDto, RecorrenciasService } from './
 @Roles(UsuarioTipo.admin)
 @Modulo('financeiro')
 export class FinanceiroController {
-  constructor(private readonly svc: FinanceiroService, private readonly recorr: RecorrenciasService, private readonly conc: ConciliacaoService) {}
+  constructor(private readonly svc: FinanceiroService, private readonly recorr: RecorrenciasService, private readonly conc: ConciliacaoService, private readonly cobr: CobrancaService) {}
 
   @Get('resumo')
   resumo() { return this.svc.resumo(); }
@@ -41,6 +42,15 @@ export class FinanceiroController {
   @Get('categorias') categorias(@Query('tipo') tipo?: string) { return this.svc.listarCategorias(tipo); }
   @Post('categorias') criarCategoria(@Body() dto: CategoriaDto) { return this.svc.criarCategoria(dto); }
   @Patch('categorias/:id') atualizarCategoria(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CategoriaDto) { return this.svc.atualizarCategoria(id, dto); }
+
+  // ─── cobrança: PIX, multa/juros e fatura em PDF ───
+  @Get('cobranca-config') cobrancaConfig() { return this.cobr.obterConfig(); }
+  @Put('cobranca-config') salvarCobrancaConfig(@Body() dto: ConfigCobrancaDto) { return this.cobr.salvarConfig(dto); }
+  @Get('lancamentos/:id/fatura')
+  async fatura(@Param('id', ParseUUIDPipe) id: string) {
+    const { nome, pdf } = await this.cobr.fatura(id);
+    return new StreamableFile(pdf, { type: 'application/pdf', disposition: `inline; filename="${nome}"` });
+  }
 
   // ─── conciliação bancária (OFX) ───
   @Post('conciliacao/analisar') analisarOfx(@Body() dto: AnalisarOfxDto) { return this.conc.analisar(dto); }
