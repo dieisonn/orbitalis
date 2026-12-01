@@ -183,6 +183,7 @@ model Cliente {
   planosManutencao PlanoManutencao[]
   contratos        Contrato[]
   orcamentos       Orcamento[]
+  vendas           Venda[]
   eventos          EventoAgenda[]
 
   @@unique([empresaId, documento])
@@ -597,6 +598,27 @@ model AuditoriaConflitoSincronizacao {
 // ─────────────────────────────────────────
 // orcamentos  (proposta comercial)
 // ─────────────────────────────────────────
+// Venda: nasce sozinha quando um orçamento é aprovado e é o ponto de partida das notas fiscais e dos recebimentos
+model Venda {
+  id          String   @id @default(uuid()) @db.Uuid
+  numero      Int      @default(autoincrement())
+  // ativa | cancelada (orçamento que deixa de estar aprovado cancela a venda; volta a ativa se for aprovado de novo)
+  status      String   @default("ativa") @db.VarChar(10)
+  clienteId   String   @map("cliente_id") @db.Uuid
+  orcamentoId String?  @unique @map("orcamento_id") @db.Uuid
+  titulo      String   @db.VarChar(255)
+  total       Decimal  @default(0) @db.Decimal(12, 2)
+  criadoEm    DateTime @default(now()) @map("criado_em")
+  empresaId   String?  @map("empresa_id") @db.Uuid
+
+  cliente   Cliente    @relation(fields: [clienteId], references: [id])
+  orcamento Orcamento? @relation(fields: [orcamentoId], references: [id], onDelete: SetNull)
+
+  @@unique([empresaId, numero])
+  @@index([empresaId])
+  @@map("vendas")
+}
+
 model Orcamento {
   id           String          @id @default(uuid()) @db.Uuid
   numero       Int             @default(autoincrement())
@@ -639,6 +661,7 @@ model Orcamento {
   // Só a equipe vê (não vai para o PDF nem para o link do cliente)
   observacoesInternas String? @map("observacoes_internas") @db.Text
 
+  venda        Venda?
   itens        OrcamentoItem[]
   parcelas     OrcamentoParcela[]
   anexos       OrcamentoAnexo[]

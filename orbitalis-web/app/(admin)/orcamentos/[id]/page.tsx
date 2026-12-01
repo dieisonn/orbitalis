@@ -2,9 +2,6 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { api } from '@/lib/api'
 import { FileText, ExternalLink, Printer, Download } from 'lucide-react'
-import { ReceberPanel } from './receber-panel'
-import { NfsePanel } from './nfse-panel'
-import type { NotaFiscal, SugestaoNota } from '@/lib/nfse'
 import { OrcamentoActions, StatusSelect, AnexosPanel } from './actions'
 import { STATUS_COLOR, STATUS_LABEL, fmtData, type OrcamentoCompleto } from '@/lib/orcamento'
 import { TIPO_OS_GRAVADO_LABEL, type TipoOs } from '@/lib/checklist'
@@ -22,19 +19,6 @@ export default async function OrcamentoPage({ params, searchParams }: Props) {
   let orc: Orcamento
   try { orc = await api.get<Orcamento>(`/orcamentos/${id}`) }
   catch { notFound() }
-
-  // Contas a receber do orçamento (oculto se o usuário não tem o módulo financeiro)
-  const receber = orc.status === 'aprovado'
-    ? await api.get<{ itens: any[] }>(`/financeiro/lancamentos?orcamentoId=${id}&status=todos&limite=100`).catch(() => null)
-    : null
-
-  // NFS-e do orçamento (oculto se o usuário não tem o módulo financeiro)
-  const nfse = orc.status === 'aprovado'
-    ? await Promise.all([
-        api.get<SugestaoNota>(`/notas-fiscais/sugestao/orcamento/${id}`),
-        api.get<{ itens: NotaFiscal[] }>(`/notas-fiscais?orcamentoId=${id}&limite=50`),
-      ]).then(([sugestao, r]) => ({ sugestao, notas: r.itens })).catch(() => null)
-    : null
 
   const t = orc.totais
   const webOrigin = process.env.NEXT_PUBLIC_WEB_URL ?? ''
@@ -124,9 +108,17 @@ export default async function OrcamentoPage({ params, searchParams }: Props) {
         </div>
       )}
 
-      {nfse && <NfsePanel orcamentoId={orc.id} clienteNome={nfse.sugestao.tomador.nome} sugestao={nfse.sugestao} notas={nfse.notas} />}
-
-      {receber && <ReceberPanel orcamentoId={orc.id} lancamentos={receber.itens} />}
+      {orc.status === 'aprovado' && orc.venda && (
+        <div className="bg-white border border-border rounded-lg px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-semibold text-gray-900">Venda #{String(orc.venda.numero).padStart(4, '0')}</p>
+            <p className="text-xs text-gray-500">Emita a nota fiscal e gere as contas a receber na venda.</p>
+          </div>
+          <Link href={`/vendas/${orc.venda.id}`} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-action text-white rounded-lg hover:bg-action/90 transition-colors">
+            Abrir venda · emitir nota
+          </Link>
+        </div>
+      )}
 
       {orc.status === 'rejeitado' && (
         <div className="bg-red-50 border border-red-200 rounded-lg px-4 py-3 text-sm text-red-700">

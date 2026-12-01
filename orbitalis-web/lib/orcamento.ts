@@ -63,5 +63,6 @@ export type OrcamentoCompleto = {
   tipoServico: { id: string; sigla: string; nome: string; corHex: string } | null
   modeloChecklist: { id: string; nome: string } | null
   ordemServico: { id: string; numero: number | null; status: string } | null
+  venda?: { id: string; numero: number; status: string } | null
   visitaOrigem?: { id: string; numero: number | null; dataConclusao: string | null; tipoServico: { sigla: string } | null } | null
 }

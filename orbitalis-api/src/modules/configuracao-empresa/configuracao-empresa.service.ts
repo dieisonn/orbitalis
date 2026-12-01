@@ -8,6 +8,7 @@ import { getTenantId } from '../../common/tenant.context';
 export const NUMERACOES = [
   { nome: 'ordem_servico', rotulo: 'Ordens de serviço' },
   { nome: 'orcamento', rotulo: 'Orçamentos' },
+  { nome: 'venda', rotulo: 'Vendas' },
   { nome: 'produto', rotulo: 'Produtos' },
   { nome: 'servico', rotulo: 'Serviços' },
   { nome: 'fornecedor', rotulo: 'Fornecedores' },

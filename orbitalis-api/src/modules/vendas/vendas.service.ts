@@ -1,0 +1,56 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../../prisma/prisma.service';
+
+@Injectable()
+export class VendasService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /** Lista as vendas (mais recentes primeiro) com cliente, orçamento de origem e quantas notas já saíram. */
+  async listar(q?: string, status?: string) {
+    const termo = q?.trim();
+    const vendas = await this.prisma.venda.findMany({
+      where: {
+        ...(status === 'ativa' || status === 'cancelada' ? { status } : {}),
+        ...(termo ? {
+          OR: [
+            { titulo: { contains: termo, mode: 'insensitive' } },
+            { cliente: { razaoSocial: { contains: termo, mode: 'insensitive' } } },
+            { cliente: { nomeFantasia: { contains: termo, mode: 'insensitive' } } },
+            ...(/^\d+$/.test(termo) ? [{ numero: Number(termo) }] : []),
+          ],
+        } : {}),
+      },
+      orderBy: { criadoEm: 'desc' },
+      take: 500,
+      include: {
+        cliente: { select: { id: true, razaoSocial: true, nomeFantasia: true } },
+        orcamento: { select: { id: true, numero: true } },
+      },
+    });
+    const orcIds = vendas.map((v) => v.orcamentoId).filter((x): x is string => !!x);
+    const notas = orcIds.length
+      ? await this.prisma.notaFiscalServico.groupBy({ by: ['orcamentoId', 'status'], where: { orcamentoId: { in: orcIds } }, _count: { _all: true } })
+      : [];
+    return vendas.map((v) => {
+      const dela = notas.filter((n) => n.orcamentoId === v.orcamentoId);
+      return {
+        id: v.id, numero: v.numero, status: v.status, titulo: v.titulo, total: Number(v.total), criadoEm: v.criadoEm,
+        cliente: v.cliente, orcamento: v.orcamento,
+        notasAutorizadas: dela.filter((n) => n.status === 'autorizada').reduce((t, n) => t + n._count._all, 0),
+        notasTotal: dela.reduce((t, n) => t + n._count._all, 0),
+      };
+    });
+  }
+
+  async buscar(id: string) {
+    const v = await this.prisma.venda.findUnique({
+      where: { id },
+      include: {
+        cliente: { select: { id: true, razaoSocial: true, nomeFantasia: true } },
+        orcamento: { select: { id: true, numero: true, tokenPublico: true } },
+      },
+    });
+    if (!v) throw new NotFoundException('Venda não encontrada');
+    return { ...v, total: Number(v.total) };
+  }
+}

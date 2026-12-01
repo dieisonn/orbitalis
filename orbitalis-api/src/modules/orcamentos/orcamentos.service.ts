@@ -39,6 +39,7 @@ const INCLUDE_FULL = {
   tipoServico: { select: { id: true, sigla: true, nome: true, corHex: true } },
   modeloChecklist: { select: { id: true, nome: true } },
   ordemServico: { select: { id: true, numero: true, status: true } },
+  venda: { select: { id: true, numero: true, status: true } },
   anexos: { orderBy: { criadoEm: 'asc' as const }, select: { id: true, nome: true, tipo: true, tamanho: true, criadoEm: true } },
 } as const;
 
@@ -340,6 +341,26 @@ export class OrcamentosService {
     return { ...comTotais(criado), avisos: [] as string[] };
   }
 
+  /**
+   * Mantém a venda do orçamento: aprovado → existe (e fica ativa); qualquer outro status → cancelada.
+   * Atualiza título, cliente e total conforme o orçamento.
+   */
+  async sincronizarVenda(orcamentoId: string) {
+    const orc = await this.prisma.orcamento.findUnique({ where: { id: orcamentoId }, include: { itens: true } });
+    if (!orc) return;
+    const existente = await this.prisma.venda.findFirst({ where: { orcamentoId } });
+    if (orc.status !== 'aprovado') {
+      if (existente && existente.status !== 'cancelada') await this.prisma.venda.update({ where: { id: existente.id }, data: { status: 'cancelada' } });
+      return;
+    }
+    const total = calcularTotais(orc.itens, orc.descontoTipo, Number(orc.desconto), Number(orc.frete)).total;
+    if (existente) {
+      await this.prisma.venda.update({ where: { id: existente.id }, data: { status: 'ativa', titulo: orc.titulo, clienteId: orc.clienteId, total } });
+    } else {
+      await this.prisma.venda.create({ data: { clienteId: orc.clienteId, orcamentoId, titulo: orc.titulo, total } });
+    }
+  }
+
   /** Edita em qualquer status. O estoque já baixado é conciliado com os novos itens. */
   async atualizar(id: string, dto: Partial<CreateOrcamentoDto>, usuarioId: string | null = null) {
     const orc = await this.prisma.orcamento.findUnique({ where: { id }, include: { itens: true, parcelas: true } });
@@ -406,6 +427,7 @@ export class OrcamentosService {
     });
 
     const avisos = [...avisosPrevios, ...(mexeNosItens ? await this.reconciliarEstoque(id, usuarioId) : [])];
+    await this.sincronizarVenda(id);
     const atual = await this.prisma.orcamento.findUniqueOrThrow({ where: { id }, include: INCLUDE_FULL });
     return { ...comTotais(atual), avisos: [...avisos, ...(parcelasAntigasInvalidas ? ['As parcelas foram removidas porque o total mudou. Gere-as novamente.'] : [])] };
   }
@@ -427,6 +449,7 @@ export class OrcamentosService {
       },
     });
     const avisos = await this.reconciliarEstoque(id, usuarioId);
+    await this.sincronizarVenda(id);
     const atual = await this.prisma.orcamento.findUniqueOrThrow({ where: { id }, include: INCLUDE_FULL });
     return { ...comTotais(atual), avisos };
   }
@@ -518,6 +541,10 @@ export class OrcamentosService {
     });
     const avisosEstoque = await (orc.empresaId ? runWithTenant(orc.empresaId, baixar) : baixar());
     if (avisosEstoque.length) this.logger.warn(`Orçamento ${orc.id} aprovado com avisos de estoque: ${avisosEstoque.join(' | ')}`);
+
+    // A venda nasce com a aprovação (no contexto da empresa do orçamento: o link público não tem login)
+    const criarVenda = () => this.sincronizarVenda(orc.id).catch((err) => this.logger.warn(`Orçamento ${orc.id}: venda não criada: ${err?.message ?? err}`));
+    await (orc.empresaId ? runWithTenant(orc.empresaId, criarVenda) : criarVenda());
 
     // A O.S. não é criada aqui: quem programa precisa definir data, hora, técnico e dias (botão "Criar O.S." no orçamento aprovado).
 
@@ -831,6 +858,7 @@ export class OrcamentosService {
     if (avisos.length)
       throw new BadRequestException(`Não foi possível devolver o estoque: ${avisos.join('; ')}. Nada foi excluído.`);
     await this.prisma.lancamento.deleteMany({ where: { orcamentoId: id } });
+    await this.prisma.venda.deleteMany({ where: { orcamentoId: id } });
     await this.prisma.orcamento.delete({ where: { id } });
     return { ok: true };
   }

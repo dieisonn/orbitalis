@@ -36,6 +36,7 @@ import {
   ListChecks,
   Receipt,
   ChevronDown,
+  ShoppingBag,
 } from 'lucide-react'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
 import { SearchButton } from '@/components/ui/search-palette'
@@ -59,6 +60,7 @@ const NAV_GROUPS: { id: string; label: string | null; aberto?: boolean; items: N
     items: [
       { href: '/clientes',      label: 'Clientes',         icon: Users },
       { href: '/orcamentos',    label: 'Orçamentos',       icon: ReceiptText, config: '/orcamentos/configuracoes' },
+      { href: '/vendas',        label: 'Vendas',           icon: ShoppingBag },
       { href: '/contratos',     label: 'Contratos',        icon: FileText },
       { href: '/funil-visitas', label: 'Funil de visitas', icon: Filter },
     ],
