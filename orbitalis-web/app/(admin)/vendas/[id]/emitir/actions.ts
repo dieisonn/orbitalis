@@ -14,6 +14,14 @@ export async function emitirNota(corpo: Record<string, unknown>, vendaId: string
   } catch (e) { return { ok: false, erro: msg(e) } }
 }
 
+export async function cartaCorrecao(id: string, vendaId: string, correcao: string): Promise<{ ok: true } | { ok: false; erro: string }> {
+  try {
+    await api.post(`/notas-produto/${id}/carta-correcao`, { correcao })
+    revalidatePath(`/vendas/${vendaId}`)
+    return { ok: true }
+  } catch (e) { return { ok: false, erro: msg(e) } }
+}
+
 export async function acaoNota(id: string, acao: 'consultar' | 'reenviar' | 'cancelar', vendaId: string, justificativa?: string): Promise<{ ok: true; nota: NotaProduto } | { ok: false; erro: string }> {
   try {
     const nota = await api.post<NotaProduto>(`/notas-produto/${id}/${acao}`, acao === 'cancelar' ? { justificativa } : {})

@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { STATUS_NOTA_PRODUTO, type NotaProduto } from '@/lib/nfe'
-import { acaoNota } from './emitir/actions'
+import { acaoNota, cartaCorrecao } from './emitir/actions'
 
 const brl = (v: number) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
@@ -22,6 +22,17 @@ export function NotasProdutoPanel({ vendaId, notas, pronta, pendencias }: { vend
     setErro(null)
     iniciar(async () => {
       const r = await acaoNota(id, acao, vendaId, justificativa)
+      if (!r.ok) setErro(r.erro)
+      else router.refresh()
+    })
+  }
+
+  function corrigir(id: string) {
+    const texto = window.prompt('Carta de correção (15 a 1000 caracteres). Não vale para valores, dados do destinatário ou datas:')
+    if (!texto) return
+    setErro(null)
+    iniciar(async () => {
+      const r = await cartaCorrecao(id, vendaId, texto)
       if (!r.ok) setErro(r.erro)
       else router.refresh()
     })
@@ -52,8 +63,11 @@ export function NotasProdutoPanel({ vendaId, notas, pronta, pendencias }: { vend
                 </div>
                 {n.motivo && n.status !== 'autorizada' && <p className="text-xs text-gray-500">{n.cStat}: {n.motivo}</p>}
                 <p className="text-[11px] font-mono text-gray-400 break-all">{n.chave}</p>
+                {!!n.cartasCorrecao?.length && <ul className="text-xs text-gray-600 list-disc pl-5">{n.cartasCorrecao.map((c) => <li key={c.seq}>Carta {c.seq}: {c.texto}</li>)}</ul>}
                 <div className="flex flex-wrap gap-3 text-xs">
                   {(n.status === 'autorizada' || n.status === 'cancelada') && <a className="text-primary hover:underline" href={`/api/notas-produto/${n.id}/xml`}>Baixar XML</a>}
+                  {(n.status === 'autorizada' || n.status === 'cancelada') && <a className="text-primary hover:underline" href={`/api/notas-produto/${n.id}/danfe`} target="_blank" rel="noopener">Ver DANFE (PDF)</a>}
+                  {n.status === 'autorizada' && n.modelo === '55' && <button disabled={pendente} onClick={() => corrigir(n.id)} className="text-primary hover:underline">Carta de correção</button>}
                   {(n.status === 'pendente' || n.status === 'desconhecido') && <button disabled={pendente} onClick={() => rodar(n.id, 'consultar')} className="text-primary hover:underline">Consultar na SEFAZ</button>}
                   {n.status === 'rejeitada' && <button disabled={pendente} onClick={() => rodar(n.id, 'reenviar')} className="text-primary hover:underline">Reenviar</button>}
                   {n.status === 'autorizada' && <button disabled={pendente} onClick={() => rodar(n.id, 'cancelar')} className="text-red-600 hover:underline">Cancelar</button>}

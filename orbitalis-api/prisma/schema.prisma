@@ -1532,6 +1532,8 @@ model NotaFiscalProduto {
   xmlAutorizado String? @map("xml_autorizado") @db.Text
   canceladaEm DateTime? @map("cancelada_em")
   protocoloCancelamento String? @map("protocolo_cancelamento") @db.VarChar(20)
+  // Cartas de correção registradas: [{ seq, texto, protocolo, em }]
+  cartasCorrecao Json? @map("cartas_correcao")
   criadoPorId String? @map("criado_por_id") @db.Uuid
   criadoEm    DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
@@ -1740,4 +1742,21 @@ model Locacao {
   @@unique([empresaId, numero])
   @@index([empresaId, status])
   @@map("locacoes")
+}
+
+// Faixas de numeração inutilizadas na SEFAZ (NF-e/NFC-e)
+model InutilizacaoNfe {
+  id            String   @id @default(uuid()) @db.Uuid
+  empresaId     String?  @map("empresa_id") @db.Uuid
+  modelo        String   @db.VarChar(2)
+  ambiente      String   @db.VarChar(10)
+  serie         Int
+  inicio        Int
+  fim           Int
+  justificativa String   @db.VarChar(255)
+  protocolo     String?  @db.VarChar(20)
+  criadoEm      DateTime @default(now()) @map("criado_em")
+
+  @@index([empresaId, criadoEm])
+  @@map("inutilizacoes_nfe")
 }

@@ -90,3 +90,15 @@ export class EmitirNotaDto {
 export class CancelarNfeDto {
   @IsString() @MinLength(15, { message: 'A justificativa precisa ter ao menos 15 caracteres' }) @MaxLength(255) justificativa: string;
 }
+
+export class CartaCorrecaoDto {
+  @IsString() @MinLength(15, { message: 'A correção precisa ter ao menos 15 caracteres' }) @MaxLength(1000) correcao: string;
+}
+
+export class InutilizarDto {
+  @IsIn(['55', '65']) modelo: '55' | '65';
+  @IsInt() @Min(1) @Max(999) serie: number;
+  @IsInt() @Min(1) @Max(999_999_999) inicio: number;
+  @IsInt() @Min(1) @Max(999_999_999) fim: number;
+  @IsString() @MinLength(15, { message: 'A justificativa precisa ter ao menos 15 caracteres' }) @MaxLength(255) justificativa: string;
+}

@@ -6,17 +6,17 @@ export type RespostaWs = { alcancou: true; status: number; corpo: string } | { a
 
 /** Web services de cada UF (autorização, consulta e evento). Abstrato para trocar nos testes. */
 export abstract class NfeClient {
-  abstract enviar(url: string, servico: 'autorizacao' | 'consulta' | 'evento', cert: CertificadoLido, mensagem: string): Promise<RespostaWs>;
+  abstract enviar(url: string, servico: 'autorizacao' | 'consulta' | 'evento' | 'inutilizacao', cert: CertificadoLido, mensagem: string): Promise<RespostaWs>;
 }
 
-const NS = { autorizacao: 'NFeAutorizacao4', consulta: 'NFeConsultaProtocolo4', evento: 'NFeRecepcaoEvento4' } as const;
-const ACAO = { autorizacao: 'nfeAutorizacaoLote', consulta: 'nfeConsultaNF', evento: 'nfeRecepcaoEvento' } as const;
+const NS = { autorizacao: 'NFeAutorizacao4', consulta: 'NFeConsultaProtocolo4', evento: 'NFeRecepcaoEvento4', inutilizacao: 'NFeInutilizacao4' } as const;
+const ACAO = { autorizacao: 'nfeAutorizacaoLote', consulta: 'nfeConsultaNF', evento: 'nfeRecepcaoEvento', inutilizacao: 'nfeInutilizacaoNF' } as const;
 export const envelope = (servico: keyof typeof NS, mensagem: string) =>
   `<?xml version="1.0" encoding="utf-8"?><soap12:Envelope xmlns:soap12="http://www.w3.org/2003/05/soap-envelope"><soap12:Body><nfeDadosMsg xmlns="http://www.portalfiscal.inf.br/nfe/wsdl/${NS[servico]}">${mensagem}</nfeDadosMsg></soap12:Body></soap12:Envelope>`;
 
 @Injectable()
 export class NfeHttpClient extends NfeClient {
-  enviar(url: string, servico: 'autorizacao' | 'consulta' | 'evento', cert: CertificadoLido, mensagem: string): Promise<RespostaWs> {
+  enviar(url: string, servico: 'autorizacao' | 'consulta' | 'evento' | 'inutilizacao', cert: CertificadoLido, mensagem: string): Promise<RespostaWs> {
     const corpo = envelope(servico, mensagem);
     const u = new URL(url);
     return new Promise((resolve) => {

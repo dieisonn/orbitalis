@@ -55,6 +55,7 @@ export function NotasClient({ itens, total, pagina, limite, status, q, clientes,
           ))}
         </div>
         <div className="flex items-center gap-2">
+        <Link href="/financeiro/notas/inutilizacao" className="px-3 py-2 text-sm text-gray-600 hover:text-primary hover:bg-white rounded-lg border border-transparent hover:border-border">Inutilizar numeração</Link>
         <Link href="/financeiro/notas/configuracoes" title="Configurações de notas fiscais" aria-label="Configurações de notas fiscais" className="p-2 text-gray-500 hover:text-primary hover:bg-white rounded-lg border border-transparent hover:border-border"><Settings size={17} /></Link>
         <button type="button" onClick={() => setNova(true)} className="inline-flex items-center gap-2 px-4 py-2 bg-action text-white text-sm font-medium rounded-lg hover:bg-action/90">
           <Plus size={15} aria-hidden /> Nova NFS-e

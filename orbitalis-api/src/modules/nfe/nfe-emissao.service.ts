@@ -8,14 +8,15 @@ import { NfseService } from '../nfse/nfse.service';
 import { cifrar, decifrar } from '../nfse/certificado';
 import { CODIGO_UF } from './nfe-chave';
 import { NfeClient } from './nfe-client';
-import { montarEventoCancelamento } from './nfe-evento';
+import { montarEventoCancelamento, montarEventoCce, montarInutilizacao } from './nfe-evento';
 import { AUTORIZADA, DENEGADA, JA_AUTORIZADA, lerRetornoAutorizacao, montarConsulta, montarEnviNfe, montarNfeProc, RetornoAutorizacao } from './nfe-retorno';
 import type { DadosNfe, ModeloNfe } from './nfe-tipos';
 import { urlSefaz, ufsSuportadas } from './nfe-uf';
 import { montarNfe } from './nfe-xml';
 import { r2, totalItem, validarDados } from './nfe-validacao';
 import { lerRetornoEvento } from '../notas-compra/sefaz-xml';
-import { CancelarNfeDto, ConfigNfeDto, EmitirNotaDto } from './dto/nfe.dto';
+import { CancelarNfeDto, CartaCorrecaoDto, ConfigNfeDto, EmitirNotaDto, InutilizarDto } from './dto/nfe.dto';
+import { gerarDanfe } from './danfe';
 
 const UF_POR_CODIGO = Object.fromEntries(Object.entries(CODIGO_UF).map(([uf, c]) => [c, uf]));
 const num = (v: unknown) => Number(v ?? 0);
@@ -251,6 +252,60 @@ export class NfeEmissaoService {
     // 135 registrado · 155 registrado fora do prazo · 136 registrado sem vinculação
     if (!['135', '136', '155'].includes(ret.cStat)) throw new BadRequestException(`SEFAZ: ${ret.motivo || 'cancelamento recusado'} (código ${ret.cStat})`);
     return this.salvar(id, { status: 'cancelada', canceladaEm: new Date(), cStat: ret.cStat, motivo: ret.motivo });
+  }
+
+  /** Carta de Correção (só NF-e modelo 55 autorizada; até 20 por nota; não corrige valores, partes nem datas). */
+  async corrigir(id: string, dto: CartaCorrecaoDto) {
+    const nota = await this.obter(id);
+    if (nota.modelo !== '55') throw new BadRequestException('Carta de correção existe só para NF-e (modelo 55).');
+    if (nota.status !== 'autorizada') throw new BadRequestException('Só é possível corrigir nota autorizada.');
+    const cartas = Array.isArray(nota.cartasCorrecao) ? (nota.cartasCorrecao as any[]) : [];
+    const ctx = await this.contexto();
+    const url = urlSefaz(ctx.uf, '55', ctx.ambiente, 'evento');
+    if (!url) throw new BadRequestException('UF sem serviço de eventos mapeado.');
+    let env: string;
+    try { env = montarEventoCce({ chave: nota.chave, cnpj: ctx.cnpj, uf: ctx.uf, ambiente: ctx.ambiente, correcao: dto.correcao, sequencia: cartas.length + 1, quando: new Date(), chavePem: ctx.cert.chavePem, certB64: ctx.cert.certB64 }); }
+    catch (e: any) { throw new BadRequestException(e.message); }
+    const r = await this.ws.enviar(url, 'evento', ctx.cert, env);
+    if (!r.alcancou) throw new BadRequestException(`Não foi possível falar com a SEFAZ agora (${r.erro}). Tente de novo.`);
+    let ret;
+    try { ret = lerRetornoEvento(r.corpo); } catch { throw new BadRequestException(`Resposta inesperada da SEFAZ (HTTP ${r.status}).`); }
+    if (!ret.ok) throw new BadRequestException(`SEFAZ: ${ret.motivo || 'carta de correção recusada'} (código ${ret.cStat})`);
+    const nova = [...cartas, { seq: cartas.length + 1, texto: dto.correcao.replace(/\s+/g, ' ').trim(), protocolo: ret.protocolo ?? null, em: new Date().toISOString() }];
+    return this.salvar(id, { cartasCorrecao: nova as any });
+  }
+
+  /** Inutiliza uma faixa de numeração que não será usada. Recusa faixa que já tem nota emitida. */
+  async inutilizar(dto: InutilizarDto) {
+    if (dto.fim < dto.inicio) throw new BadRequestException('O número final não pode ser menor que o inicial.');
+    if (dto.fim - dto.inicio > 999) throw new BadRequestException('Inutilize no máximo 1.000 números por vez.');
+    const ctx = await this.contexto();
+    const usadas = await this.prisma.notaFiscalProduto.count({ where: { modelo: dto.modelo, ambiente: ctx.ambiente, serie: dto.serie, nNF: { gte: dto.inicio, lte: dto.fim } } });
+    if (usadas > 0) throw new BadRequestException(`Há ${usadas} nota(s) emitida(s) nessa faixa. Só números não usados podem ser inutilizados.`);
+    const url = urlSefaz(ctx.uf, dto.modelo, ctx.ambiente, 'inutilizacao');
+    if (!url) throw new BadRequestException('UF sem serviço de inutilização mapeado.');
+    let env: string;
+    try { env = montarInutilizacao({ cnpj: ctx.cnpj, uf: ctx.uf, ambiente: ctx.ambiente, ano: Number(new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 4)), modelo: dto.modelo, serie: dto.serie, inicio: dto.inicio, fim: dto.fim, justificativa: dto.justificativa, chavePem: ctx.cert.chavePem, certB64: ctx.cert.certB64 }); }
+    catch (e: any) { throw new BadRequestException(e.message); }
+    const r = await this.ws.enviar(url, 'inutilizacao', ctx.cert, env);
+    if (!r.alcancou) throw new BadRequestException(`Não foi possível falar com a SEFAZ agora (${r.erro}). Tente de novo.`);
+    const inf = r.corpo.match(/<(?:\w+:)?infInut[^>]*>([\s\S]*?)<\/(?:\w+:)?infInut>/)?.[1] ?? '';
+    const campo = (t: string) => inf.match(new RegExp(`<(?:\\w+:)?${t}>([^<]*)<`))?.[1]?.trim() ?? '';
+    const cStat = campo('cStat');
+    if (!cStat) throw new BadRequestException(`Resposta inesperada da SEFAZ (HTTP ${r.status}).`);
+    // 102 = inutilização homologada
+    if (cStat !== '102') throw new BadRequestException(`SEFAZ: ${campo('xMotivo') || 'inutilização recusada'} (código ${cStat})`);
+    const reg = await this.prisma.inutilizacaoNfe.create({ data: { modelo: dto.modelo, ambiente: ctx.ambiente, serie: dto.serie, inicio: dto.inicio, fim: dto.fim, justificativa: dto.justificativa.trim(), protocolo: campo('nProt') || null } as any });
+    return reg;
+  }
+  listarInutilizacoes() { return this.prisma.inutilizacaoNfe.findMany({ orderBy: { criadoEm: 'desc' }, take: 200 }); }
+
+  /** DANFE (PDF) a partir do XML autorizado da nota. */
+  async danfe(id: string) {
+    const n = await this.obter(id);
+    const xml = n.xmlAutorizado;
+    if (!xml) throw new NotFoundException('A nota ainda não tem XML autorizado.');
+    return { nome: `${n.modelo === '65' ? 'DANFCE' : 'DANFE'}-${n.chave}.pdf`, pdf: await gerarDanfe(xml, { cancelada: n.status === 'cancelada', ambiente: n.ambiente }) };
   }
 
   // ───────────── consulta local ─────────────

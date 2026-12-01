@@ -89,7 +89,7 @@ export function montarEventoManifestacao(args: {
   return `<envEvento xmlns="${NFE_NS}" versao="1.00"><idLote>${args.lote ?? 1}</idLote><evento versao="1.00">${infSemNs}${assinatura}</evento></envEvento>`;
 }
 
-export interface RetornoEvento { ok: boolean; cStat: string; motivo: string }
+export interface RetornoEvento { ok: boolean; cStat: string; motivo: string; protocolo?: string }
 /** Resposta do NFeRecepcaoEvento4. 135/136 = registrado; 573 = já havia o mesmo evento (conta como feito). */
 export function lerRetornoEvento(soap: string): RetornoEvento {
   const raiz = parser.parse(soap);
@@ -99,5 +99,5 @@ export function lerRetornoEvento(soap: string): RetornoEvento {
   const ev = arr<any>(env.retEvento)[0]?.infEvento;
   const cStat = txt(ev?.cStat) ?? lote;
   const motivo = txt(ev?.xMotivo) ?? txt(env.xMotivo) ?? '';
-  return { ok: ['135', '136', '573'].includes(cStat), cStat, motivo };
+  return { ok: ['135', '136', '573'].includes(cStat), cStat, motivo, protocolo: txt(ev?.nProt) ?? undefined };
 }

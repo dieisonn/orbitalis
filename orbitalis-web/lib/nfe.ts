@@ -12,6 +12,7 @@ export type NotaProduto = {
   id: string; numero: number; modelo: '55' | '65'; status: 'pendente' | 'desconhecido' | 'autorizada' | 'rejeitada' | 'denegada' | 'cancelada'
   ambiente: string; serie: number; nNF: number; chave: string; protocolo: string | null; cStat: string | null; motivo: string | null
   valorTotal: number; emitidaEm: string; vendaId: string | null; qrCode: string | null
+  cartasCorrecao?: { seq: number; texto: string; protocolo: string | null; em: string }[] | null
 }
 
 export const STATUS_NOTA_PRODUTO: Record<NotaProduto['status'], { rotulo: string; cor: string }> = {

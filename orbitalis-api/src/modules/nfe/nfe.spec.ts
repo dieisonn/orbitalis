@@ -119,3 +119,46 @@ describe('NFC-e 65', () => {
     expect(montarQrCode({ url: 'u', chave: 'C', ambiente: 'producao', cscId: '000002', csc: 'X' })).toMatch(/^u\?p=C\|2\|1\|2\|[0-9A-F]{40}$/);
   });
 });
+
+describe('eventos e DANFE', () => {
+  const chave = montarChave({ uf: 'MG', emissao: new Date('2026-12-01T13:00:00Z'), cnpj: '11222333000181', modelo: '55', serie: 1, numero: 10, cNF: '12345678' });
+  const verifica = (xml: string, elemento: string) => {
+    const o = parser.parse(xml);
+    return o;
+  };
+  it('Carta de Correção: leiaute, sequência e assinatura que confere', () => {
+    const { montarEventoCce } = require('./nfe-evento');
+    const xml = montarEventoCce({ chave, cnpj: '11222333000181', uf: 'MG', ambiente: 'restrita', correcao: 'Corrigir o complemento do endereço do destinatário', sequencia: 2, quando: new Date('2026-12-02T13:00:00Z'), ...cert });
+    const o = verifica(xml, 'infEvento');
+    const inf = o.envEvento.evento.infEvento;
+    expect(inf['@_Id']).toBe(`ID110110${chave}02`);
+    expect(inf.tpEvento).toBe('110110');
+    expect(inf.nSeqEvento).toBe('2');
+    expect(inf.detEvento.descEvento).toBe('Carta de Correcao');
+    expect(Object.keys(inf.detEvento)).toEqual(['descEvento', 'xCorrecao', 'xCondUso', '@_versao']);
+    // assinatura confere
+    const canon = xml.match(/<infEvento[\s\S]*?<\/infEvento>/)![0].replace('<infEvento ', '<infEvento xmlns="http://www.portalfiscal.inf.br/nfe" ');
+    expect(o.envEvento.evento.Signature.SignedInfo.Reference.DigestValue).toBe(createHash('sha1').update(canon).digest('base64'));
+    expect(() => montarEventoCce({ chave, cnpj: '11222333000181', uf: 'MG', ambiente: 'restrita', correcao: 'curta', sequencia: 1, quando: new Date(), ...cert })).toThrow(/15 a 1000/);
+    expect(() => montarEventoCce({ chave, cnpj: '11222333000181', uf: 'MG', ambiente: 'restrita', correcao: 'Correção com tamanho suficiente', sequencia: 21, quando: new Date(), ...cert })).toThrow(/20 cartas/);
+  });
+  it('Inutilização: Id no padrão, faixa validada e digest correto', () => {
+    const { montarInutilizacao } = require('./nfe-evento');
+    const xml = montarInutilizacao({ cnpj: '11222333000181', uf: 'MG', ambiente: 'restrita', ano: 2026, modelo: '55', serie: 1, inicio: 5, fim: 8, justificativa: 'Numeração pulada por erro de sistema', ...cert });
+    const o = parser.parse(xml);
+    expect(o.inutNFe.infInut['@_Id']).toBe('ID31261122233300018155001000000005000000008');
+    expect(o.inutNFe.infInut.nNFFin).toBe('8');
+    const canon = xml.match(/<infInut[\s\S]*?<\/infInut>/)![0].replace('<infInut ', '<infInut xmlns="http://www.portalfiscal.inf.br/nfe" ');
+    expect(o.inutNFe.Signature.SignedInfo.Reference.DigestValue).toBe(createHash('sha1').update(canon).digest('base64'));
+    expect(() => montarInutilizacao({ cnpj: '11222333000181', uf: 'MG', ambiente: 'restrita', ano: 2026, modelo: '55', serie: 1, inicio: 9, fim: 8, justificativa: 'Numeração pulada por erro de sistema', ...cert })).toThrow(/Faixa/);
+  });
+  it('DANFE: gera um PDF válido a partir do XML', async () => {
+    const { gerarDanfe } = require('./danfe');
+    const r = montarNfe(base(), cert);
+    const proc = `<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00">${r.xml}<protNFe versao="4.00"><infProt><tpAmb>2</tpAmb><chNFe>${r.chave}</chNFe><dhRecbto>2026-12-01T10:00:05-03:00</dhRecbto><nProt>131260000000001</nProt><cStat>100</cStat></infProt></protNFe></nfeProc>`;
+    const pdf: Buffer = await gerarDanfe(proc, { ambiente: 'restrita' });
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(pdf.length).toBeGreaterThan(2000);
+    require('fs').writeFileSync('/tmp/e2e/danfe-teste.pdf', pdf);
+  });
+});
