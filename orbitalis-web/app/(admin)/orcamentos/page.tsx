@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { api } from '@/lib/api'
-import { Plus, FileText } from 'lucide-react'
+import { Plus, FileText, Settings } from 'lucide-react'
 import { ThOrdenavel } from '@/components/ui/th-ordenavel'
 import { STATUS_COLOR, STATUS_LABEL as BASE_LABEL } from '@/lib/orcamento'
 import { AcoesLinhaOrcamento, StatusInline } from './acoes-linha'
@@ -46,6 +46,8 @@ export default async function OrcamentosPage({ searchParams }: { searchParams: P
           <h1 className="text-xl font-semibold text-gray-900">Orçamentos</h1>
           <p className="text-sm text-gray-500 mt-0.5">{resp.total} proposta{resp.total !== 1 ? 's' : ''}{filtrando ? ' encontradas' : ''}</p>
         </div>
+        <div className="flex items-center gap-2">
+        <Link href="/orcamentos/configuracoes" title="Configurações de orçamentos" aria-label="Configurações de orçamentos" className="p-2 text-gray-500 hover:text-primary hover:bg-white rounded-lg border border-transparent hover:border-border"><Settings size={17} /></Link>
         <Link
           href="/orcamentos/novo"
           className="inline-flex items-center gap-2 px-4 py-2 bg-action text-white text-sm font-medium rounded-lg hover:bg-action/90 transition-colors"
@@ -53,6 +55,7 @@ export default async function OrcamentosPage({ searchParams }: { searchParams: P
           <Plus size={15} />
           Novo Orçamento
         </Link>
+        </div>
       </div>
 
       <form method="get" className="flex flex-wrap items-center gap-2">

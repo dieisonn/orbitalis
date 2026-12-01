@@ -10,7 +10,7 @@ type TipoServico = { id: string; sigla: string; nome: string; corHex: string; at
 
 /** Dados de apoio do formulário de orçamento (novo e edição). */
 export async function carregarApoioForm() {
-  const [clientesRes, ambientesRes, tiposServico, modelosRes, visitas, produtos, servicos] = await Promise.all([
+  const [clientesRes, ambientesRes, tiposServico, modelosRes, visitas, produtos, servicos, cfg] = await Promise.all([
     api.get<{ data: Cliente[] }>('/clientes?perPage=1000').catch(() => ({ data: [] as Cliente[] })),
     api.get<{ data: Ambiente[] }>('/ambientes?perPage=1000').catch(() => ({ data: [] as Ambiente[] })),
     api.get<TipoServico[]>('/tipos-servico').catch(() => [] as TipoServico[]),
@@ -18,6 +18,7 @@ export async function carregarApoioForm() {
     api.get<VisitaRecente[]>('/orcamentos/visitas-recentes').catch(() => [] as VisitaRecente[]),
     api.get<Produto[]>('/produtos?ativo=true').catch(() => [] as Produto[]),
     api.get<ServicoCatalogo[]>('/catalogo-servicos?ativo=true').catch(() => [] as ServicoCatalogo[]),
+    api.get<{ orcamentoIntroducao?: string | null; observacoesOrcamento?: string | null }>('/configuracao').catch(() => ({} as { orcamentoIntroducao?: string | null; observacoesOrcamento?: string | null })),
   ])
   const produtosOpt: ProdutoOpt[] = produtos.map((p) => ({
     id: p.id, nome: p.nome, codigo: p.codigoInterno, unidade: p.unidade, preco: Number(p.precoVenda) || 0,
@@ -27,5 +28,7 @@ export async function carregarApoioForm() {
   return {
     clientes: clientesRes.data, ambientes: ambientesRes.data, tiposServico: tiposServico.filter((t) => t.ativo),
     modelos: modelosRes.data, visitas, produtos: produtosOpt, servicos: servicosOpt,
+    // textos padrão da empresa: entram preenchidos em todo orçamento novo (editáveis no próprio documento)
+    padroes: { introducao: cfg.orcamentoIntroducao ?? '', observacoes: cfg.observacoesOrcamento ?? '' },
   }
 }

@@ -1,20 +1,20 @@
 import PDFDocument = require('pdfkit');
 import { calcularTotais } from './orcamento-totais';
+import { IMPRESSAO_PADRAO, OpcoesImpressao } from './orcamento-impressao';
 
 export interface EmpresaPdf {
   nome: string; fantasia?: string | null; cnpj?: string | null; telefone?: string | null; email?: string | null;
   site?: string | null; endereco?: string | null; cidade?: string | null; uf?: string | null;
-  /** Texto padrão de observações da empresa (diferenciais, avisos), impresso em toda proposta */
-  observacoesPadrao?: string | null;
 }
 
 type Num = number | string | { toString(): string };
 export interface OrcamentoPdfDados {
-  numero: number; titulo: string; status: string; criadoEm: Date; validadeDias: number; observacoes?: string | null; formaPagamento?: string | null;
+  numero: number; titulo: string; introducao?: string | null; status: string; criadoEm: Date; validadeDias: number; observacoes?: string | null; formaPagamento?: string | null;
   descontoTipo?: string; desconto?: Num; frete?: Num;
   cliente: { razaoSocial: string; nomeFantasia?: string | null; documento?: string | null; endereco?: string | null; telefone?: string | null; celular?: string | null; email?: string | null; cidade?: string | null; uf?: string | null };
   criadoPor?: { nome?: string | null; email?: string | null } | null;
-  itens: { descricao: string; quantidade: Num; unidade: string; precoUnitario: Num; categoria?: string | null; codigo?: string | null }[];
+  itens: { descricao: string; quantidade: Num; unidade: string; precoUnitario: Num; categoria?: string | null; codigo?: string | null; detalhe?: string | null; ncm?: string | null }[];
+  anexos?: { nome: string; imagem: Buffer | null }[];
   parcelas?: { numero: number; vencimento: Date; valor: Num }[];
 }
 
@@ -42,7 +42,7 @@ const FUNDO = '#e9eaec';
  * Proposta comercial em PDF (para enviar por e-mail/WhatsApp): cabeçalho com logo e dados da empresa,
  * dados do cliente, serviços e produtos em tabelas separadas, pagamento, observações e assinatura.
  */
-export function gerarOrcamentoPdf(o: OrcamentoPdfDados, emp: EmpresaPdf, logo: Buffer | null): Promise<Buffer> {
+export function gerarOrcamentoPdf(o: OrcamentoPdfDados, emp: EmpresaPdf, logo: Buffer | null, op: OpcoesImpressao = IMPRESSAO_PADRAO): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const numeroTxt = String(o.numero).padStart(4, '0');
     const nomeEmpresa = emp.fantasia || emp.nome;
@@ -52,11 +52,12 @@ export function gerarOrcamentoPdf(o: OrcamentoPdfDados, emp: EmpresaPdf, logo: B
     pdf.on('end', () => resolve(Buffer.concat(partes)));
     pdf.on('error', reject);
 
-    const L = 30, R = 565, W = R - L, FIM = 785;
+    const L = 30, R = 565, W = R - L, FIM = 785
+    const FS = op.fonte === 'pequena' ? 7.5 : op.fonte === 'grande' ? 9.5 : 8.5;   // tamanho do texto corrente;
     const t = calcularTotais(o.itens, o.descontoTipo, o.desconto ?? 0, o.frete ?? 0);
     const validade = new Date(o.criadoEm.getTime() + o.validadeDias * 86_400_000);
     const garantir = (h: number) => { if (pdf.y + h > FIM) { pdf.addPage(); pdf.y = 30; return true; } return false; };
-    const medir = (txt: string, w: number, fonte = 'Helvetica', tam = 8.5) => pdf.font(fonte).fontSize(tam).heightOfString(txt || ' ', { width: w });
+    const medir = (txt: string, w: number, fonte = 'Helvetica', tam = FS) => pdf.font(fonte).fontSize(tam).heightOfString(txt || ' ', { width: w });
 
     /** Faixa cinza de título de seção */
     const faixa = (titulo: string, direita?: string) => {
@@ -83,7 +84,7 @@ export function gerarOrcamentoPdf(o: OrcamentoPdfDados, emp: EmpresaPdf, logo: B
     pdf.font('Helvetica-Bold').fontSize(8).fillColor(COR);
     let yDir = topo + 9;
     for (const l of [emp.telefone, emp.email, emp.site].filter(Boolean) as string[]) { pdf.text(l, xDir, yDir, { width: wDir, align: 'right' }); yDir += 11; }
-    if (o.criadoPor?.nome) {
+    if (op.vendedor && o.criadoPor?.nome) {
       pdf.font('Helvetica').fillColor(CINZA).text(`Vendedor: ${o.criadoPor.nome}`, xDir, yDir + 2, { width: wDir, align: 'right' });
     }
     pdf.y = topo + 76 + 8;
@@ -96,9 +97,9 @@ export function gerarOrcamentoPdf(o: OrcamentoPdfDados, emp: EmpresaPdf, logo: B
     pdf.fontSize(10).text(dia(o.criadoEm), L + 5, yT + 5.5, { width: W - 10, align: 'right', lineBreak: false });
     pdf.y = yT + 20 + 8;
 
-    pdf.font('Helvetica').fontSize(8.5).fillColor(COR).text(
-      `Segue proposta da ${nomeEmpresa}, elaborada com base em sua solicitação. Ficamos à disposição para dúvidas ou ajustes.`, L + 2, pdf.y, { width: W - 4 });
-    pdf.moveDown(0.6);
+    // Introdução do orçamento (texto padrão da empresa, editável em cada proposta); sem texto salvo, usa uma frase neutra
+    const intro = o.introducao == null ? `Segue proposta da ${nomeEmpresa}, elaborada com base em sua solicitação. Ficamos à disposição para dúvidas ou ajustes.` : o.introducao.trim();
+    if (intro) { pdf.font('Helvetica').fontSize(FS).fillColor(COR).text(intro, L + 2, pdf.y, { width: W - 4 }); pdf.moveDown(0.6); }
     if (o.titulo?.trim()) { pdf.font('Helvetica-Bold').fontSize(9).text(o.titulo.trim(), L + 2, pdf.y, { width: W - 4 }); pdf.moveDown(0.5); }
 
     // ── Validade ─────────────────────────────────────────────────────────
@@ -136,7 +137,23 @@ export function gerarOrcamentoPdf(o: OrcamentoPdfDados, emp: EmpresaPdf, logo: B
     pdf.y += 8;
 
     // ── Tabelas de serviços e produtos ───────────────────────────────────
-    const colCod = L + 34, colNome = L + 124, colQtd = L + 345, colUn = L + 405, colSub = L + 470;
+    // Colunas conforme o que a empresa escolheu mostrar; o NOME ocupa o espaço que sobrar
+    type Col = { id: string; titulo: string; w: number; alinha: 'left' | 'right'; x: number };
+    const defs: Omit<Col, 'x'>[] = ([
+      op.itemNumero && { id: 'item', titulo: 'ITEM', w: 30, alinha: 'left' },
+      op.codigo && { id: 'codigo', titulo: 'CÓDIGO', w: 80, alinha: 'left' },
+      { id: 'nome', titulo: 'NOME', w: 0, alinha: 'left' },
+      op.ncm && { id: 'ncm', titulo: 'NCM', w: 58, alinha: 'left' },
+      op.unidade && { id: 'un', titulo: 'UN.', w: 32, alinha: 'left' },
+      { id: 'qtd', titulo: 'QTD.', w: 52, alinha: 'right' },
+      op.valorUnitario && { id: 'unit', titulo: 'VR. UNIT.', w: 62, alinha: 'right' },
+      op.subtotal && { id: 'sub', titulo: 'SUBTOTAL', w: 72, alinha: 'right' },
+    ] as (Omit<Col, 'x'> | false)[]).filter((c): c is Omit<Col, 'x'> => !!c);
+    const sobra = W - defs.reduce((s2, c) => s2 + c.w, 0);
+    defs.find((c) => c.id === 'nome')!.w = sobra;
+    let xAcc = L;
+    const cols: Col[] = defs.map((c) => { const col = { ...c, x: xAcc }; xAcc += c.w; return col; });
+    const col = (id: string) => cols.find((c) => c.id === id);
     const tabela = (titulo: string, itens: OrcamentoPdfDados['itens']) => {
       if (!itens.length) return;
       faixa(titulo);
@@ -144,39 +161,37 @@ export function gerarOrcamentoPdf(o: OrcamentoPdfDados, emp: EmpresaPdf, logo: B
         const y = pdf.y;
         pdf.rect(L, y, W, 17).lineWidth(0.7).strokeColor(BORDA).stroke();
         pdf.font('Helvetica-Bold').fontSize(8).fillColor(COR);
-        pdf.text('ITEM', L + 4, y + 5, { width: 30, lineBreak: false });
-        pdf.text('CÓDIGO', colCod + 4, y + 5, { width: 85, lineBreak: false });
-        pdf.text('NOME', colNome + 4, y + 5, { width: 200, lineBreak: false });
-        pdf.text('QTD.', colQtd, y + 5, { width: 55, align: 'right', lineBreak: false });
-        pdf.text('VR. UNIT.', colUn, y + 5, { width: 60, align: 'right', lineBreak: false });
-        pdf.text('SUBTOTAL', colSub, y + 5, { width: R - colSub - 6, align: 'right', lineBreak: false });
+        for (const c of cols) pdf.text(c.titulo, c.x + 4, y + 5, { width: c.w - 8, align: c.alinha, lineBreak: false });
         pdf.y = y + 17;
       };
       cabecalho();
       let somaQtd = 0, somaTotal = 0;
+      const mostraDetalhe = (it: OrcamentoPdfDados['itens'][number]) => (it.categoria === 'peca' ? op.descricaoProduto : op.descricaoServico) && !!it.detalhe?.trim();
       itens.forEach((it, i) => {
-        const wNome = colQtd - colNome - 10;
-        const h = Math.max(20, medir(it.descricao, wNome) + 10, medir(it.codigo ?? '', 84) + 10);
+        const wNome = col('nome')!.w - 8;
+        const detalhe = mostraDetalhe(it) ? it.detalhe!.trim().slice(0, 600) : '';
+        const hNome = medir(it.descricao, wNome) + (detalhe ? medir(detalhe, wNome, 'Helvetica', FS - 1) + 2 : 0);
+        const h = Math.max(20, hNome + 10, col('codigo') ? medir(it.codigo ?? '', col('codigo')!.w - 8) + 10 : 0);
         if (garantir(h + 2)) cabecalho();
         const y = pdf.y;
         pdf.rect(L, y, W, h).lineWidth(0.7).strokeColor(BORDA).stroke();
-        pdf.font('Helvetica').fontSize(8.5).fillColor(COR);
-        pdf.text(String(i + 1), L + 4, y + 6, { width: 28, lineBreak: false });
-        pdf.text(it.codigo ?? '', colCod + 4, y + 6, { width: 84 });
-        pdf.text(it.descricao, colNome + 4, y + 6, { width: wNome });
-        pdf.text(qtd(it.quantidade), colQtd, y + 6, { width: 55, align: 'right', lineBreak: false });
-        pdf.text(num2(it.precoUnitario), colUn, y + 6, { width: 60, align: 'right', lineBreak: false });
-        pdf.text(num2(linhaTotal(it)), colSub, y + 6, { width: R - colSub - 6, align: 'right', lineBreak: false });
+        pdf.font('Helvetica').fontSize(FS).fillColor(COR);
+        const cel = (id: string, txt: string, quebra = false) => { const c = col(id); if (c) pdf.text(txt, c.x + 4, y + 6, { width: c.w - 8, align: c.alinha, lineBreak: quebra }); };
+        cel('item', String(i + 1)); cel('codigo', it.codigo ?? '', true); cel('ncm', it.ncm ?? ''); cel('un', it.unidade);
+        cel('qtd', qtd(it.quantidade)); cel('unit', num2(it.precoUnitario)); cel('sub', num2(linhaTotal(it)));
+        const cn = col('nome')!;
+        pdf.font('Helvetica').fontSize(FS).fillColor(COR).text(it.descricao, cn.x + 4, y + 6, { width: wNome });
+        if (detalhe) pdf.font('Helvetica').fontSize(FS - 1).fillColor(CINZA).text(detalhe, cn.x + 4, pdf.y + 2, { width: wNome });
         pdf.y = y + h;
         somaQtd += Number(it.quantidade); somaTotal += linhaTotal(it);
       });
       garantir(22);
       const y = pdf.y;
       pdf.rect(L, y, W, 18).fillAndStroke(FUNDO, BORDA);
-      pdf.font('Helvetica-Bold').fontSize(8.5).fillColor(COR);
+      pdf.font('Helvetica-Bold').fontSize(FS).fillColor(COR);
       pdf.text('TOTAL', L + 4, y + 5.5, { width: 60, lineBreak: false });
-      pdf.text(qtd(somaQtd), colQtd, y + 5.5, { width: 55, align: 'right', lineBreak: false });
-      pdf.text(num2(somaTotal), colSub, y + 5.5, { width: R - colSub - 6, align: 'right', lineBreak: false });
+      const cq = col('qtd')!; pdf.text(qtd(somaQtd), cq.x + 4, y + 5.5, { width: cq.w - 8, align: 'right', lineBreak: false });
+      const cs = col('sub'); if (cs) pdf.text(num2(somaTotal), cs.x + 4, y + 5.5, { width: cs.w - 8, align: 'right', lineBreak: false });
       pdf.y = y + 18 + 8;
     };
     tabela('SERVIÇOS', o.itens.filter((i) => i.categoria !== 'peca'));
@@ -226,19 +241,41 @@ export function gerarOrcamentoPdf(o: OrcamentoPdfDados, emp: EmpresaPdf, logo: B
       pdf.y += 10;
     }
 
-    // ── Observações (da proposta + padrão da empresa) ────────────────────
-    const obs = [o.observacoes?.trim(), emp.observacoesPadrao?.trim()].filter(Boolean).join('\n\n');
+    // ── Observações (texto da proposta; o padrão da empresa entra sozinho ao criar) ──
+    const obs = o.observacoes?.trim();
     if (obs) {
       garantir(60);
       faixa('OBSERVAÇÕES');
       pdf.y += 4;
-      // quebra por parágrafo para permitir quebra de página no meio de textos longos
+      // quebra por linha para permitir quebra de página no meio de textos longos
       for (const linha of obs.split('\n')) {
         const h = medir(linha, W - 8) + 1;
         garantir(h);
-        pdf.font('Helvetica').fontSize(8.5).fillColor(COR).text(linha || ' ', L + 4, pdf.y, { width: W - 8 });
+        pdf.font('Helvetica').fontSize(FS).fillColor(COR).text(linha || ' ', L + 4, pdf.y, { width: W - 8 });
       }
       pdf.y += 10;
+    }
+
+    // ── Anexos: nomes e, se a empresa quiser, as imagens ─────────────────
+    if (op.anexos && o.anexos?.length) {
+      garantir(60);
+      faixa('ANEXOS');
+      pdf.y += 4;
+      for (const a of o.anexos) {
+        garantir(14);
+        pdf.font('Helvetica').fontSize(FS).fillColor(COR).text(`• ${a.nome}`, L + 4, pdf.y, { width: W - 8 });
+        if (a.imagem) {
+          try {
+            const img = (pdf as any).openImage(a.imagem) as { width: number; height: number };
+            const escala = Math.min(1, W / img.width, 230 / img.height);
+            const hImg = img.height * escala;
+            garantir(hImg + 8);
+            pdf.image(a.imagem, L + 4, pdf.y + 3, { fit: [W - 8, 230] });
+            pdf.y += hImg + 8;
+          } catch { /* imagem inválida: fica só o nome */ }
+        }
+      }
+      pdf.y += 8;
     }
 
     // ── Assinatura do cliente ────────────────────────────────────────────

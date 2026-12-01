@@ -1,3 +1,4 @@
+import { normalizarImpressao } from '../orcamentos/orcamento-impressao';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -28,6 +29,8 @@ type UpsertDto = {
   site?: string | null;
   instrucoesOs?: string | null;
   observacoesOrcamento?: string | null;
+  orcamentoIntroducao?: string | null;
+  orcamentoImpressao?: unknown;
   agrupamentoOsPadrao?: string;
   cidade?: string | null;
   uf?: string | null;
@@ -74,7 +77,7 @@ export class ConfiguracaoEmpresaService {
 
   async get() {
     const config = await this.prisma.configuracaoEmpresa.findFirst({ include: INCLUDE_RESPONSAVEL });
-    return config ?? {
+    return config ? { ...config, orcamentoImpressao: normalizarImpressao(config.orcamentoImpressao) } : {
       id: null,
       nomeEmpresa: 'Orbitalis',
       nomeFantasia: null,
@@ -87,6 +90,8 @@ export class ConfiguracaoEmpresaService {
       site: null,
       instrucoesOs: null,
       observacoesOrcamento: null,
+      orcamentoIntroducao: null,
+      orcamentoImpressao: normalizarImpressao(null),
       agrupamentoOsPadrao: 'cliente',
       cidade: null,
       uf: null,
@@ -101,13 +106,14 @@ export class ConfiguracaoEmpresaService {
   }
 
   async upsert(data: UpsertDto) {
-    const { responsavelTecnicoId, cidade, uf, codigoIbge, email, site, instrucoesOs, observacoesOrcamento, agrupamentoOsPadrao, ...rest } = data;
+    const { responsavelTecnicoId, cidade, uf, codigoIbge, email, site, instrucoesOs, observacoesOrcamento, orcamentoIntroducao, orcamentoImpressao, agrupamentoOsPadrao, ...rest } = data;
     // campos de texto opcionais: vazio limpa
-    const textos: { email?: string | null; site?: string | null; instrucoesOs?: string | null; observacoesOrcamento?: string | null } = {};
+    const textos: { email?: string | null; site?: string | null; instrucoesOs?: string | null; observacoesOrcamento?: string | null; orcamentoIntroducao?: string | null } = {};
     if (email !== undefined) textos.email = (email ?? '').trim().slice(0, 255) || null;
     if (site !== undefined) textos.site = (site ?? '').trim().slice(0, 255) || null;
     if (instrucoesOs !== undefined) textos.instrucoesOs = (instrucoesOs ?? '').trim().slice(0, 2000) || null;
     if (observacoesOrcamento !== undefined) textos.observacoesOrcamento = (observacoesOrcamento ?? '').trim().slice(0, 4000) || null;
+    if (orcamentoIntroducao !== undefined) textos.orcamentoIntroducao = (orcamentoIntroducao ?? '').trim().slice(0, 4000) || null;
     if (agrupamentoOsPadrao !== undefined && !['cliente', 'ambiente'].includes(agrupamentoOsPadrao)) {
       throw new BadRequestException("Agrupamento deve ser 'cliente' ou 'ambiente'");
     }
@@ -124,6 +130,7 @@ export class ConfiguracaoEmpresaService {
       if (logo.length > 1_500_000) throw new BadRequestException('O arquivo do logo ficou grande demais. Use uma imagem menor.');
       updateData.logoUrl = logo || null;
     }
+    if (orcamentoImpressao !== undefined) updateData.orcamentoImpressao = normalizarImpressao(orcamentoImpressao) as any;
     if (agrupamentoOsPadrao !== undefined) updateData.agrupamentoOsPadrao = agrupamentoOsPadrao;
     if (responsavelTecnicoId !== undefined) {
       updateData.responsavelTecnicoId = responsavelTecnicoId || null;
@@ -150,6 +157,8 @@ export class ConfiguracaoEmpresaService {
         site: textos.site ?? null,
         instrucoesOs: textos.instrucoesOs ?? null,
         observacoesOrcamento: textos.observacoesOrcamento ?? null,
+        orcamentoIntroducao: textos.orcamentoIntroducao ?? null,
+        orcamentoImpressao: orcamentoImpressao !== undefined ? (normalizarImpressao(orcamentoImpressao) as any) : undefined,
         agrupamentoOsPadrao: agrupamentoOsPadrao ?? 'cliente',
         cidade: local.cidade ?? null,
         uf: local.uf ?? null,

@@ -494,6 +494,8 @@ model ConfiguracaoEmpresa {
   site         String?  @db.VarChar(255)
   instrucoesOs String?  @map("instrucoes_os") @db.Text
   observacoesOrcamento String? @map("observacoes_orcamento") @db.Text
+  orcamentoIntroducao  String? @map("orcamento_introducao") @db.Text
+  orcamentoImpressao   Json?   @map("orcamento_impressao")
   // Agrupamento padrão das O.S. geradas pelos planos preventivos: 'cliente' ou 'ambiente'
   agrupamentoOsPadrao String @default("cliente") @map("agrupamento_os_padrao") @db.VarChar(10)
   // Localização da empresa (base para feriados estaduais/municipais e documentos)
@@ -599,6 +601,7 @@ model Orcamento {
   status       OrcamentoStatus @default(rascunho)
   titulo       String          @db.VarChar(255)
   validadeDias Int             @default(30) @map("validade_dias")
+  introducao   String?         @db.Text
   observacoes  String?         @db.Text
   tokenPublico String          @unique @default(uuid()) @map("token_publico") @db.Uuid
 

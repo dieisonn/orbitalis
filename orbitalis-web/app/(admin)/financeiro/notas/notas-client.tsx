@@ -1,7 +1,8 @@
 'use client'
 import { useRouter, useSearchParams, usePathname } from 'next/navigation'
 import { useState, useTransition } from 'react'
-import { Download, Printer, FileCode, XCircle, RotateCcw, Trash2, Plus } from 'lucide-react'
+import Link from 'next/link'
+import { Download, Printer, FileCode, XCircle, RotateCcw, Trash2, Plus, Settings } from 'lucide-react'
 import { Modal, Campo, inputCls } from '@/components/ui/modal'
 import { Paginacao } from '@/components/ui/paginacao'
 import { brl, dataBr } from '@/lib/financeiro'
@@ -53,9 +54,12 @@ export function NotasClient({ itens, total, pagina, limite, status, q, clientes,
               className={`px-3 py-1.5 text-xs font-medium rounded-lg border ${(status || 'todas') === k ? 'bg-primary text-white border-primary' : 'border-border text-gray-700 hover:bg-surface'}`}>{r}</button>
           ))}
         </div>
+        <div className="flex items-center gap-2">
+        <Link href="/financeiro/notas/configuracoes" title="Configurações de notas fiscais" aria-label="Configurações de notas fiscais" className="p-2 text-gray-500 hover:text-primary hover:bg-white rounded-lg border border-transparent hover:border-border"><Settings size={17} /></Link>
         <button type="button" onClick={() => setNova(true)} className="inline-flex items-center gap-2 px-4 py-2 bg-action text-white text-sm font-medium rounded-lg hover:bg-action/90">
           <Plus size={15} aria-hidden /> Nova NFS-e
         </button>
+        </div>
       </div>
       <form onSubmit={(e) => { e.preventDefault(); aplicar({ q: busca }) }} className="flex gap-2">
         <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Tomador, descrição, número…" className={`${inputCls} max-w-sm`} />

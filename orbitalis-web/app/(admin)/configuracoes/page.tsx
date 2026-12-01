@@ -1,10 +1,7 @@
 import { api } from '@/lib/api'
 import { ConfiguracaoForm } from './form'
-import { ResponsavelTecnicoCard } from './responsavel-tecnico-card'
-import { ConfiabilidadeCard } from './confiabilidade-card'
+import Link from 'next/link'
 import { NumeracaoCard, type Numeracao } from './numeracao-card'
-import { FiscalCard } from './fiscal-card'
-import type { ConfigFiscal } from '@/lib/nfse'
 
 type Config = {
   nomeEmpresa: string
@@ -29,8 +26,6 @@ type Config = {
   custoHoraParada?: number | null
 }
 
-type Tecnico = { id: string; email: string; nome: string | null; crea: string | null }
-
 export default async function ConfiguracoesPage({
 }: {
   searchParams: Promise<Record<string, string>>
@@ -40,25 +35,20 @@ export default async function ConfiguracoesPage({
     nomeEmpresa: 'Orbitalis', nomeFantasia: null, logoUrl: null,
     corPrimaria: '#0505ad', cnpj: null, telefone: null, endereco: null,
   }
-  let tecnicos: Tecnico[] = []
   let numeracoes: Numeracao[] = []
-  let fiscal: ConfigFiscal | null = null
   try {
     [config] = await Promise.all([
       api.get<Config>('/configuracao'),
     ])
-    const tecnicosRes = await api.get<{ data: Tecnico[] }>('/usuarios/tecnicos?perPage=1000').catch(() => ({ data: [] as Tecnico[] }))
-    tecnicos = tecnicosRes.data
     numeracoes = await api.get<Numeracao[]>('/configuracao/numeracao').catch(() => [] as Numeracao[])
-    fiscal = await api.get<ConfigFiscal>('/fiscal/config').catch(() => null)
   } catch { /* usa padrão */ }
 
   return (
     <div className="max-w-2xl space-y-6">
       <div className="mb-2">
-        <h1 className="text-xl font-semibold text-gray-900">Configurações</h1>
+        <h1 className="text-xl font-semibold text-gray-900">Empresa e marca</h1>
         <p className="text-gray-500 text-sm mt-1">
-          Personalize a identidade visual da plataforma.
+          Dados, logo e cores que aparecem em todo o sistema e nos documentos.
         </p>
       </div>
 
@@ -66,21 +56,13 @@ export default async function ConfiguracoesPage({
         <ConfiguracaoForm config={config} />
       </div>
 
-      <ResponsavelTecnicoCard
-        tecnicos={tecnicos}
-        responsavelTecnicoId={config.responsavelTecnicoId ?? null}
-        responsavelTecnico={config.responsavelTecnico ?? null}
-      />
+      <p className="text-sm text-gray-500 bg-white rounded-xl border border-border px-5 py-4">
+        As configurações de cada área ficam junto dela: <Link href="/orcamentos/configuracoes" className="text-primary underline">Orçamentos</Link>,{' '}
+        <Link href="/ordens-servico/configuracoes" className="text-primary underline">Ordens de serviço</Link> (inclui responsável técnico e confiabilidade) e{' '}
+        <Link href="/financeiro/notas/configuracoes" className="text-primary underline">Notas fiscais</Link>.
+      </p>
 
-      {fiscal && <FiscalCard config={fiscal} />}
-
-      {numeracoes.length > 0 && <NumeracaoCard numeracoes={numeracoes} />}
-
-      <ConfiabilidadeCard
-        mttrLimiteHoras={config.mttrLimiteHoras ?? null}
-        mtbfLimiteDias={config.mtbfLimiteDias ?? null}
-        custoHoraParada={config.custoHoraParada ?? null}
-      />
+      {numeracoes.length > 0 && <NumeracaoCard numeracoes={numeracoes.filter((n) => !['orcamento', 'ordem_servico'].includes(n.nome))} />}
     </div>
   )
 }

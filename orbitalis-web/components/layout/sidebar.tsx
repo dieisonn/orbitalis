@@ -41,7 +41,8 @@ import { ThemeToggle } from '@/components/ui/theme-toggle'
 import { SearchButton } from '@/components/ui/search-palette'
 import { rotaPermitida } from '@/lib/modulos'
 
-type NavItem = { href: string; label: string; icon: typeof Bell }
+// `config`: página de configurações deste módulo, mostrada logo abaixo dele (cada área configura o que é dela)
+type NavItem = { href: string; label: string; icon: typeof Bell; config?: string }
 // Grupos na ordem do fluxo de trabalho: orçar → executar → faturar → acompanhar.
 // `aberto`: já vem expandido; os demais ficam recolhidos até a pessoa abrir (a escolha fica salva).
 const NAV_GROUPS: { id: string; label: string | null; aberto?: boolean; items: NavItem[] }[] = [
@@ -57,7 +58,7 @@ const NAV_GROUPS: { id: string; label: string | null; aberto?: boolean; items: N
     id: 'comercial', label: 'Comercial', aberto: true,
     items: [
       { href: '/clientes',      label: 'Clientes',         icon: Users },
-      { href: '/orcamentos',    label: 'Orçamentos',       icon: ReceiptText },
+      { href: '/orcamentos',    label: 'Orçamentos',       icon: ReceiptText, config: '/orcamentos/configuracoes' },
       { href: '/contratos',     label: 'Contratos',        icon: FileText },
       { href: '/funil-visitas', label: 'Funil de visitas', icon: Filter },
     ],
@@ -65,7 +66,7 @@ const NAV_GROUPS: { id: string; label: string | null; aberto?: boolean; items: N
   {
     id: 'operacao', label: 'Operação', aberto: true,
     items: [
-      { href: '/ordens-servico',    label: 'Ordens de serviço',  icon: ClipboardList },
+      { href: '/ordens-servico',    label: 'Ordens de serviço',  icon: ClipboardList, config: '/ordens-servico/configuracoes' },
       { href: '/planos-manutencao', label: 'Planos preventivos', icon: CalendarClock },
       { href: '/ambientes',         label: 'Ambientes',          icon: Building2 },
       { href: '/equipamentos',      label: 'Equipamentos',       icon: Cpu },
@@ -75,7 +76,7 @@ const NAV_GROUPS: { id: string; label: string | null; aberto?: boolean; items: N
     id: 'financeiro', label: 'Financeiro', aberto: true,
     items: [
       { href: '/financeiro',       label: 'Contas e fluxo', icon: TrendingUp },
-      { href: '/financeiro/notas', label: 'Notas fiscais',  icon: Receipt },
+      { href: '/financeiro/notas', label: 'Notas fiscais',  icon: Receipt, config: '/financeiro/notas/configuracoes' },
     ],
   },
   {
@@ -108,7 +109,7 @@ const NAV_GROUPS: { id: string; label: string | null; aberto?: boolean; items: N
   },
 ]
 
-const ALL_HREFS = NAV_GROUPS.flatMap((g) => g.items.map((i) => i.href))
+const ALL_HREFS = NAV_GROUPS.flatMap((g) => g.items.flatMap((i) => (i.config ? [i.href, i.config] : [i.href])))
 
 const EXACT_ROUTES = new Set([
   '/dashboard',
@@ -219,7 +220,7 @@ export default function Sidebar({ config, alertasCount = 0, user }: { config?: C
                 )}
                 {aberto && (
                   <ul className="space-y-px">
-                    {group.items.map(({ href, label, icon: Icon }) => {
+                    {group.items.map(({ href, label, icon: Icon, config }) => {
                       const ativo = isActive(href, path)
                       const ehAlertas = href === '/alertas'
                       return (
@@ -244,6 +245,20 @@ export default function Sidebar({ config, alertasCount = 0, user }: { config?: C
                               </span>
                             )}
                           </Link>
+                          {config && rotaPermitida(config, acesso) && (
+                            <Link
+                              href={config}
+                              onClick={() => setOpen(false)}
+                              aria-current={isActive(config, path) ? 'page' : undefined}
+                              className={[
+                                'flex items-center gap-2 ml-[22px] pl-3 pr-2 py-0.5 rounded-md text-[12.5px] transition-colors border-l border-[var(--nav-border)]',
+                                isActive(config, path) ? 'text-primary font-semibold bg-white' : 'text-gray-500 hover:text-gray-900 hover:bg-white/60',
+                              ].join(' ')}
+                            >
+                              <Settings size={12} className="shrink-0" />
+                              Configurações
+                            </Link>
+                          )}
                         </li>
                       )
                     })}

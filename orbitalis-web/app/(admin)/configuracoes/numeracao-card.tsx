@@ -39,13 +39,19 @@ function Linha({ n }: { n: Numeracao }) {
   )
 }
 
+/** Só as linhas (para usar dentro de uma seção de configurações de módulo). */
+export function NumeracaoLinhas({ numeracoes }: { numeracoes: Numeracao[] }) {
+  if (!numeracoes.length) return <p className="text-sm text-gray-500">Numeração indisponível no momento.</p>
+  return <ul className="divide-y divide-border">{numeracoes.map((n) => <Linha key={n.nome} n={n} />)}</ul>
+}
+
 export function NumeracaoCard({ numeracoes }: { numeracoes: Numeracao[] }) {
   return (
     <div className="bg-white rounded-xl p-6 border border-border">
       <div className="flex items-center gap-3 mb-2">
         <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center shrink-0"><Hash size={16} className="text-primary" /></div>
         <div>
-          <p className="font-semibold text-gray-900 text-sm">Numeração dos documentos</p>
+          <p className="font-semibold text-gray-900 text-sm">Numeração dos demais cadastros</p>
           <p className="text-xs text-gray-500 mt-0.5">Vindo de outro sistema? Defina em que número a contagem continua. Só é possível avançar, nunca voltar, para não repetir números já usados.</p>
         </div>
       </div>

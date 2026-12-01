@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto';
 import { ArmazenamentoService, chaveAnexo } from '../armazenamento/armazenamento.service';
 import { getTenantId } from '../../common/tenant.context';
 import { baixarLogo } from '../nfse/logo';
+import { normalizarImpressao } from './orcamento-impressao';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { OrcamentoStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -165,7 +166,9 @@ export class OrcamentosService {
     });
     if (!orc) throw new NotFoundException('Orçamento não encontrado');
     // A página de aprovação mostra a marca da empresa (logo e contato)
-    return { ...paraPublico(orc), empresa: await this.empresaDoOrcamento(orc.empresaId) };
+    const { impressao, ...empresa } = await this.empresaDoOrcamento(orc.empresaId);
+    void impressao;
+    return { ...paraPublico(orc), empresa };
   }
 
   /** Dados públicos da empresa dona do orçamento (nome, contato e logo) para a página de aprovação e o PDF. */
@@ -176,7 +179,7 @@ export class OrcamentosService {
     return {
       nome: cfg?.nomeEmpresa ?? cadastro?.nomeEmpresa ?? 'Empresa', fantasia: cfg?.nomeFantasia ?? cadastro?.nomeFantasia ?? null, cnpj: cfg?.cnpj ?? null, telefone: cfg?.telefone ?? null,
       email: cfg?.email ?? null, site: cfg?.site ?? null, endereco: cfg?.endereco ?? null, cidade: cfg?.cidade ?? null, uf: cfg?.uf ?? null,
-      observacoesPadrao: cfg?.observacoesOrcamento ?? null,
+      impressao: normalizarImpressao(cfg?.orcamentoImpressao),
       logoUrl: cfg?.logoUrl ?? null, corPrimaria: cfg?.corPrimaria ?? null,
     };
   }
@@ -196,17 +199,35 @@ export class OrcamentosService {
 
   private async montarPdf(orc: any, empresaId: string | null) {
     const emp = await this.empresaDoOrcamento(empresaId);
-    // Código de cada item vem do cadastro de produtos/serviços (quando o item foi escolhido de lá)
+    // Dados do cadastro de cada item (código, descrição, NCM), quando o item foi escolhido de lá
     const idsProd = [...new Set(orc.itens.map((i: any) => i.produtoId).filter(Boolean))] as string[];
     const idsServ = [...new Set(orc.itens.map((i: any) => i.servicoId).filter(Boolean))] as string[];
     const [prods, servs] = await Promise.all([
-      idsProd.length ? this.prisma.produto.findMany({ where: { id: { in: idsProd } }, select: { id: true, codigoInterno: true, codigoBarras: true } }) : [],
-      idsServ.length ? this.prisma.servico.findMany({ where: { id: { in: idsServ } }, select: { id: true, codigo: true } }) : [],
+      idsProd.length ? this.prisma.produto.findMany({ where: { id: { in: idsProd } }, select: { id: true, codigoInterno: true, codigoBarras: true, descricao: true, ncm: true } }) : [],
+      idsServ.length ? this.prisma.servico.findMany({ where: { id: { in: idsServ } }, select: { id: true, codigo: true, descricao: true } }) : [],
     ]);
-    const codProd = new Map<string, string | null>(prods.map((p: any): [string, string | null] => [p.id, p.codigoInterno || p.codigoBarras || null]));
-    const codServ = new Map<string, string | null>(servs.map((s: any): [string, string | null] => [s.id, s.codigo || null]));
-    const itens = orc.itens.map((i: any) => ({ ...i, codigo: (i.produtoId ? codProd.get(i.produtoId) : i.servicoId ? codServ.get(i.servicoId) : null) ?? null }));
-    const pdf = await gerarOrcamentoPdf({ ...orc, itens }, emp, await baixarLogo(emp.logoUrl));
+    const pMap = new Map<string, any>(prods.map((p: any): [string, any] => [p.id, p]));
+    const sMap = new Map<string, any>(servs.map((s: any): [string, any] => [s.id, s]));
+    const itens = orc.itens.map((i: any) => {
+      const p = i.produtoId ? pMap.get(i.produtoId) : null;
+      const s = i.servicoId ? sMap.get(i.servicoId) : null;
+      return { ...i, codigo: p ? p.codigoInterno || p.codigoBarras || null : s?.codigo ?? null, detalhe: p?.descricao ?? s?.descricao ?? null, ncm: p?.ncm ?? null };
+    });
+    // Anexos: imagens JPG/PNG podem sair no PDF (até 8, para o arquivo não ficar enorme); os demais saem só pelo nome
+    const opcoes = emp.impressao;
+    const anexosLista = opcoes.anexos
+      ? await this.prisma.orcamentoAnexo.findMany({ where: { orcamentoId: orc.id }, orderBy: { criadoEm: 'asc' }, select: { id: true, nome: true, tipo: true, conteudo: true, storageKey: true } })
+      : [];
+    const anexos: { nome: string; imagem: Buffer | null }[] = [];
+    let imagens = 0;
+    for (const a of anexosLista) {
+      let imagem: Buffer | null = null;
+      if (opcoes.imagemAnexo && ['image/jpeg', 'image/png'].includes(a.tipo) && imagens < 8) {
+        try { imagem = a.storageKey ? await this.armazenamento.ler(a.storageKey) : Buffer.from(a.conteudo ?? []); imagens++; } catch { imagem = null; }
+      }
+      anexos.push({ nome: a.nome, imagem });
+    }
+    const pdf = await gerarOrcamentoPdf({ ...orc, itens, anexos }, emp, await baixarLogo(emp.logoUrl), opcoes);
     const limpa = (t: string) => t.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim();
     const nome = `${limpa(emp.fantasia || emp.nome).slice(0, 60)} - ${limpa(orc.cliente.nomeFantasia || orc.cliente.razaoSocial).slice(0, 60)} - ORC-${String(orc.numero).padStart(4, '0')}.pdf`;
     return { pdf, nome };
@@ -255,10 +276,13 @@ export class OrcamentosService {
     await this.validarItensDoCadastro(dto.itens);
     const totais = calcularTotais(dto.itens, dto.descontoTipo, dto.desconto, dto.frete);
     this.validarParcelas(dto.parcelas, totais.total);
+    // Textos padrão da empresa entram sozinhos quando não vêm no pedido (a tela já os mostra preenchidos para editar)
+    const cfg = await this.prisma.configuracaoEmpresa.findFirst({ select: { orcamentoIntroducao: true, observacoesOrcamento: true } });
     const criado = await this.prisma.orcamento.create({
       data: {
         titulo: dto.titulo,
-        observacoes: dto.observacoes,
+        introducao: dto.introducao ?? cfg?.orcamentoIntroducao ?? null,
+        observacoes: dto.observacoes ?? cfg?.observacoesOrcamento ?? undefined,
         observacoesInternas: dto.observacoesInternas || null,
         validadeDias: dto.validadeDias ?? 30,
         clienteId: dto.clienteId,
@@ -314,6 +338,7 @@ export class OrcamentosService {
         ...(dto.tipoServicoId !== undefined ? { tipoServicoId: dto.tipoServicoId } : {}),
         ...(dto.modeloChecklistId !== undefined ? { modeloChecklistId: dto.modeloChecklistId } : {}),
         ...(dto.titulo    ? { titulo: dto.titulo }       : {}),
+        ...(dto.introducao !== undefined ? { introducao: dto.introducao } : {}),
         ...(dto.observacoes !== undefined ? { observacoes: dto.observacoes } : {}),
         ...(dto.observacoesInternas !== undefined ? { observacoesInternas: dto.observacoesInternas || null } : {}),
         ...(dto.validadeDias ? { validadeDias: dto.validadeDias } : {}),

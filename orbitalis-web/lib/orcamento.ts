@@ -46,7 +46,7 @@ export const fmtData = (d: string | null | undefined) => (d ? new Date(d).toLoca
 
 export type OrcamentoCompleto = {
   id: string; numero: number; status: StatusOrcamento; titulo: string; validadeDias: number
-  observacoes: string | null; observacoesInternas: string | null; tokenPublico: string
+  introducao?: string | null; observacoes: string | null; observacoesInternas: string | null; tokenPublico: string
   criadoEm: string; aprovadoEm: string | null; rejeitadoEm: string | null
   descontoTipo: 'valor' | 'percentual'; desconto: number | string; frete: number | string; formaPagamento: string | null
   clienteId: string

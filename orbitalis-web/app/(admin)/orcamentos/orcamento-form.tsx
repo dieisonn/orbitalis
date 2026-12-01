@@ -32,7 +32,7 @@ const doisDec = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100
 type TipoOsOrc = TipoOs | 'nao_se_aplica'
 
 export function OrcamentoForm({
-  clientes, ambientes, tiposServico, modelos, visitas = [], produtos, servicos, inicial, prefill,
+  clientes, ambientes, tiposServico, modelos, visitas = [], produtos, servicos, inicial, prefill, padroes,
 }: {
   clientes: Cliente[]
   ambientes: Ambiente[]
@@ -41,6 +41,8 @@ export function OrcamentoForm({
   modelos: ModeloResumo[]
   produtos: ProdutoOpt[]
   servicos: ServicoOpt[]
+  /** Textos padrão da empresa (Orçamentos → Configurações): entram preenchidos em orçamento novo */
+  padroes?: { introducao: string; observacoes: string }
   /** Preenchido na edição */
   inicial?: OrcamentoCompleto
   /** Novo orçamento vindo de uma visita */
@@ -60,7 +62,8 @@ export function OrcamentoForm({
   const [ambientesExtras, setAmbientesExtras] = useState<Ambiente[]>([])
   const [tipoServicoId, setTipoServicoId] = useState(inicial?.tipoServicoId ?? '')
   const [modeloChecklistId, setModeloChecklistId] = useState(inicial?.modeloChecklistId ?? '')
-  const [observacoes, setObservacoes] = useState(inicial?.observacoes ?? '')
+  const [introducao, setIntroducao] = useState(inicial ? inicial.introducao ?? '' : padroes?.introducao ?? '')
+  const [observacoes, setObservacoes] = useState(inicial ? inicial.observacoes ?? '' : padroes?.observacoes ?? '')
   const [observacoesInternas, setObservacoesInternas] = useState(inicial?.observacoesInternas ?? '')
   const [itens, setItens] = useState<ItemRow[]>(() =>
     inicial?.itens.length
@@ -144,7 +147,9 @@ export function OrcamentoForm({
         tipoServicoId: tipoServicoId || (editando ? null : undefined),
         modeloChecklistId: modeloChecklistId || (editando ? null : undefined),
         validadeDias: parseInt(validadeDias) || 30,
-        observacoes: observacoes || (editando ? '' : undefined),
+        // sempre enviados: texto apagado de propósito não pode voltar ao padrão da empresa
+        introducao,
+        observacoes,
         observacoesInternas: observacoesInternas || (editando ? '' : undefined),
         descontoTipo, desconto: parseFloat(desconto) || 0, frete: parseFloat(frete) || 0,
         formaPagamento: formaPagamento || (editando ? '' : undefined),
@@ -205,8 +210,13 @@ export function OrcamentoForm({
             <input type="number" min="1" value={validadeDias} onChange={(e) => setValidadeDias(e.target.value)} className={inputCls} />
           </div>
           <div className="md:col-span-2">
+            <label className="block text-xs font-medium text-gray-500 mb-1">Introdução (abre a proposta)</label>
+            <textarea value={introducao} onChange={(e) => setIntroducao(e.target.value)} rows={3} placeholder="Ex.: Segue proposta elaborada com base em sua solicitação…" className={`${inputCls} resize-y`} />
+            <p className="text-[11px] text-gray-400 mt-1">Vem do texto padrão da empresa; você pode mudar só neste orçamento.</p>
+          </div>
+          <div className="md:col-span-2">
             <label className="block text-xs font-medium text-gray-500 mb-1">Observações (aparecem para o cliente)</label>
-            <textarea value={observacoes} onChange={(e) => setObservacoes(e.target.value)} rows={3} placeholder="Condições comerciais, prazo de execução, garantias..." className={`${inputCls} resize-none`} />
+            <textarea value={observacoes} onChange={(e) => setObservacoes(e.target.value)} rows={5} placeholder="Condições comerciais, prazo de execução, garantias..." className={`${inputCls} resize-y`} />
           </div>
           <div className="md:col-span-2">
             <label className="block text-xs font-medium text-gray-500 mb-1">Observações internas (só a equipe vê)</label>

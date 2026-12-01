@@ -11,7 +11,7 @@ export async function salvarConfiguracao(
   telefone: string,
   endereco: string,
   local?: { cidade: string; uf: string; codigoIbge: string },   // só enviado quando a pessoa alterou a localização
-  contato?: { email: string; site: string; instrucoesOs: string; observacoesOrcamento?: string; agrupamentoOsPadrao?: string },   // vazio limpa o campo
+  contato?: { email: string; site: string },   // vazio limpa o campo
 ) {
   try {
     await api.patch('/configuracao', {
@@ -23,7 +23,7 @@ export async function salvarConfiguracao(
       telefone: telefone || undefined,
       endereco: endereco || undefined,
       ...(local ? { cidade: local.cidade, uf: local.uf, codigoIbge: local.codigoIbge } : {}),
-      ...(contato ? { email: contato.email, site: contato.site, instrucoesOs: contato.instrucoesOs, ...(contato.observacoesOrcamento !== undefined ? { observacoesOrcamento: contato.observacoesOrcamento } : {}), ...(contato.agrupamentoOsPadrao ? { agrupamentoOsPadrao: contato.agrupamentoOsPadrao } : {}) } : {}),
+      ...(contato ? { email: contato.email, site: contato.site } : {}),
     })
     return { ok: true as const }
   } catch (err) {
@@ -62,7 +62,7 @@ export async function salvarThresholdsConfiabilidade(
 export async function definirNumeracao(nome: string, proximo: number) {
   try {
     await api.put('/configuracao/numeracao', { nome, proximo })
-    revalidatePath('/configuracoes')
+    for (const r of ['/configuracoes', '/orcamentos/configuracoes', '/ordens-servico/configuracoes']) revalidatePath(r)
     return { ok: true as const }
   } catch (err) {
     return { ok: false as const, error: err instanceof Error ? err.message : 'Erro ao salvar' }

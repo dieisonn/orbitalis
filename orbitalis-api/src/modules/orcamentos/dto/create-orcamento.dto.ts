@@ -42,6 +42,9 @@ export class CreateOrcamentoDto {
   titulo: string;
 
   @IsOptional() @IsString()
+  introducao?: string;
+
+  @IsOptional() @IsString()
   observacoes?: string;
 
   @IsOptional() @IsInt() @Min(1)
