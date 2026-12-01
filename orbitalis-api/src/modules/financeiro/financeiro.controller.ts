@@ -7,6 +7,7 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { BaixaDto, CategoriaDto, CentroCustoDto, ContaDto, CreateLancamentoDto, GerarReceberDto, TransferenciaDto, UpdateLancamentoDto } from './dto/financeiro.dto';
 import { FinanceiroService } from './financeiro.service';
+import { AnalisarOfxDto, ConciliacaoService, ConciliarDto } from './conciliacao.service';
 import { AtualizarRecorrenciaDto, RecorrenciaDto, RecorrenciasService } from './recorrencias.service';
 
 @Controller('financeiro')
@@ -14,7 +15,7 @@ import { AtualizarRecorrenciaDto, RecorrenciaDto, RecorrenciasService } from './
 @Roles(UsuarioTipo.admin)
 @Modulo('financeiro')
 export class FinanceiroController {
-  constructor(private readonly svc: FinanceiroService, private readonly recorr: RecorrenciasService) {}
+  constructor(private readonly svc: FinanceiroService, private readonly recorr: RecorrenciasService, private readonly conc: ConciliacaoService) {}
 
   @Get('resumo')
   resumo() { return this.svc.resumo(); }
@@ -40,6 +41,10 @@ export class FinanceiroController {
   @Get('categorias') categorias(@Query('tipo') tipo?: string) { return this.svc.listarCategorias(tipo); }
   @Post('categorias') criarCategoria(@Body() dto: CategoriaDto) { return this.svc.criarCategoria(dto); }
   @Patch('categorias/:id') atualizarCategoria(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CategoriaDto) { return this.svc.atualizarCategoria(id, dto); }
+
+  // ─── conciliação bancária (OFX) ───
+  @Post('conciliacao/analisar') analisarOfx(@Body() dto: AnalisarOfxDto) { return this.conc.analisar(dto); }
+  @Post('conciliacao/confirmar') conciliar(@Body() dto: ConciliarDto) { return this.conc.conciliar(dto); }
 
   // ─── contas fixas (recorrências) ───
   @Get('recorrencias') recorrencias() { return this.recorr.listar(); }
