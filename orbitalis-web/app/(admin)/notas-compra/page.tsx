@@ -4,6 +4,8 @@ import { api } from '@/lib/api'
 import { ImportarXml } from './importar-xml'
 import { AcoesNota } from './acoes-nota'
 import { BuscarSefaz } from './buscar-sefaz'
+import { Paginacao } from '@/components/ui/paginacao'
+import { lerPaginacao } from '@/lib/paginacao'
 
 type Nota = {
   id: string; chave: string; numero: string | null; serie: string | null; emitenteNome: string | null; emitenteCnpj: string | null
@@ -11,7 +13,7 @@ type Nota = {
   manifestacao: string | null; compraGeradaEm: string | null
 }
 type EstadoSefaz = { certificado: boolean; sincronizadoEm: string | null; bloqueadoAte: string | null }
-type Lista = { notas: Nota[]; contagem: Record<string, number> }
+type Lista = { notas: Nota[]; contagem: Record<string, number>; total: number }
 
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const cnpj = (d: string | null) => (d && d.length === 14 ? d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : (d ?? ''))
@@ -24,19 +26,21 @@ const SITUACOES: Record<string, { rotulo: string; cor: string }> = {
 }
 const MANIF: Record<string, string> = { ciencia: 'Ciência dada', confirmada: 'Confirmada', desconhecida: 'Desconhecida', nao_realizada: 'Não realizada' }
 
-export default async function NotasCompraPage({ searchParams }: { searchParams: Promise<{ q?: string; situacao?: string; de?: string; ate?: string }> }) {
+export default async function NotasCompraPage({ searchParams }: { searchParams: Promise<{ q?: string; situacao?: string; de?: string; ate?: string; pagina?: string; limite?: string }> }) {
   const sp = await searchParams
   const q = (sp.q ?? '').trim()
   const situacao = ['pendente', 'sem_xml', 'compra_gerada', 'ignorada'].includes(sp.situacao ?? '') ? sp.situacao! : ''
   const data = (v?: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v ?? '') ? v! : '')
   const de = data(sp.de), ate = data(sp.ate)
+  const { pagina, limite } = lerPaginacao(sp.pagina, sp.limite)
   const qs = new URLSearchParams()
+  qs.set('pagina', String(pagina)); qs.set('limite', String(limite))
   if (de) qs.set('de', de)
   if (ate) qs.set('ate', ate)
   if (q) qs.set('q', q)
   if (situacao) qs.set('situacao', situacao)
-  const [{ notas, contagem }, estado] = await Promise.all([
-    api.get<Lista>(`/notas-compra?${qs}`).catch(() => ({ notas: [], contagem: {} }) as Lista),
+  const [{ notas, contagem, total }, estado] = await Promise.all([
+    api.get<Lista>(`/notas-compra?${qs}`).catch(() => ({ notas: [], contagem: {}, total: 0 }) as Lista),
     api.get<EstadoSefaz>('/notas-compra/sefaz/estado').catch(() => ({ certificado: false, sincronizadoEm: null, bloqueadoAte: null }) as EstadoSefaz),
   ])
   const aba = (v: string, rotulo: string) => (
@@ -115,6 +119,7 @@ export default async function NotasCompraPage({ searchParams }: { searchParams: 
           </table>
         </div>
       )}
+      {total > 0 && <Paginacao total={total} pagina={pagina} limite={limite} />}
     </div>
   )
 }

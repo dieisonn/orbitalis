@@ -16,7 +16,7 @@ import { SefazComprasService } from './sefaz-compras.service';
 export class NotasCompraController {
   constructor(private readonly svc: NotasCompraService, private readonly sefaz: SefazComprasService) {}
 
-  @Get() listar(@Query('q') q?: string, @Query('situacao') situacao?: string, @Query('de') de?: string, @Query('ate') ate?: string) { return this.svc.listar(q, situacao, de, ate); }
+  @Get() listar(@Query('q') q?: string, @Query('situacao') situacao?: string, @Query('de') de?: string, @Query('ate') ate?: string, @Query('pagina') pagina?: string, @Query('limite') limite?: string) { return this.svc.listar(q, situacao, de, ate, Number(pagina), Number(limite)); }
   @Post('importar') importar(@Body() dto: ImportarXmlDto) { return this.svc.importar(dto); }
   @Get('sefaz/estado') estadoSefaz() { return this.sefaz.estado(); }
   @Post('sefaz/sincronizar') sincronizar() { return this.sefaz.sincronizar(); }

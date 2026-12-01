@@ -62,11 +62,12 @@ export class NotasCompraService {
     return { resultados, importadas: resultados.filter((r) => r.ok).length, falhas: resultados.filter((r) => !r.ok).length };
   }
 
-  async listar(q?: string, situacao?: string, de?: string, ate?: string) {
+  async listar(q?: string, situacao?: string, de?: string, ate?: string, paginaP?: number, limiteP?: number) {
+    const limite = [20, 50, 100].includes(Number(limiteP)) ? Number(limiteP) : 50;
+    const pagina = Math.max(1, Math.floor(Number(paginaP)) || 1);
     const termo = q?.trim();
     const dig = termo?.replace(/\D/g, '');
-    const notas = await this.prisma.notaCompra.findMany({
-      where: {
+    const where = {
         ...(situacao && ['sem_xml', 'pendente', 'compra_gerada', 'ignorada', 'cancelada'].includes(situacao) ? { situacao } : {}),
         ...(de || ate ? { dataEmissao: { ...(de ? { gte: new Date(`${de.slice(0, 10)}T00:00:00-03:00`) } : {}), ...(ate ? { lte: new Date(`${ate.slice(0, 10)}T23:59:59-03:00`) } : {}) } } : {}),
         ...(termo ? { OR: [
@@ -74,13 +75,16 @@ export class NotasCompraService {
           { numero: { contains: termo } },
           ...(dig && dig.length >= 3 ? [{ chave: { contains: dig } }, { emitenteCnpj: { contains: dig } }] : []),
         ] } : {}),
-      },
+    };
+    const [total, notas] = await Promise.all([this.prisma.notaCompra.count({ where }), this.prisma.notaCompra.findMany({
+      where,
       orderBy: [{ dataEmissao: 'desc' }, { criadoEm: 'desc' }],
-      take: 500,
+      skip: (pagina - 1) * limite,
+      take: limite,
       select: SEM_XML,
-    });
+    })]);
     const contagem = await this.prisma.notaCompra.groupBy({ by: ['situacao'], _count: { _all: true } });
-    return { notas: notas.map((n) => this.fmt(n)), contagem: Object.fromEntries(contagem.map((c) => [c.situacao, c._count._all])) };
+    return { notas: notas.map((n) => this.fmt(n)), total, pagina, limite, contagem: Object.fromEntries(contagem.map((c) => [c.situacao, c._count._all])) };
   }
 
   private async achar(id: string) {
