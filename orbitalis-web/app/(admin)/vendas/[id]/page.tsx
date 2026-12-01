@@ -3,6 +3,8 @@ import { notFound } from 'next/navigation'
 import { api } from '@/lib/api'
 import { NfsePanel } from '@/app/(admin)/orcamentos/[id]/nfse-panel'
 import { ReceberPanel } from '@/app/(admin)/orcamentos/[id]/receber-panel'
+import { NotasProdutoPanel } from './notas-produto-panel'
+import type { ConfigNfe, NotaProduto } from '@/lib/nfe'
 import type { NotaFiscal, SugestaoNota } from '@/lib/nfse'
 import type { OrcamentoCompleto } from '@/lib/orcamento'
 
@@ -33,6 +35,13 @@ export default async function VendaPage({ params }: { params: Promise<{ id: stri
     ? await api.get<{ itens: any[] }>(`/financeiro/lancamentos?orcamentoId=${orcId}&status=todos&limite=100`).catch(() => null)
     : null
 
+  const prod = ativa
+    ? await Promise.all([
+        api.get<NotaProduto[]>(`/notas-produto?vendaId=${id}`),
+        api.get<ConfigNfe>('/fiscal/nfe-config'),
+      ]).then(([r, cfg]) => ({ notas: r, cfg })).catch(() => null)
+    : null
+
   return (
     <div className="max-w-3xl mx-auto space-y-6">
       <div>
@@ -59,13 +68,14 @@ export default async function VendaPage({ params }: { params: Promise<{ id: stri
           <p className="text-sm font-semibold text-gray-900">Nota fiscal</p>
           <div className="flex flex-wrap gap-2 mt-2" role="list" aria-label="Tipo de nota">
             <span role="listitem" className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-primary text-white">NFS-e · serviços</span>
-            <span role="listitem" title="Em desenvolvimento" className="px-3 py-1.5 text-xs rounded-lg border border-dashed border-border text-gray-400">NF-e · produtos (em breve)</span>
-            <span role="listitem" title="Em desenvolvimento" className="px-3 py-1.5 text-xs rounded-lg border border-dashed border-border text-gray-400">NFC-e · consumidor (em breve)</span>
+            <span role="listitem" className="px-3 py-1.5 text-xs rounded-lg border border-border text-gray-600">NF-e · produtos</span>
+            <span role="listitem" className="px-3 py-1.5 text-xs rounded-lg border border-border text-gray-600">NFC-e · consumidor</span>
           </div>
         </div>
       )}
 
       {nfse && orcId && <NfsePanel orcamentoId={orcId} clienteNome={nfse.sugestao.tomador.nome} sugestao={nfse.sugestao} notas={nfse.notas} />}
+      {prod && <NotasProdutoPanel vendaId={id} notas={prod.notas} pronta={prod.cfg.pronta} pendencias={prod.cfg.pendencias} />}
       {receber && orcId && <ReceberPanel orcamentoId={orcId} lancamentos={receber.itens} />}
 
       {orc && (
