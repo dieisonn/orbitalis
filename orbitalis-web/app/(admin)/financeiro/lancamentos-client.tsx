@@ -8,18 +8,18 @@ import { Paginacao } from '@/components/ui/paginacao'
 import { ThOrdenavel, useOrdemUrl } from '@/components/ui/th-ordenavel'
 import { ClienteSelect } from '@/components/ui/cliente-select'
 import type { Ordem } from '@/lib/ordenacao'
-import { brl, dataBr, hojeIso, nomePessoa, SITUACAO_COR, SITUACAO_LABEL, type Categoria, type Conta, type Lancamento, type TipoLanc } from '@/lib/financeiro'
+import { brl, dataBr, FORMAS_PAGAMENTO, hojeIso, nomePessoa, SITUACAO_COR, SITUACAO_LABEL, type Categoria, type CentroCusto, type Conta, type Lancamento, type ResumoLista, type TipoLanc } from '@/lib/financeiro'
 import { acaoLancamento, baixarLancamento, criarLancamento, editarLancamento, excluirLancamento } from './actions'
 
 type Pessoa = { id: string; razaoSocial: string; nomeFantasia: string | null }
-type Filtros = { status: string; q: string; de: string; ate: string; contaId: string; categoriaId: string }
+type Filtros = { status: string; q: string; de: string; ate: string; contaId: string; categoriaId: string; centroCustoId: string; formaPagamento: string }
 
 const CAMPOS_ORDEM = ['vencimento', 'descricao', 'valor', 'status', 'pagoEm', 'numero']
 const PADRAO: Ordem = { ordem: 'vencimento', dir: 'asc' }
 
-export function LancamentosClient({ tipo, itens, total, somaValor, pagina, limite, contas, categorias, clientes, fornecedores, filtros }: {
+export function LancamentosClient({ tipo, itens, total, somaValor, pagina, limite, contas, categorias, clientes, fornecedores, centros, resumo, filtros }: {
   tipo: TipoLanc; itens: Lancamento[]; total: number; somaValor: number; pagina: number; limite: number
-  contas: Conta[]; categorias: Categoria[]; clientes: Pessoa[]; fornecedores: Pessoa[]; filtros: Filtros
+  contas: Conta[]; categorias: Categoria[]; clientes: Pessoa[]; fornecedores: Pessoa[]; centros: CentroCusto[]; resumo: ResumoLista | null; filtros: Filtros
 }) {
   const router = useRouter(); const path = usePathname(); const sp = useSearchParams()
   const receber = tipo === 'receber'
@@ -44,6 +44,22 @@ export function LancamentosClient({ tipo, itens, total, somaValor, pagina, limit
 
   return (
     <div className="space-y-4">
+      {resumo && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {[
+            { r: 'Em aberto', v: resumo.aberto, cor: 'text-gray-900' },
+            { r: 'Vencido', v: resumo.vencido, cor: resumo.vencido.total > 0 ? 'text-red-700' : 'text-gray-900' },
+            { r: 'Vence em 7 dias', v: resumo.proximos7, cor: 'text-amber-700' },
+            { r: `${receber ? 'Recebido' : 'Pago'} no mês`, v: resumo.pagoMes, cor: 'text-green-700' },
+          ].map((k) => (
+            <div key={k.r} className="bg-white border border-border rounded-xl px-4 py-3">
+              <p className="text-xs text-gray-500">{k.r}</p>
+              <p className={`text-lg font-bold ${k.cor}`}>{brl(k.v.total)}</p>
+              <p className="text-[11px] text-gray-400">{k.v.qtd} lançamento{k.v.qtd === 1 ? '' : 's'}</p>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1" role="group" aria-label="Situação">
           {STATUS.map(([k, r]) => (
@@ -67,8 +83,12 @@ export function LancamentosClient({ tipo, itens, total, somaValor, pagina, limit
           <select value={filtros.categoriaId} onChange={(e) => aplicar({ categoriaId: e.target.value })} className={`${inputCls} mt-1`}><option value="">Todas</option>{categorias.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></label>
         <label className="text-xs font-medium text-gray-600">Conta
           <select value={filtros.contaId} onChange={(e) => aplicar({ contaId: e.target.value })} className={`${inputCls} mt-1`}><option value="">Todas</option>{contas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></label>
+        {centros.length > 0 && <label className="text-xs font-medium text-gray-600">Centro de custo
+          <select value={filtros.centroCustoId} onChange={(e) => aplicar({ centroCustoId: e.target.value })} className={`${inputCls} mt-1`}><option value="">Todos</option>{centros.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></label>}
+        <label className="text-xs font-medium text-gray-600">Forma
+          <select value={filtros.formaPagamento} onChange={(e) => aplicar({ formaPagamento: e.target.value })} className={`${inputCls} mt-1`}><option value="">Todas</option>{Object.entries(FORMAS_PAGAMENTO).map(([k, r]) => <option key={k} value={k}>{r}</option>)}</select></label>
         <button className="px-4 py-2.5 text-sm font-semibold text-gray-700 border border-border rounded-lg hover:bg-surface">Buscar</button>
-        {(filtros.q || filtros.de || filtros.ate || filtros.contaId || filtros.categoriaId) && <button type="button" onClick={() => { setBusca(''); aplicar({ q: '', de: '', ate: '', contaId: '', categoriaId: '' }) }} className="px-2 py-2.5 text-sm text-gray-600 underline">Limpar</button>}
+        {(filtros.q || filtros.de || filtros.ate || filtros.contaId || filtros.categoriaId || filtros.centroCustoId || filtros.formaPagamento) && <button type="button" onClick={() => { setBusca(''); aplicar({ q: '', de: '', ate: '', contaId: '', categoriaId: '', centroCustoId: '', formaPagamento: '' }) }} className="px-2 py-2.5 text-sm text-gray-600 underline">Limpar</button>}
       </form>
 
       {erro && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{erro}</p>}
@@ -106,7 +126,7 @@ export function LancamentosClient({ tipo, itens, total, somaValor, pagina, limit
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <span className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium ${SITUACAO_COR[l.situacao]}`}>{l.status === 'pago' ? (receber ? 'Recebido' : 'Pago') : SITUACAO_LABEL[l.situacao]}</span>
-                      {l.status === 'pago' && <p className="text-xs text-gray-500 mt-0.5">em {dataBr(l.pagoEm)}{l.conta ? ` · ${l.conta.nome}` : ''}</p>}
+                      {l.status === 'pago' && <p className="text-xs text-gray-500 mt-0.5">em {dataBr(l.pagoEm)}{l.conta ? ` · ${l.conta.nome}` : ''}{l.formaPagamento ? ` · ${FORMAS_PAGAMENTO[l.formaPagamento] ?? l.formaPagamento}` : ''}</p>}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-end gap-0.5">
@@ -129,14 +149,14 @@ export function LancamentosClient({ tipo, itens, total, somaValor, pagina, limit
         <Paginacao total={total} pagina={pagina} limite={limite} />
       </div>
 
-      {form && <FormLancamento tipo={tipo} editar={form.editar} contas={contas} categorias={categorias} clientes={clientes} fornecedores={fornecedores} onFechar={() => setForm(null)} />}
+      {form && <FormLancamento tipo={tipo} editar={form.editar} contas={contas} centros={centros} categorias={categorias} clientes={clientes} fornecedores={fornecedores} onFechar={() => setForm(null)} />}
       {baixa && <FormBaixa lanc={baixa} receber={receber} contas={contas} onFechar={() => setBaixa(null)} />}
     </div>
   )
 }
 
-function FormLancamento({ tipo, editar, contas, categorias, clientes, fornecedores, onFechar }: {
-  tipo: TipoLanc; editar?: Lancamento; contas: Conta[]; categorias: Categoria[]; clientes: Pessoa[]; fornecedores: Pessoa[]; onFechar: () => void
+function FormLancamento({ tipo, editar, contas, centros, categorias, clientes, fornecedores, onFechar }: {
+  tipo: TipoLanc; editar?: Lancamento; contas: Conta[]; centros: CentroCusto[]; categorias: Categoria[]; clientes: Pessoa[]; fornecedores: Pessoa[]; onFechar: () => void
 }) {
   const receber = tipo === 'receber'
   const [descricao, setDescricao] = useState(editar?.descricao ?? '')
@@ -146,6 +166,8 @@ function FormLancamento({ tipo, editar, contas, categorias, clientes, fornecedor
   const [clienteId, setClienteId] = useState(editar?.cliente?.id ?? '')
   const [fornecedorId, setFornecedorId] = useState(editar?.fornecedor?.id ?? '')
   const [contaId, setContaId] = useState(editar?.conta?.id ?? '')
+  const [formaPagamento, setFormaPagamento] = useState(editar?.formaPagamento ?? '')
+  const [centroCustoId, setCentroCustoId] = useState(editar?.centroCusto?.id ?? '')
   const [documento, setDocumento] = useState(editar?.documento ?? '')
   const [observacoes, setObservacoes] = useState(editar?.observacoes ?? '')
   const [parcelas, setParcelas] = useState('1')
@@ -168,13 +190,13 @@ function FormLancamento({ tipo, editar, contas, categorias, clientes, fornecedor
       // vazio = limpar o campo (a API troca '' por null)
       const r = editar
         ? await editarLancamento(editar.id, {
-            descricao, documento, observacoes, categoriaId, contaId, ...(receber ? { clienteId } : { fornecedorId }),
+            descricao, documento, observacoes, categoriaId, contaId, formaPagamento, centroCustoId, ...(receber ? { clienteId } : { fornecedorId }),
             ...(pago ? {} : { valor: v, vencimento }),
           })
         : await criarLancamento({
             tipo, descricao, documento, observacoes, valor: v, vencimento,
-            categoriaId: categoriaId || undefined, contaId: contaId || undefined, ...(receber ? { clienteId: clienteId || undefined } : { fornecedorId: fornecedorId || undefined }),
-            parcelas: n > 1 ? n : undefined, intervalo: n > 1 ? intervalo : undefined, baixa: jaPago ? { pagoEm, contaId: contaId || undefined } : undefined,
+            categoriaId: categoriaId || undefined, contaId: contaId || undefined, formaPagamento: formaPagamento || undefined, centroCustoId: centroCustoId || undefined, ...(receber ? { clienteId: clienteId || undefined } : { fornecedorId: fornecedorId || undefined }),
+            parcelas: n > 1 ? n : undefined, intervalo: n > 1 ? intervalo : undefined, baixa: jaPago ? { pagoEm, contaId: contaId || undefined, formaPagamento: formaPagamento || undefined } : undefined,
           })
       if (!r.ok) { setErro(r.erro); return }
       onFechar(); router.refresh()
@@ -198,7 +220,11 @@ function FormLancamento({ tipo, editar, contas, categorias, clientes, fornecedor
           </Campo>
           <Campo rotulo="Conta"><select value={contaId} onChange={(e) => setContaId(e.target.value)} className={inputCls}><option value="">Conta padrão</option>{contas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></Campo>
         </div>
-        <Campo rotulo="Nº do documento / NF"><input value={documento} onChange={(e) => setDocumento(e.target.value)} maxLength={60} className={inputCls} /></Campo>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <Campo rotulo="Forma de pagamento"><select value={formaPagamento} onChange={(e) => setFormaPagamento(e.target.value)} className={inputCls}><option value="">Não informada</option>{Object.entries(FORMAS_PAGAMENTO).map(([k, r]) => <option key={k} value={k}>{r}</option>)}</select></Campo>
+          {centros.length > 0 && <Campo rotulo="Centro de custo"><select value={centroCustoId} onChange={(e) => setCentroCustoId(e.target.value)} className={inputCls}><option value="">Nenhum</option>{centros.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></Campo>}
+          <Campo rotulo="Nº do documento / NF"><input value={documento} onChange={(e) => setDocumento(e.target.value)} maxLength={60} className={inputCls} /></Campo>
+        </div>
         {!editar && (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 items-end">
             <Campo rotulo="Parcelas"><input type="number" min={1} max={60} value={parcelas} disabled={jaPago} onChange={(e) => setParcelas(e.target.value)} className={inputCls} /></Campo>
@@ -223,6 +249,7 @@ function FormBaixa({ lanc, receber, contas, onFechar }: { lanc: Lancamento; rece
   const [pagoEm, setPagoEm] = useState(hojeIso())
   const [valorPago, setValorPago] = useState(String(lanc.valor))
   const [contaId, setContaId] = useState(lanc.conta?.id ?? '')
+  const [forma, setForma] = useState(lanc.formaPagamento ?? '')
   const [erro, setErro] = useState<string | null>(null)
   const [pendente, iniciar] = useTransition()
   const router = useRouter()
@@ -231,7 +258,7 @@ function FormBaixa({ lanc, receber, contas, onFechar }: { lanc: Lancamento; rece
     const v = parseFloat(valorPago.replace(',', '.'))
     if (!(v > 0)) { setErro('Informe o valor'); return }
     iniciar(async () => {
-      const r = await baixarLancamento(lanc.id, { pagoEm, valorPago: v, contaId: contaId || undefined })
+      const r = await baixarLancamento(lanc.id, { pagoEm, valorPago: v, contaId: contaId || undefined, formaPagamento: forma || undefined })
       if (!r.ok) { setErro(r.erro); return }
       onFechar(); router.refresh()
     })
@@ -244,7 +271,10 @@ function FormBaixa({ lanc, receber, contas, onFechar }: { lanc: Lancamento; rece
           <Campo rotulo={receber ? 'Data do recebimento' : 'Data do pagamento'}><input type="date" required max={hojeIso()} value={pagoEm} onChange={(e) => setPagoEm(e.target.value)} className={inputCls} /></Campo>
           <Campo rotulo={receber ? 'Valor recebido' : 'Valor pago'} dica="Se for diferente do previsto (juros, desconto), informe aqui."><input required inputMode="decimal" value={valorPago} onChange={(e) => setValorPago(e.target.value)} className={inputCls} /></Campo>
         </div>
-        <Campo rotulo="Conta"><select value={contaId} onChange={(e) => setContaId(e.target.value)} className={inputCls}><option value="">Conta padrão</option>{contas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></Campo>
+        <div className="grid grid-cols-2 gap-4">
+          <Campo rotulo="Conta"><select value={contaId} onChange={(e) => setContaId(e.target.value)} className={inputCls}><option value="">Conta padrão</option>{contas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></Campo>
+          <Campo rotulo="Forma de pagamento"><select value={forma} onChange={(e) => setForma(e.target.value)} className={inputCls}><option value="">Não informada</option>{Object.entries(FORMAS_PAGAMENTO).map(([k, r]) => <option key={k} value={k}>{r}</option>)}</select></Campo>
+        </div>
         {erro && <p role="alert" className="text-sm text-red-700">{erro}</p>}
         <div className="flex justify-end gap-3"><button type="button" onClick={onFechar} className="px-4 py-2 text-sm text-gray-600">Cancelar</button>
           <button disabled={pendente} className="px-5 py-2 bg-action text-white text-sm font-medium rounded-lg hover:bg-action/90 disabled:opacity-50">{pendente ? 'Salvando…' : 'Confirmar'}</button></div>

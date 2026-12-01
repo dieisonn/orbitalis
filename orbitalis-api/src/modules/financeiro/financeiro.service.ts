@@ -6,28 +6,29 @@ import { montarOrdem } from '../../common/ordenacao';
 import { calcularTotais } from '../orcamentos/orcamento-totais';
 import { diaUtc, dividirValor, hojeBR, iso, r2, somarMeses, vencimentos } from './datas';
 import {
-  BaixaDto, CategoriaDto, ContaDto, CreateLancamentoDto, GerarReceberDto, UpdateLancamentoDto,
+  BaixaDto, CategoriaDto, CentroCustoDto, ContaDto, CreateLancamentoDto, GerarReceberDto, TransferenciaDto, UpdateLancamentoDto,
 } from './dto/financeiro.dto';
 
-const CATEGORIAS_PADRAO: { nome: string; tipo: 'receita' | 'despesa' }[] = [
-  { nome: 'Serviços', tipo: 'receita' }, { nome: 'Peças e produtos', tipo: 'receita' },
-  { nome: 'Contratos e manutenção preventiva', tipo: 'receita' }, { nome: 'Outras receitas', tipo: 'receita' },
-  { nome: 'Compra de materiais', tipo: 'despesa' }, { nome: 'Combustível', tipo: 'despesa' },
-  { nome: 'Salários e encargos', tipo: 'despesa' }, { nome: 'Impostos', tipo: 'despesa' },
-  { nome: 'Aluguel e contas fixas', tipo: 'despesa' }, { nome: 'Ferramentas e equipamentos', tipo: 'despesa' },
-  { nome: 'Terceirizados', tipo: 'despesa' }, { nome: 'Outras despesas', tipo: 'despesa' },
+const CATEGORIAS_PADRAO: { nome: string; tipo: 'receita' | 'despesa'; grupoDre: string }[] = [
+  { nome: 'Serviços', tipo: 'receita', grupoDre: 'receita_bruta' }, { nome: 'Peças e produtos', tipo: 'receita', grupoDre: 'receita_bruta' },
+  { nome: 'Contratos e manutenção preventiva', tipo: 'receita', grupoDre: 'receita_bruta' }, { nome: 'Outras receitas', tipo: 'receita', grupoDre: 'outras_receitas' },
+  { nome: 'Compra de materiais', tipo: 'despesa', grupoDre: 'custo' }, { nome: 'Combustível', tipo: 'despesa', grupoDre: 'despesa_operacional' },
+  { nome: 'Salários e encargos', tipo: 'despesa', grupoDre: 'despesa_operacional' }, { nome: 'Impostos', tipo: 'despesa', grupoDre: 'deducoes' },
+  { nome: 'Aluguel e contas fixas', tipo: 'despesa', grupoDre: 'despesa_operacional' }, { nome: 'Ferramentas e equipamentos', tipo: 'despesa', grupoDre: 'despesa_operacional' },
+  { nome: 'Terceirizados', tipo: 'despesa', grupoDre: 'custo' }, { nome: 'Outras despesas', tipo: 'despesa', grupoDre: 'despesa_operacional' },
 ];
 
 const INCLUDE_LANC = {
   conta: { select: { id: true, nome: true } },
   categoria: { select: { id: true, nome: true } },
+  centroCusto: { select: { id: true, nome: true } },
   cliente: { select: { id: true, razaoSocial: true, nomeFantasia: true } },
   fornecedor: { select: { id: true, razaoSocial: true, nomeFantasia: true } },
   orcamento: { select: { id: true, numero: true, titulo: true } },
 } as const;
 
 type FiltroLancamentos = {
-  tipo?: string; status?: string; q?: string; de?: string; ate?: string; contaId?: string; categoriaId?: string
+  tipo?: string; status?: string; q?: string; de?: string; ate?: string; contaId?: string; categoriaId?: string; centroCustoId?: string; formaPagamento?: string
   clienteId?: string; fornecedorId?: string; orcamentoId?: string; pagina?: number; limite?: number; ordem?: string; dir?: string
 };
 
@@ -68,13 +69,17 @@ export class FinanceiroService {
 
   async listarContas() {
     await this.contaPadrao();
-    const [contas, pagos] = await Promise.all([
+    const [contas, pagos, saidas, entradas] = await Promise.all([
       this.prisma.contaFinanceira.findMany({ orderBy: [{ ativa: 'desc' }, { criadoEm: 'asc' }] }),
       this.prisma.lancamento.groupBy({ by: ['contaId', 'tipo'], where: { status: 'pago' }, _sum: { valorPago: true } }),
+      this.prisma.transferenciaConta.groupBy({ by: ['contaOrigemId'], _sum: { valor: true } }),
+      this.prisma.transferenciaConta.groupBy({ by: ['contaDestinoId'], _sum: { valor: true } }),
     ]);
     return contas.map((c) => {
       const mov = (tipo: string) => Number(pagos.find((p) => p.contaId === c.id && p.tipo === tipo)?._sum.valorPago ?? 0);
-      return { ...c, saldoInicial: Number(c.saldoInicial), saldoAtual: r2(Number(c.saldoInicial) + mov('receber') - mov('pagar')) };
+      const saiu = Number(saidas.find((t) => t.contaOrigemId === c.id)?._sum.valor ?? 0);
+      const entrou = Number(entradas.find((t) => t.contaDestinoId === c.id)?._sum.valor ?? 0);
+      return { ...c, saldoInicial: Number(c.saldoInicial), saldoAtual: r2(Number(c.saldoInicial) + mov('receber') - mov('pagar') + entrou - saiu) };
     });
   }
 
@@ -111,13 +116,33 @@ export class FinanceiroService {
     if (!dto.nome?.trim() || !dto.tipo) throw new BadRequestException('Informe nome e tipo (receita ou despesa)');
     const ja = await this.prisma.categoriaFinanceira.findFirst({ where: { tipo: dto.tipo, nome: { equals: dto.nome.trim(), mode: 'insensitive' } } });
     if (ja) throw new BadRequestException('Já existe uma categoria com esse nome');
-    return this.prisma.categoriaFinanceira.create({ data: { nome: dto.nome.trim(), tipo: dto.tipo } });
+    await this.validarPai(dto.parentId, dto.tipo);
+    return this.prisma.categoriaFinanceira.create({ data: { nome: dto.nome.trim(), tipo: dto.tipo, parentId: dto.parentId ?? null, grupoDre: dto.grupoDre ?? null } });
+  }
+
+  /** Plano de contas em 2 níveis: a mãe é do mesmo tipo e não tem mãe. */
+  private async validarPai(parentId: string | null | undefined, tipo: string, selfId?: string) {
+    if (!parentId) return;
+    if (parentId === selfId) throw new BadRequestException('Uma categoria não pode ser mãe dela mesma');
+    const pai = await this.prisma.categoriaFinanceira.findUnique({ where: { id: parentId } });
+    if (!pai) throw new NotFoundException('Categoria-mãe não encontrada');
+    if (pai.tipo !== tipo) throw new BadRequestException('A categoria-mãe precisa ser do mesmo tipo (receita ou despesa)');
+    if (pai.parentId) throw new BadRequestException('O plano de contas tem 2 níveis: escolha uma categoria de topo como mãe');
+    if (selfId && (await this.prisma.categoriaFinanceira.count({ where: { parentId: selfId } })) > 0)
+      throw new BadRequestException('Esta categoria já tem subcategorias: não pode virar subcategoria');
   }
 
   async atualizarCategoria(id: string, dto: CategoriaDto) {
     const c = await this.prisma.categoriaFinanceira.findUnique({ where: { id } });
     if (!c) throw new NotFoundException('Categoria não encontrada');
-    return this.prisma.categoriaFinanceira.update({ where: { id }, data: { ...(dto.nome ? { nome: dto.nome.trim() } : {}), ...(dto.ativa !== undefined ? { ativa: dto.ativa } : {}) } });
+    if (dto.parentId !== undefined) await this.validarPai(dto.parentId, c.tipo, id);
+    return this.prisma.categoriaFinanceira.update({
+      where: { id },
+      data: {
+        ...(dto.nome ? { nome: dto.nome.trim() } : {}), ...(dto.ativa !== undefined ? { ativa: dto.ativa } : {}),
+        ...(dto.parentId !== undefined ? { parentId: dto.parentId } : {}), ...(dto.grupoDre !== undefined ? { grupoDre: dto.grupoDre } : {}),
+      },
+    });
   }
 
   // ─── Lançamentos ──────────────────────────────────────────────────────────
@@ -136,6 +161,8 @@ export class FinanceiroService {
     }
     if (f.contaId) and.push({ contaId: f.contaId });
     if (f.categoriaId) and.push({ categoriaId: f.categoriaId });
+    if (f.centroCustoId) and.push({ centroCustoId: f.centroCustoId });
+    if (f.formaPagamento) and.push({ formaPagamento: f.formaPagamento });
     if (f.clienteId) and.push({ clienteId: f.clienteId });
     if (f.fornecedorId) and.push({ fornecedorId: f.fornecedorId });
     if (f.orcamentoId) and.push({ orcamentoId: f.orcamentoId });
@@ -191,7 +218,7 @@ export class FinanceiroService {
             tipo: dto.tipo, descricao: n > 1 ? `${dto.descricao.trim()} (${i + 1}/${n})` : dto.descricao.trim(),
             valor: valores[i], vencimento: diaUtc(datas[i]), documento: dto.documento || null, observacoes: dto.observacoes || null,
             categoriaId: dto.categoriaId ?? null, clienteId: dto.clienteId ?? null, fornecedorId: dto.fornecedorId ?? null,
-            contaId: dto.contaId ?? null, grupoId, parcela: n > 1 ? i + 1 : null, totalParcelas: n > 1 ? n : null, criadoPorId: usuarioId,
+            contaId: dto.contaId ?? null, formaPagamento: dto.formaPagamento ?? dto.baixa?.formaPagamento ?? null, centroCustoId: dto.centroCustoId ?? null, grupoId, parcela: n > 1 ? i + 1 : null, totalParcelas: n > 1 ? n : null, criadoPorId: usuarioId,
             ...(dto.baixa ? { status: 'pago', pagoEm: diaUtc(dto.baixa.pagoEm ?? hojeBR()), valorPago: dto.baixa.valorPago ?? valores[i], contaId: contaBaixa } : {}),
           },
           include: INCLUDE_LANC,
@@ -220,6 +247,8 @@ export class FinanceiroService {
         ...(dto.clienteId !== undefined ? { clienteId: dto.clienteId } : {}),
         ...(dto.fornecedorId !== undefined ? { fornecedorId: dto.fornecedorId } : {}),
         ...(dto.contaId !== undefined ? { contaId: dto.contaId } : {}),
+        ...(dto.formaPagamento !== undefined ? { formaPagamento: dto.formaPagamento } : {}),
+        ...(dto.centroCustoId !== undefined ? { centroCustoId: dto.centroCustoId } : {}),
         ...(dto.documento !== undefined ? { documento: dto.documento || null } : {}),
         ...(dto.observacoes !== undefined ? { observacoes: dto.observacoes || null } : {}),
       },
@@ -238,7 +267,7 @@ export class FinanceiroService {
     // Baixa atômica: só quem encontra o título ainda aberto consegue baixar (dois cliques/abas não baixam duas vezes)
     const { count } = await this.prisma.lancamento.updateMany({
       where: { id, status: 'aberto' },
-      data: { status: 'pago', pagoEm: diaUtc(pagoEm), valorPago: dto.valorPago ?? l.valor, contaId },
+      data: { status: 'pago', pagoEm: diaUtc(pagoEm), valorPago: dto.valorPago ?? l.valor, contaId, ...(dto.formaPagamento ? { formaPagamento: dto.formaPagamento } : {}) },
     });
     if (count === 0) throw new BadRequestException('Este lançamento já foi baixado ou alterado por outra pessoa. Atualize a tela.');
     return this.fmt(await this.prisma.lancamento.findUniqueOrThrow({ where: { id }, include: INCLUDE_LANC }));
@@ -268,6 +297,110 @@ export class FinanceiroService {
     if (l.status === 'pago') throw new BadRequestException('Lançamento baixado: estorne a baixa antes de excluir');
     await this.prisma.lancamento.delete({ where: { id } });
     return { ok: true };
+  }
+
+  // ─── Centros de custo ─────────────────────────────────────────────────────
+  listarCentros() { return this.prisma.centroCusto.findMany({ orderBy: [{ ativo: 'desc' }, { nome: 'asc' }] }); }
+
+  async criarCentro(dto: CentroCustoDto) {
+    const nome = dto.nome?.trim();
+    if (!nome) throw new BadRequestException('Informe o nome do centro de custo');
+    if (await this.prisma.centroCusto.findFirst({ where: { nome: { equals: nome, mode: 'insensitive' } } })) throw new BadRequestException('Já existe um centro de custo com esse nome');
+    return this.prisma.centroCusto.create({ data: { nome } });
+  }
+
+  async atualizarCentro(id: string, dto: CentroCustoDto) {
+    if (!(await this.prisma.centroCusto.findUnique({ where: { id } }))) throw new NotFoundException('Centro de custo não encontrado');
+    return this.prisma.centroCusto.update({ where: { id }, data: { ...(dto.nome?.trim() ? { nome: dto.nome.trim() } : {}), ...(dto.ativo !== undefined ? { ativo: dto.ativo } : {}) } });
+  }
+
+  // ─── Transferência entre contas ───────────────────────────────────────────
+  async transferir(dto: TransferenciaDto, usuarioId: string | null) {
+    if (dto.contaOrigemId === dto.contaDestinoId) throw new BadRequestException('Escolha duas contas diferentes');
+    const data = dto.data?.slice(0, 10) ?? hojeBR();
+    if (data > hojeBR()) throw new BadRequestException('A data da transferência não pode ser no futuro');
+    const contas = await this.prisma.contaFinanceira.findMany({ where: { id: { in: [dto.contaOrigemId, dto.contaDestinoId] } } });
+    if (contas.length !== 2) throw new NotFoundException('Conta não encontrada');
+    if (contas.some((c) => !c.ativa)) throw new BadRequestException('Conta inativa: reative-a antes de transferir');
+    return this.prisma.transferenciaConta.create({
+      data: { contaOrigemId: dto.contaOrigemId, contaDestinoId: dto.contaDestinoId, valor: dto.valor, data: diaUtc(data), descricao: dto.descricao?.trim() || null, criadoPorId: usuarioId },
+    });
+  }
+
+  async listarTransferencias() {
+    const itens = await this.prisma.transferenciaConta.findMany({ orderBy: [{ data: 'desc' }, { criadoEm: 'desc' }], take: 200, include: { origem: { select: { id: true, nome: true } }, destino: { select: { id: true, nome: true } } } });
+    return itens.map((t) => ({ ...t, valor: Number(t.valor), data: iso(t.data) }));
+  }
+
+  async excluirTransferencia(id: string) {
+    if (!(await this.prisma.transferenciaConta.findUnique({ where: { id } }))) throw new NotFoundException('Transferência não encontrada');
+    await this.prisma.transferenciaConta.delete({ where: { id } });
+    return { ok: true };
+  }
+
+  // ─── Resumo de uma lista (topo de Contas a pagar/receber) ─────────────────
+  async resumoLista(tipo: 'receber' | 'pagar') {
+    const hoje = diaUtc(hojeBR());
+    const em7 = diaUtc(iso(new Date(hoje.getTime() + 7 * 86_400_000)));
+    const inicioMes = diaUtc(`${hojeBR().slice(0, 8)}01`);
+    const fimMes = diaUtc(somarMeses(`${hojeBR().slice(0, 8)}01`, 1));
+    const soma = async (where: Prisma.LancamentoWhereInput, campo: 'valor' | 'valorPago' = 'valor') => {
+      const r = await this.prisma.lancamento.aggregate({ where: { tipo, ...where }, _sum: { [campo]: true }, _count: true });
+      return { total: r2(Number((r._sum as Record<string, Prisma.Decimal | null>)[campo] ?? 0)), qtd: r._count };
+    };
+    const [aberto, vencido, proximos7, pagoMes] = await Promise.all([
+      soma({ status: 'aberto' }), soma({ status: 'aberto', vencimento: { lt: hoje } }),
+      soma({ status: 'aberto', vencimento: { gte: hoje, lte: em7 } }),
+      soma({ status: 'pago', pagoEm: { gte: inicioMes, lt: fimMes } }, 'valorPago'),
+    ]);
+    return { aberto, vencido, proximos7, pagoMes };
+  }
+
+  // ─── DRE ──────────────────────────────────────────────────────────────────
+  /**
+   * Demonstrativo de resultado. regime 'caixa' = pelo pagamento (lançamentos baixados);
+   * 'competencia' = pelo vencimento (tudo que não foi cancelado). Transferências entre contas não entram.
+   */
+  async dre(de: string, ate: string, regime: 'caixa' | 'competencia' = 'caixa', centroCustoId?: string) {
+    if (!de || !ate || de > ate) throw new BadRequestException('Período inválido');
+    const faixa = { gte: diaUtc(de), lte: diaUtc(ate) };
+    const where: Prisma.LancamentoWhereInput = {
+      ...(regime === 'caixa' ? { status: 'pago', pagoEm: faixa } : { status: { not: 'cancelado' }, vencimento: faixa }),
+      ...(centroCustoId ? { centroCustoId } : {}),
+    };
+    const [rows, cats] = await Promise.all([
+      this.prisma.lancamento.groupBy({ by: ['tipo', 'categoriaId'], where, _sum: { valor: true, valorPago: true } }),
+      this.prisma.categoriaFinanceira.findMany(),
+    ]);
+    const catPorId = new Map(cats.map((c) => [c.id, c]));
+    const grupoDe = (tipo: string, c?: { grupoDre: string | null; parentId: string | null }) => {
+      const pai = c?.parentId ? catPorId.get(c.parentId) : undefined;
+      return c?.grupoDre ?? pai?.grupoDre ?? (tipo === 'receber' ? 'receita_bruta' : 'despesa_operacional');
+    };
+    const grupos = new Map<string, { grupo: string; total: number; linhas: { categoriaId: string | null; nome: string; valor: number }[] }>();
+    for (const r of rows) {
+      const c = r.categoriaId ? catPorId.get(r.categoriaId) : undefined;
+      const g = grupoDe(r.tipo, c);
+      const valor = Number((regime === 'caixa' ? r._sum.valorPago : r._sum.valor) ?? 0);
+      const e = grupos.get(g) ?? { grupo: g, total: 0, linhas: [] };
+      e.total = r2(e.total + valor);
+      e.linhas.push({ categoriaId: r.categoriaId, nome: c?.nome ?? 'Sem categoria', valor: r2(valor) });
+      grupos.set(g, e);
+    }
+    const t = (g: string) => grupos.get(g)?.total ?? 0;
+    const receitaBruta = t('receita_bruta'), deducoes = t('deducoes'), custo = t('custo');
+    const receitaLiquida = r2(receitaBruta - deducoes);
+    const lucroBruto = r2(receitaLiquida - custo);
+    const resultadoOperacional = r2(lucroBruto - t('despesa_operacional'));
+    const resultado = r2(resultadoOperacional + t('outras_receitas') - t('despesa_financeira') - t('outras_despesas'));
+    const ordem = ['receita_bruta', 'deducoes', 'custo', 'despesa_operacional', 'despesa_financeira', 'outras_receitas', 'outras_despesas'];
+    return {
+      de, ate, regime,
+      grupos: ordem.map((g) => grupos.get(g) ?? { grupo: g, total: 0, linhas: [] }).map((g) => ({ ...g, linhas: g.linhas.sort((a, b) => b.valor - a.valor) })),
+      receitaBruta, receitaLiquida, lucroBruto, resultadoOperacional, resultado,
+      margemBruta: receitaBruta > 0 ? r2((lucroBruto / receitaBruta) * 100) : null,
+      margemLiquida: receitaBruta > 0 ? r2((resultado / receitaBruta) * 100) : null,
+    };
   }
 
   // ─── Visão geral e fluxo de caixa ─────────────────────────────────────────

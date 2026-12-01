@@ -1192,6 +1192,8 @@ model ContaFinanceira {
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
 
   lancamentos Lancamento[]
+  transferenciasSaida   TransferenciaConta[] @relation("TransfOrigem")
+  transferenciasEntrada TransferenciaConta[] @relation("TransfDestino")
 
   @@index([empresaId])
   @@map("contas_financeiras")
@@ -1205,7 +1207,12 @@ model CategoriaFinanceira {
   tipo         String   @db.VarChar(10)
   ativa        Boolean  @default(true)
   criadoEm     DateTime @default(now()) @map("criado_em")
+  // plano de contas: categoria-mãe (1 nível) e grupo do DRE
+  parentId     String?  @map("parent_id") @db.Uuid
+  grupoDre     String?  @map("grupo_dre") @db.VarChar(30)
 
+  parent       CategoriaFinanceira?  @relation("CategoriaArvore", fields: [parentId], references: [id], onDelete: SetNull)
+  filhas       CategoriaFinanceira[] @relation("CategoriaArvore")
   lancamentos Lancamento[]
 
   @@unique([empresaId, tipo, nome])
@@ -1241,7 +1248,11 @@ model Lancamento {
   movimentoEstoqueId String? @map("movimento_estoque_id") @db.Uuid
   notaCompraId String? @map("nota_compra_id") @db.Uuid
   criadoPorId   String?   @map("criado_por_id") @db.Uuid
+  // dinheiro | pix | boleto | cartao_credito | cartao_debito | transferencia | cheque | outro
+  formaPagamento String?  @map("forma_pagamento") @db.VarChar(20)
+  centroCustoId  String?  @map("centro_custo_id") @db.Uuid
 
+  centroCusto CentroCusto?         @relation(fields: [centroCustoId], references: [id], onDelete: SetNull)
   conta      ContaFinanceira?     @relation(fields: [contaId], references: [id], onDelete: SetNull)
   categoria  CategoriaFinanceira? @relation(fields: [categoriaId], references: [id], onDelete: SetNull)
   cliente    Cliente?             @relation(fields: [clienteId], references: [id], onDelete: SetNull)
@@ -1515,4 +1526,36 @@ model NotaFiscalProduto {
   @@index([empresaId, criadoEm])
   @@index([vendaId])
   @@map("notas_fiscais_produto")
+}
+
+model CentroCusto {
+  id        String   @id @default(uuid()) @db.Uuid
+  empresaId String?  @map("empresa_id") @db.Uuid
+  nome      String   @db.VarChar(80)
+  ativo     Boolean  @default(true)
+  criadoEm  DateTime @default(now()) @map("criado_em")
+
+  lancamentos Lancamento[]
+
+  @@unique([empresaId, nome])
+  @@map("centros_custo")
+}
+
+/// Movimento entre duas contas da própria empresa: não é receita nem despesa (não entra no DRE).
+model TransferenciaConta {
+  id             String   @id @default(uuid()) @db.Uuid
+  empresaId      String?  @map("empresa_id") @db.Uuid
+  contaOrigemId  String   @map("conta_origem_id") @db.Uuid
+  contaDestinoId String   @map("conta_destino_id") @db.Uuid
+  valor          Decimal  @db.Decimal(14, 2)
+  data           DateTime @db.Date
+  descricao      String?  @db.VarChar(255)
+  criadoPorId    String?  @map("criado_por_id") @db.Uuid
+  criadoEm       DateTime @default(now()) @map("criado_em")
+
+  origem  ContaFinanceira @relation("TransfOrigem", fields: [contaOrigemId], references: [id], onDelete: Restrict)
+  destino ContaFinanceira @relation("TransfDestino", fields: [contaDestinoId], references: [id], onDelete: Restrict)
+
+  @@index([empresaId, data])
+  @@map("transferencias_conta")
 }

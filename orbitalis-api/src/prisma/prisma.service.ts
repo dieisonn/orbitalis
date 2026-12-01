@@ -11,7 +11,7 @@ const TENANT_MODELS = new Set([
   'ordemServicoAuxiliar', 'ordemServicoFoto', 'pushAssinatura', 'avisoUsuario',
   'jornadaSemanal', 'jornadaAjuste',
   'fornecedor', 'produto', 'movimentoEstoque', 'servico', 'inventario', 'inventarioItem', 'markupRegra',
-  'contaFinanceira', 'categoriaFinanceira', 'lancamento',
+  'contaFinanceira', 'categoriaFinanceira', 'lancamento', 'centroCusto', 'transferenciaConta',
   'configuracaoFiscal', 'notaFiscalServico', 'venda', 'notaCompra', 'vinculoProdutoFornecedor', 'notaFiscalProduto',
 ]);
 
@@ -50,7 +50,9 @@ const REFERENCIAS: Record<string, Record<string, string>> = {
   movimentoEstoque:       { produtoId: 'produto', fornecedorId: 'fornecedor' },
   servico:                { tipoServicoId: 'tipoServico' },
   inventarioItem:         { inventarioId: 'inventario', produtoId: 'produto' },
-  lancamento:             { contaId: 'contaFinanceira', categoriaId: 'categoriaFinanceira', clienteId: 'cliente', fornecedorId: 'fornecedor', orcamentoId: 'orcamento' },
+  lancamento:             { contaId: 'contaFinanceira', categoriaId: 'categoriaFinanceira', centroCustoId: 'centroCusto', clienteId: 'cliente', fornecedorId: 'fornecedor', orcamentoId: 'orcamento' },
+  transferenciaConta:     { contaOrigemId: 'contaFinanceira', contaDestinoId: 'contaFinanceira' },
+  categoriaFinanceira:    { parentId: 'categoriaFinanceira' },
   venda:                  { clienteId: 'cliente', orcamentoId: 'orcamento' },
   notaCompra:             { fornecedorId: 'fornecedor' },
   notaFiscalProduto:      { clienteId: 'cliente', vendaId: 'venda' },

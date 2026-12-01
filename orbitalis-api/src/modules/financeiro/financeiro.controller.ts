@@ -5,7 +5,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { Modulo } from '../../common/decorators/modulo.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
-import { BaixaDto, CategoriaDto, ContaDto, CreateLancamentoDto, GerarReceberDto, UpdateLancamentoDto } from './dto/financeiro.dto';
+import { BaixaDto, CategoriaDto, CentroCustoDto, ContaDto, CreateLancamentoDto, GerarReceberDto, TransferenciaDto, UpdateLancamentoDto } from './dto/financeiro.dto';
 import { FinanceiroService } from './financeiro.service';
 
 @Controller('financeiro')
@@ -40,15 +40,32 @@ export class FinanceiroController {
   @Post('categorias') criarCategoria(@Body() dto: CategoriaDto) { return this.svc.criarCategoria(dto); }
   @Patch('categorias/:id') atualizarCategoria(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CategoriaDto) { return this.svc.atualizarCategoria(id, dto); }
 
+  @Get('centros-custo') centros() { return this.svc.listarCentros(); }
+  @Post('centros-custo') criarCentro(@Body() dto: CentroCustoDto) { return this.svc.criarCentro(dto); }
+  @Patch('centros-custo/:id') atualizarCentro(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CentroCustoDto) { return this.svc.atualizarCentro(id, dto); }
+
+  // ─── transferências entre contas ───
+  @Get('transferencias') transferencias() { return this.svc.listarTransferencias(); }
+  @Post('transferencias') transferir(@Body() dto: TransferenciaDto, @CurrentUser() user: { id: string }) { return this.svc.transferir(dto, user?.id ?? null); }
+  @Delete('transferencias/:id') excluirTransferencia(@Param('id', ParseUUIDPipe) id: string) { return this.svc.excluirTransferencia(id); }
+
+  @Get('dre')
+  dre(@Query('de') de: string, @Query('ate') ate: string, @Query('regime') regime?: string, @Query('centroCustoId') centroCustoId?: string) {
+    return this.svc.dre(de, ate, regime === 'competencia' ? 'competencia' : 'caixa', centroCustoId || undefined);
+  }
+
+  @Get('lancamentos/resumo')
+  resumoLista(@Query('tipo') tipo?: string) { return this.svc.resumoLista(tipo === 'pagar' ? 'pagar' : 'receber'); }
+
   // ─── lançamentos ───
   @Get('lancamentos')
   listar(
     @Query('tipo') tipo?: string, @Query('status') status?: string, @Query('q') q?: string, @Query('de') de?: string, @Query('ate') ate?: string,
-    @Query('contaId') contaId?: string, @Query('categoriaId') categoriaId?: string, @Query('clienteId') clienteId?: string,
+    @Query('contaId') contaId?: string, @Query('categoriaId') categoriaId?: string, @Query('centroCustoId') centroCustoId?: string, @Query('formaPagamento') formaPagamento?: string, @Query('clienteId') clienteId?: string,
     @Query('fornecedorId') fornecedorId?: string, @Query('orcamentoId') orcamentoId?: string,
     @Query('pagina') pagina?: string, @Query('limite') limite?: string, @Query('ordem') ordem?: string, @Query('dir') dir?: string,
   ) {
-    return this.svc.listar({ tipo, status, q, de, ate, contaId, categoriaId, clienteId, fornecedorId, orcamentoId, pagina: Number(pagina) || 1, limite: Number(limite) || 50, ordem, dir });
+    return this.svc.listar({ tipo, status, q, de, ate, contaId, categoriaId, centroCustoId, formaPagamento, clienteId, fornecedorId, orcamentoId, pagina: Number(pagina) || 1, limite: Number(limite) || 50, ordem, dir });
   }
 
   @Post('lancamentos')
