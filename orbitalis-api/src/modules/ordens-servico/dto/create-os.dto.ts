@@ -74,6 +74,11 @@ export class CreateOrdemServicoDto {
   @IsUUID()
   modeloChecklistId?: string;
 
+  // Orçamento aprovado de origem: vincula a O.S. a ele e traz os valores de mão de obra e peças
+  @IsOptional()
+  @IsUUID()
+  orcamentoId?: string;
+
   // true = quem programa decidiu que esta O.S. não leva checklist (ignora a sugestão automática)
   @IsOptional()
   @IsBoolean()

@@ -19,6 +19,7 @@ import { NotificacoesService } from '../notificacoes/notificacoes.service';
 import { AgendaService } from '../agenda/agenda.service';
 import { PushService } from '../push/push.service';
 import { resolverChecklistItens } from '../../common/checklist-resolver';
+import { calcularTotais } from '../orcamentos/orcamento-totais';
 import { ambienteVarios } from '../cron/geracao-preventiva';
 import { AdicionarFotoDto } from './dto/foto-auxiliares.dto';
 import { randomUUID } from 'crypto';
@@ -153,11 +154,28 @@ export class OrdensServicoService {
           tipoServicoId: dto.tipoServicoId,
         });
 
+    // Orçamento de origem: precisa estar aprovado, sem O.S. e ser do mesmo cliente; traz os valores da mão de obra e das peças
+    let orcOrigem: { id: string; valorMaoObra: number | null; valorPecas: number | null; numero: number; titulo: string } | null = null;
+    if (dto.orcamentoId) {
+      const orc = await this.prisma.orcamento.findUnique({ where: { id: dto.orcamentoId }, include: { itens: true } });
+      if (!orc) throw new NotFoundException('Orçamento não encontrado');
+      if (orc.status !== 'aprovado') throw new BadRequestException('Só é possível criar a O.S. de um orçamento aprovado');
+      if (orc.ordemServicoId) throw new BadRequestException('Este orçamento já tem O.S.');
+      if (orc.clienteId !== ambiente.clienteId) throw new BadRequestException('O cliente da O.S. precisa ser o do orçamento');
+      const t = calcularTotais(orc.itens, orc.descontoTipo, Number(orc.desconto), Number(orc.frete));
+      const fator = t.subtotal > 0 ? (t.subtotal - t.descontoValor) / t.subtotal : 1;
+      const soma = (cat: string) => Math.round(orc.itens.filter((i) => i.categoria === cat).reduce((a, i) => a + Number(i.quantidade) * Number(i.precoUnitario), 0) * fator * 100) / 100;
+      orcOrigem = { id: orc.id, valorMaoObra: soma('servico') || null, valorPecas: soma('peca') || null, numero: orc.numero, titulo: orc.titulo };
+    }
+
     const result = await this.prisma.$transaction(async (tx) => {
       const os = await tx.ordemServico.create({
         data: {
           ambienteId:        ambiente.id,
           tecnicoId:         dto.tecnicoId,
+          // Sem equipamento ainda: o checklist escolhido fica guardado e vale para o que o técnico identificar na execução
+          ...(equipamentosParaItens.length === 0 && Array.isArray(snapshot) && snapshot.length ? { checklistPendente: snapshot as any } : {}),
+          ...(orcOrigem ? { valorMaoObra: orcOrigem.valorMaoObra, valorPecas: orcOrigem.valorPecas } : {}),
           status:            statusInicial,
           tipo:              dto.tipo ?? 'corretiva',
           origem:            dto.origem,
@@ -171,6 +189,11 @@ export class OrdensServicoService {
         },
       });
       if (multiDia) await this.gravarDias(tx, os.id, diasOs!);
+
+      if (orcOrigem) {
+        const { count } = await tx.orcamento.updateMany({ where: { id: orcOrigem.id, ordemServicoId: null }, data: { ordemServicoId: os.id, ambienteId: ambiente.id } });
+        if (count === 0) throw new BadRequestException('Este orçamento já tem O.S.');
+      }
 
       if (equipamentosParaItens.length > 0) {
         await tx.ordemServicoItem.createMany({
@@ -1360,16 +1383,6 @@ export class OrdensServicoService {
       snapshotAtual = itensAtuais[0]?.checklistSnapshot ?? null;
     }
 
-    // Checklist é guardado em cada equipamento da O.S.: sem equipamento não há onde aplicar. Avisa em vez de "salvar" sem efeito.
-    if (dto.modeloChecklistId) {
-      const teraItens = novoAmbiente
-        ? novoAmbiente.equipamentos.length > 0
-        : (await this.prisma.ordemServicoItem.count({ where: { ordemServicoId: id } })) > 0;
-      if (!teraItens) {
-        throw new BadRequestException('Esta O.S. não tem equipamento, e o checklist é aplicado em cada equipamento. Escolha um ambiente que tenha equipamentos cadastrados (ou cadastre o equipamento do cliente) e salve de novo.');
-      }
-    }
-
     // Endereço do serviço: trocar de cliente zera a escolha (a menos que venha uma nova); senão só muda se informado
     let enderecoNovo: string | null | undefined;
     if (dto.enderecoId !== undefined || novoAmbienteId) {
@@ -1416,7 +1429,7 @@ export class OrdensServicoService {
         const jaTem = new Set(atuais.map((i) => i.equipamentoId));
         const novos = dto.equipamentosIds.filter((e) => !jaTem.has(e));
         if (novos.length) {
-          const snapshot = atuais[0]?.checklistSnapshot ?? (await resolverChecklistItens(this.prisma, {
+          const snapshot = atuais[0]?.checklistSnapshot ?? (dto.semChecklist ? [] : (Array.isArray(os.checklistPendente) ? os.checklistPendente : null)) ?? (await resolverChecklistItens(this.prisma, {
             tipo: (dto.tipo as any) ?? os.tipo,
             tipoServicoId: dto.tipoServicoId === undefined ? os.tipoServicoId ?? undefined : dto.tipoServicoId || undefined,
           }));
@@ -1488,9 +1501,47 @@ export class OrdensServicoService {
       select: { id: true, statusItem: true, observacoesTecnicas: true, checklistSnapshot: true },
     });
     const comMarcas = (snap: unknown) => Array.isArray(snap) && snap.some((x: any) => x && (x.resultado || x.marcado));
+    // Sem equipamento ainda: guarda para os que o técnico identificar na execução
+    if (itens.length === 0) {
+      await this.prisma.ordemServico.update({ where: { id }, data: { checklistPendente: (snapshot as any[]).length ? (snapshot as any) : Prisma.DbNull } });
+      return { aplicados: 0, preservados: 0 };
+    }
     const livres = itens.filter((i) => i.statusItem === 'pendente' && !i.observacoesTecnicas && !comMarcas(i.checklistSnapshot));
     if (livres.length) await this.prisma.ordemServicoItem.updateMany({ where: { id: { in: livres.map((i) => i.id) } }, data: { checklistSnapshot: snapshot } });
     return { aplicados: livres.length, preservados: itens.length - livres.length };
+  }
+
+  /** Equipamentos do cliente da O.S. que ainda não estão nela (para o técnico identificar o que atendeu). */
+  async equipamentosDisponiveis(id: string, user: { id: string; role: string }) {
+    await this.osAcessivel(id, user);
+    const os = await this.prisma.ordemServico.findUniqueOrThrow({ where: { id }, select: { ambiente: { select: { clienteId: true } }, itens: { select: { equipamentoId: true } } } });
+    const ja = os.itens.map((i) => i.equipamentoId);
+    const lista = await this.prisma.equipamento.findMany({
+      where: { deletedAt: null, ambiente: { clienteId: os.ambiente.clienteId, deletedAt: null }, ...(ja.length ? { id: { notIn: ja } } : {}) },
+      select: { id: true, nome: true, tipoEquipamento: true, ambiente: { select: { nome: true } } },
+      orderBy: [{ ambiente: { nome: 'asc' } }, { nome: 'asc' }],
+      take: 500,
+    });
+    return lista.map((e) => ({ id: e.id, nome: e.nome, tipoEquipamento: e.tipoEquipamento, ambiente: e.ambiente.nome }));
+  }
+
+  /** O técnico (ou o admin) identifica na execução quais equipamentos atendeu; cada um entra com o checklist escolhido na O.S. */
+  async adicionarEquipamentos(id: string, equipamentoIds: string[], user: { id: string; role: string }) {
+    const ids = Array.from(new Set(equipamentoIds ?? []));
+    if (!ids.length) throw new BadRequestException('Escolha ao menos um equipamento');
+    const base = await this.osAcessivel(id, user);
+    if (base.status === 'concluida' || base.status === 'cancelada') throw new BadRequestException('Esta O.S. já foi encerrada');
+    const os = await this.prisma.ordemServico.findUniqueOrThrow({ where: { id }, include: { ambiente: { select: { clienteId: true } }, itens: { select: { equipamentoId: true, checklistSnapshot: true } } } });
+    const validos = await this.prisma.equipamento.findMany({ where: { id: { in: ids }, deletedAt: null, ambiente: { clienteId: os.ambiente.clienteId } }, select: { id: true } });
+    if (validos.length !== ids.length) throw new BadRequestException('Há equipamento que não pertence ao cliente desta O.S.');
+    const jaTem = new Set(os.itens.map((i) => i.equipamentoId));
+    const novos = ids.filter((e) => !jaTem.has(e));
+    if (!novos.length) return { adicionados: 0 };
+    const snapshot = os.itens[0]?.checklistSnapshot ?? (Array.isArray(os.checklistPendente) ? os.checklistPendente : null) ?? [];
+    await this.prisma.ordemServicoItem.createMany({
+      data: novos.map((eid) => ({ ordemServicoId: id, equipamentoId: eid, statusItem: 'pendente' as const, checklistSnapshot: snapshot as any })),
+    });
+    return { adicionados: novos.length };
   }
 
   // GET /ordens-servico/historico?ano=XXXX

@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Pencil, Trash2, Loader2, Download, Printer } from 'lucide-react'
+import { Pencil, Trash2, Loader2, Download, Printer, Copy } from 'lucide-react'
 import { STATUS_COLOR, STATUS_LABEL as BASE_LABEL } from '@/lib/orcamento'
 
 const STATUS_LABEL: Record<string, string> = { ...BASE_LABEL, enviado: 'Enviado' }
@@ -45,6 +45,16 @@ export function AcoesLinhaOrcamento({ id, numero, status, temOs }: { id: string;
   const rotulo = `#${String(numero).padStart(4, '0')}`
   const btn = 'p-1.5 text-gray-500 rounded-md hover:bg-surface'
 
+  async function duplicar() {
+    setCarregando(true)
+    try {
+      const res = await fetch(`/api/orcamentos/${id}/duplicar`, { method: 'POST' })
+      const d = await res.json().catch(() => ({}))
+      if (!res.ok || !d.id) { alert(msgErro(d, 'Não foi possível duplicar')); return }
+      router.push(`/orcamentos/${d.id}/editar`)
+    } finally { setCarregando(false) }
+  }
+
   async function excluir() {
     if (temOs) { alert('Este orçamento já gerou uma O.S. e não pode ser excluído.'); return }
     if (!confirm(status === 'aprovado' ? `Excluir o orçamento ${rotulo} aprovado? A baixa de estoque será devolvida.` : `Excluir o orçamento ${rotulo}?`)) return
@@ -68,6 +78,9 @@ export function AcoesLinhaOrcamento({ id, numero, status, temOs }: { id: string;
       <a href={`/api/orcamentos/${id}/arquivo?inline=1`} target="_blank" rel="noreferrer" aria-label={`Imprimir orçamento ${rotulo}`} title="Imprimir" className={`${btn} hover:text-primary`}>
         <Printer size={15} />
       </a>
+      <button type="button" onClick={duplicar} disabled={carregando} aria-label={`Duplicar orçamento ${rotulo}`} title="Duplicar" className={`${btn} hover:text-primary disabled:opacity-50`}>
+        <Copy size={15} />
+      </button>
       <Link href={`/orcamentos/${id}/editar`} aria-label={`Editar orçamento ${rotulo}`} title="Editar" className={`${btn} hover:text-primary`}>
         <Pencil size={15} />
       </Link>

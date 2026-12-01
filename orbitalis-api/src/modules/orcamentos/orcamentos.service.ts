@@ -305,6 +305,41 @@ export class OrcamentosService {
     return { ...comTotais(criado), avisos: [] as string[] };
   }
 
+  /** Cópia como rascunho: mesmos textos, itens e condições; número, link e datas novos. Sem parcelas, anexos, O.S. e visita de origem. */
+  async duplicar(id: string, criadoPorId: string) {
+    const o = await this.prisma.orcamento.findUnique({ where: { id }, include: { itens: { orderBy: { ordem: 'asc' } } } });
+    if (!o) throw new NotFoundException('Orçamento não encontrado');
+    const titulo = `${o.titulo} (cópia)`.slice(0, 255);
+    const criado = await this.prisma.orcamento.create({
+      data: {
+        titulo,
+        introducao: o.introducao,
+        observacoes: o.observacoes,
+        observacoesInternas: o.observacoesInternas,
+        validadeDias: o.validadeDias,
+        clienteId: o.clienteId,
+        criadoPorId,
+        ambienteId: o.ambienteId,
+        tipoOs: o.tipoOs,
+        geraOs: o.geraOs,
+        tipoServicoId: o.tipoServicoId,
+        modeloChecklistId: o.modeloChecklistId,
+        descontoTipo: o.descontoTipo,
+        desconto: o.desconto,
+        frete: o.frete,
+        formaPagamento: o.formaPagamento,
+        itens: {
+          create: o.itens.map((i, n) => ({
+            descricao: i.descricao, unidade: i.unidade, quantidade: i.quantidade, precoUnitario: i.precoUnitario,
+            categoria: i.categoria, produtoId: i.produtoId, servicoId: i.servicoId, ordem: n,
+          })),
+        },
+      },
+      include: INCLUDE_FULL,
+    });
+    return { ...comTotais(criado), avisos: [] as string[] };
+  }
+
   /** Edita em qualquer status. O estoque já baixado é conciliado com os novos itens. */
   async atualizar(id: string, dto: Partial<CreateOrcamentoDto>, usuarioId: string | null = null) {
     const orc = await this.prisma.orcamento.findUnique({ where: { id }, include: { itens: true, parcelas: true } });
@@ -359,7 +394,7 @@ export class OrcamentosService {
   }
 
   /**
-   * Troca manual de status (qualquer direção). Aprovar baixa o estoque dos produtos e tenta gerar a O.S.;
+   * Troca manual de status (qualquer direção). Aprovar baixa o estoque dos produtos (a O.S. é criada à parte, com data e técnico);
    * sair de "aprovado" devolve o estoque.
    */
   async alterarStatus(id: string, status: OrcamentoStatus, usuarioId: string | null) {
@@ -375,12 +410,6 @@ export class OrcamentosService {
       },
     });
     const avisos = await this.reconciliarEstoque(id, usuarioId);
-    const geraOs = status === 'aprovado' ? (await this.prisma.orcamento.findUnique({ where: { id }, select: { geraOs: true } }))?.geraOs !== false : false;
-    if (geraOs) {
-      await this.gerarOs(id).catch((err) => {
-        avisos.push(`A O.S. não foi gerada automaticamente: ${err?.message ?? err}`);
-      });
-    }
     const atual = await this.prisma.orcamento.findUniqueOrThrow({ where: { id }, include: INCLUDE_FULL });
     return { ...comTotais(atual), avisos };
   }
@@ -473,11 +502,7 @@ export class OrcamentosService {
     const avisosEstoque = await (orc.empresaId ? runWithTenant(orc.empresaId, baixar) : baixar());
     if (avisosEstoque.length) this.logger.warn(`Orçamento ${orc.id} aprovado com avisos de estoque: ${avisosEstoque.join(' | ')}`);
 
-    // Gera a O.S. na hora. Se não for possível (ex.: cliente com vários ambientes e nenhum
-    // escolhido no orçamento), o orçamento continua aprovado e o admin gera a O.S. depois.
-    if (orc.geraOs !== false) await this.gerarOs(orc.id).catch((err) => {
-      this.logger.warn(`Orçamento ${orc.id} aprovado, mas a O.S. não foi gerada: ${err?.message ?? err}`);
-    });
+    // A O.S. não é criada aqui: quem programa precisa definir data, hora, técnico e dias (botão "Criar O.S." no orçamento aprovado).
 
     const atualizado = await this.prisma.orcamento.findUnique({ where: { id: orc.id }, include: INCLUDE_PUBLICO });
     return atualizado ? paraPublico(atualizado) : atualizado;

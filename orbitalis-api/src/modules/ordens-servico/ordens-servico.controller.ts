@@ -143,6 +143,20 @@ export class OrdensServicoController {
     return this.ordensServicoService.listarFotos(id, user);
   }
 
+  // GET /api/v1/ordens-servico/:id/equipamentos-disponiveis — equipamentos do cliente ainda fora da O.S.
+  @Get(':id/equipamentos-disponiveis')
+  @Roles(UsuarioTipo.admin, UsuarioTipo.tecnico)
+  equipamentosDisponiveis(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
+    return this.ordensServicoService.equipamentosDisponiveis(id, user);
+  }
+
+  // POST /api/v1/ordens-servico/:id/equipamentos — identifica na execução os equipamentos atendidos
+  @Post(':id/equipamentos')
+  @Roles(UsuarioTipo.admin, UsuarioTipo.tecnico)
+  adicionarEquipamentos(@Param('id', ParseUUIDPipe) id: string, @Body() body: { equipamentoIds: string[] }, @CurrentUser() user: AuthUser) {
+    return this.ordensServicoService.adicionarEquipamentos(id, body?.equipamentoIds, user);
+  }
+
   // POST /api/v1/ordens-servico/:id/fotos
   @Post(':id/fotos')
   @Roles(UsuarioTipo.admin, UsuarioTipo.tecnico)

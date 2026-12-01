@@ -20,6 +20,7 @@ export async function criarOs(params: {
   equipamentosIds?: string[]
   horaInicio: string
   horaFim: string
+  orcamentoId?: string
 }) {
   await api.post('/ordens-servico', {
     // sem ambiente escolhido, a API usa o ambiente padrão "Sem local definido" do cliente
@@ -34,11 +35,12 @@ export async function criarOs(params: {
     ...(params.enderecoId ? { enderecoId: params.enderecoId } : {}),
     ...(params.tiposServicoExtras?.length ? { tiposServicoExtras: params.tiposServicoExtras } : {}),
     ...(params.equipamentosIds?.length ? { equipamentosIds: params.equipamentosIds } : {}),
-    origem:            'manual_admin',
+    ...(params.orcamentoId ? { orcamentoId: params.orcamentoId } : {}),
+    origem:            params.orcamentoId ? 'orcamento_aprovado' : 'manual_admin',
     dataAgendamento:   params.dataAgendamento,
     horaInicio:        params.horaInicio       || undefined,
     horaFim:           params.horaFim          || undefined,
     observacoesGerais: params.observacoesGerais || undefined,
   })
-  redirect('/ordens-servico')
+  redirect(params.orcamentoId ? `/orcamentos/${params.orcamentoId}` : '/ordens-servico')
 }

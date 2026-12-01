@@ -231,7 +231,7 @@ export function EditarOsForm({
         <select value={checklistId} onChange={(e) => setChecklistId(e.target.value)}
           className="w-full px-4 py-2.5 border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 bg-white">
           <option value="">
-            {!temEquipamentos ? 'Nenhum — esta O.S. não tem equipamento' : checklistAtualItens > 0 ? `Manter o checklist atual (${checklistAtualItens} itens)` : 'Manter (esta O.S. está sem checklist)'}
+            {!temEquipamentos ? 'Manter (sem equipamento ainda)' : checklistAtualItens > 0 ? `Manter o checklist atual (${checklistAtualItens} itens)` : 'Manter (esta O.S. está sem checklist)'}
           </option>
           <option value={NENHUM_CHECKLIST}>Sem checklist nesta O.S.</option>
           {modelos.map((m) => (
@@ -239,8 +239,8 @@ export function EditarOsForm({
           ))}
         </select>
         {!temEquipamentos && (
-          <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mt-2">
-            Esta O.S. está sem equipamento, e o checklist é aplicado em cada equipamento. Para usar um checklist, escolha acima um <strong>ambiente com equipamentos cadastrados</strong> (ou cadastre o equipamento do cliente) e salve.
+          <p className="text-xs text-gray-600 bg-surface border border-border rounded-lg px-3 py-2 mt-2">
+            Esta O.S. ainda não tem equipamento. O checklist escolhido fica guardado e o técnico identifica o equipamento na hora de preencher.
           </p>
         )}
         <p className="text-xs text-gray-400 mt-1">Vale para os equipamentos que o técnico ainda não começou. O que já foi preenchido não é alterado.</p>

@@ -32,25 +32,27 @@ export function NovaOsForm({
   tecnicos,
   tiposServico,
   modelos,
+  orcamento,
 }: {
   clientes: { id: string; razaoSocial: string; nomeFantasia: string | null; endereco?: string; enderecosExtras?: EnderecoCliente[] }[]
   ambientes: Ambiente[]
   tecnicos: Tecnico[]
   tiposServico: TipoServico[]
   modelos: ModeloResumo[]
+  orcamento?: { id: string; numero: number; titulo: string; clienteId: string; ambienteId: string; tipoOs: string; tipoServicoId: string; modeloChecklistId: string } | null
 }) {
   const [isPending, startTransition] = useTransition()
   const [error, setError]           = useState<string | null>(null)
-  const [clienteId, setClienteId]   = useState('')
-  const [ambienteId, setAmbienteId] = useState('')
+  const [clienteId, setClienteId]   = useState(orcamento?.clienteId ?? '')
+  const [ambienteId, setAmbienteId] = useState(orcamento?.ambienteId ?? '')
   // Equipamentos: null = padrão (todos os do ambiente escolhido); lista = escolha manual (pode incluir outros ambientes do cliente)
   const [selEq, setSelEq] = useState<string[]>([])
   // tipos de serviço marcados: o primeiro é o principal
   const [enderecoId, setEnderecoId] = useState('')
-  const [tiposIds, setTiposIds] = useState<string[]>([])
+  const [tiposIds, setTiposIds] = useState<string[]>(orcamento?.tipoServicoId ? [orcamento.tipoServicoId] : [])
   const tipoServicoId = tiposIds[0] ?? ''
-  const [tipo, setTipo]                   = useState<TipoOs | null>(null)
-  const [modeloChecklistId, setModeloChecklistId] = useState('')
+  const [tipo, setTipo]                   = useState<TipoOs | null>((orcamento?.tipoOs as TipoOs) ?? null)
+  const [modeloChecklistId, setModeloChecklistId] = useState(orcamento?.modeloChecklistId ?? '')
   const [tecnicoId, setTecnicoId] = useState('')
   const [ajudantes, setAjudantes] = useState<string[]>([])
   const [ambientes, setAmbientes] = useState<Ambiente[]>(ambientesIniciais)   // cresce com o cadastro rápido
@@ -107,6 +109,7 @@ export function NovaOsForm({
           horaInicio,
           horaFim,
           dias,
+          orcamentoId: orcamento?.id,
         })
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Erro ao criar O.S.'
@@ -232,7 +235,7 @@ export function NovaOsForm({
         />
         {modeloChecklistId !== NENHUM_CHECKLIST && clienteId && selEq.length === 0 && (
           <p className="text-xs text-gray-600 mt-1">
-            O checklist é aplicado a cada equipamento da O.S. Sem equipamento marcado, a O.S. sai sem checklist.
+            Sem equipamento marcado, o checklist fica guardado na O.S. e o técnico identifica o equipamento na hora de preencher.
           </p>
         )}
       </div>
@@ -265,6 +268,7 @@ export function NovaOsForm({
         <textarea
           name="observacoesGerais"
           rows={3}
+          defaultValue={orcamento ? `Gerada do orçamento #${String(orcamento.numero).padStart(4, '0')} — ${orcamento.titulo}` : undefined}
           placeholder="Descreva o serviço ou observações relevantes…"
           className="w-full px-4 py-2.5 border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none"
         />

@@ -344,6 +344,8 @@ model OrdemServico {
   tipoGas           String?   @map("tipo_gas") @db.VarChar(20)
   quantidadeGasGramas Decimal? @map("quantidade_gas_gramas") @db.Decimal(8, 1)
   observacoesGerais String?   @map("observacoes_gerais") @db.Text
+  // Checklist escolhido para uma O.S. ainda sem equipamento: vale para os equipamentos que o técnico identificar na execução
+  checklistPendente Json?     @map("checklist_pendente")
   dataAgendamento   DateTime  @map("data_agendamento")
   dataInicio        DateTime? @map("data_inicio")
   dataConclusao     DateTime? @map("data_conclusao")

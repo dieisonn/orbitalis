@@ -5,7 +5,7 @@ import { FileText, ExternalLink, Printer, Download } from 'lucide-react'
 import { ReceberPanel } from './receber-panel'
 import { NfsePanel } from './nfse-panel'
 import type { NotaFiscal, SugestaoNota } from '@/lib/nfse'
-import { OrcamentoActions, GerarOsPanel, StatusSelect, AnexosPanel } from './actions'
+import { OrcamentoActions, StatusSelect, AnexosPanel } from './actions'
 import { STATUS_COLOR, STATUS_LABEL, fmtData, type OrcamentoCompleto } from '@/lib/orcamento'
 import { TIPO_OS_GRAVADO_LABEL, type TipoOs } from '@/lib/checklist'
 
@@ -35,15 +35,6 @@ export default async function OrcamentoPage({ params, searchParams }: Props) {
         api.get<{ itens: NotaFiscal[] }>(`/notas-fiscais?orcamentoId=${id}&limite=50`),
       ]).then(([sugestao, r]) => ({ sugestao, notas: r.itens })).catch(() => null)
     : null
-
-  // Orçamento aprovado sem O.S. (cliente com vários ambientes): admin escolhe o ambiente
-  const ambientesParaGerar =
-    orc.status === 'aprovado' && !orc.ordemServico
-      ? await api
-          .get<{ data: { id: string; nome: string }[] }>(`/ambientes?clienteId=${orc.cliente.id}&perPage=200`)
-          .then((r) => r.data)
-          .catch(() => [])
-      : []
 
   const t = orc.totais
   const webOrigin = process.env.NEXT_PUBLIC_WEB_URL ?? ''
@@ -116,12 +107,18 @@ export default async function OrcamentoPage({ params, searchParams }: Props) {
               <Link href={`/ordens-servico/${orc.ordemServico.id}`} className="font-semibold underline">
                 #{String(orc.ordemServico.numero ?? '').padStart(4, '0')}
               </Link>{' '}
-              gerada automaticamente — faça a triagem (técnico e data) para agendar.
+              vinculada a este orçamento.
             </p>
           ) : (
             <div className="space-y-2">
-              <p>Nenhuma O.S. foi gerada ainda: escolha o ambiente onde o serviço será executado.</p>
-              <GerarOsPanel orcamentoId={orc.id} ambienteId={orc.ambienteId} ambientes={ambientesParaGerar} />
+              {orc.geraOs === false ? (
+                <p>Venda de produtos: não abre O.S. Se precisar de uma, crie abaixo.</p>
+              ) : (
+                <p>A O.S. não é criada sozinha: defina data, hora, técnico e se dura um ou mais dias.</p>
+              )}
+              <Link href={`/ordens-servico/nova?orcamentoId=${orc.id}`} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-action text-white rounded-lg hover:bg-action/90 transition-colors">
+                Criar O.S. deste orçamento
+              </Link>
             </div>
           )}
         </div>

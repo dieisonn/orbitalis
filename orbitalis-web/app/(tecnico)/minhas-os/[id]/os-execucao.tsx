@@ -21,6 +21,7 @@ import {
   X,
 } from 'lucide-react'
 import SignatureCanvas, { type SignatureCanvasHandle } from '@/components/ui/signature-canvas'
+import { IdentificarEquipamento } from './identificar-equipamento'
 import { atualizarStatusOs, sincronizarOs, ultimoChecklist } from './actions'
 import { reduzirImagem } from '@/lib/foto'
 import { saveLocalSync, loadLocalSync, clearLocalSync, hasPendingSync } from '@/lib/sync-queue'
@@ -553,9 +554,9 @@ export function OsExecucao({ os }: { os: OsParaExecucao }) {
       )}
 
       {/* Equipamentos */}
-      {os.itens.length === 0 && (
-        <p className="text-sm text-center text-gray-400 py-6">Nenhum equipamento nesta O.S.</p>
-      )}
+      {os.itens.length === 0 && (isReadOnly
+        ? <p className="text-sm text-center text-gray-400 py-6">Nenhum equipamento nesta O.S.</p>
+        : <IdentificarEquipamento osId={os.id} vazio />)}
 
       {itens.map((item, idx) => {
         if (filtro === 'pendentes' && itemStatus[item.id] === 'concluido') return null
@@ -794,6 +795,8 @@ export function OsExecucao({ os }: { os: OsParaExecucao }) {
           </div>
         )
       })}
+
+      {!isReadOnly && os.itens.length > 0 && <IdentificarEquipamento osId={os.id} vazio={false} />}
 
       {/* Observação geral do técnico (sempre disponível, inclusive em visitas sem equipamento) */}
       {(isWorking || isReadOnly) && (

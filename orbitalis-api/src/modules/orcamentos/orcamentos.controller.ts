@@ -81,6 +81,11 @@ export class OrcamentosController {
     return this.svc.criar(dto, user.id);
   }
 
+  @Post(':id/duplicar')
+  duplicar(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.svc.duplicar(id, user.id);
+  }
+
   @Patch(':id')
   atualizar(@Param('id') id: string, @Body() dto: Partial<CreateOrcamentoDto>, @CurrentUser() user: AuthUser) {
     return this.svc.atualizar(id, dto, user.id);

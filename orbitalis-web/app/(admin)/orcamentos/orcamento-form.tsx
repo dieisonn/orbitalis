@@ -374,7 +374,7 @@ export function OrcamentoForm({
       <div className="bg-white border border-border rounded-lg p-5 space-y-4">
         <div>
           <h2 className="text-sm font-semibold text-gray-900">Execução do serviço</h2>
-          <p className="text-xs text-gray-500 mt-0.5">Quando o orçamento for aprovado, uma O.S. é criada automaticamente com estes dados (você faz a triagem depois).</p>
+          <p className="text-xs text-gray-500 mt-0.5">Dados que já vêm preenchidos quando você criar a O.S. deste orçamento depois de aprovado (data, hora e técnico você define na hora de criar).</p>
         </div>
         {visitasDoCliente.length > 0 && (
           <div>

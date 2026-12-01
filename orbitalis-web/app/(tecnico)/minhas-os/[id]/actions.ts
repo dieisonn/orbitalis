@@ -41,3 +41,13 @@ export async function ultimoChecklist(equipamentoId: string): Promise<{
     return null
   }
 }
+
+/** Equipamentos do cliente da O.S. que ainda não estão nela. */
+export async function equipamentosDisponiveis(osId: string) {
+  return api.get<{ id: string; nome: string; tipoEquipamento: string; ambiente: string }[]>(`/ordens-servico/${osId}/equipamentos-disponiveis`)
+}
+
+/** Identifica na execução os equipamentos atendidos (entram com o checklist da O.S.). */
+export async function adicionarEquipamentos(osId: string, equipamentoIds: string[]) {
+  return api.post(`/ordens-servico/${osId}/equipamentos`, { equipamentoIds })
+}

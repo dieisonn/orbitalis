@@ -207,6 +207,7 @@ export default async function OsDetailPage({ params }: Props) {
 
       {/* Parte interativa */}
       <OsExecucao
+        key={os.itens.map((i) => i.id).join(',')}
         os={{ id: os.id, status: os.status, itens: os.itens, dataInicio: os.dataInicio, dataConclusao: os.dataConclusao, recebidoPor: os.recebidoPor, observacoesTecnico: os.observacoesTecnico, observacoesTecnicoPor: os.observacoesTecnicoPor, observacoesTecnicoEm: os.observacoesTecnicoEm, fotos }}
       />
     </div>

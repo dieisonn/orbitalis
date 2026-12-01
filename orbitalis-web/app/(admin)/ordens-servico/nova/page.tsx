@@ -14,7 +14,12 @@ type ClienteOpcao = { id: string; razaoSocial: string; nomeFantasia: string | nu
 type Tecnico = { id: string; email: string; nome: string | null }
 type TipoServico = { id: string; sigla: string; nome: string; corHex: string; ativo: boolean }
 
-export default async function NovaOsPage() {
+export default async function NovaOsPage({ searchParams }: { searchParams: Promise<{ orcamentoId?: string }> }) {
+  const { orcamentoId } = await searchParams
+  // Vindo de um orçamento aprovado: traz cliente, tipo, tipo de serviço e checklist já preenchidos
+  const orcamento = orcamentoId
+    ? await api.get<any>(`/orcamentos/${orcamentoId}`).then((o) => (o.status === 'aprovado' && !o.ordemServico ? { id: o.id as string, numero: o.numero as number, titulo: o.titulo as string, clienteId: o.cliente.id as string, ambienteId: (o.ambienteId ?? '') as string, tipoOs: o.tipoOs as string, tipoServicoId: (o.tipoServicoId ?? '') as string, modeloChecklistId: (o.modeloChecklistId ?? '') as string } : null)).catch(() => null)
+    : null
   const [clientesRes, ambientesRes, tecnicosRes, tiposServico, modelosRes] = await Promise.all([
     api.get<{ data: ClienteOpcao[] }>('/clientes?perPage=1000').catch(() => ({ data: [] as ClienteOpcao[] })),
     api.get<{ data: Ambiente[] }>('/ambientes?perPage=1000').catch(() => ({ data: [] as Ambiente[] })),
@@ -32,7 +37,7 @@ export default async function NovaOsPage() {
           ← Ordens de Serviço
         </a>
         <span className="text-gray-300">/</span>
-        <h1 className="text-xl font-semibold text-gray-900">Criar O.S. Manual</h1>
+        <h1 className="text-xl font-semibold text-gray-900">{orcamento ? `Criar O.S. do orçamento #${String(orcamento.numero).padStart(4, '0')}` : 'Criar O.S. Manual'}</h1>
       </div>
       <div className="max-w-xl">
         <div className="bg-white rounded-xl border border-border p-6">
@@ -52,6 +57,7 @@ export default async function NovaOsPage() {
               tecnicos={tecnicos}
               tiposServico={tiposServico.filter((t) => t.ativo)}
               modelos={modelosRes.data}
+              orcamento={orcamento}
             />
           )}
         </div>
