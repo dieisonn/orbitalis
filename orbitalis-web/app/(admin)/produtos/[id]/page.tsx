@@ -10,7 +10,7 @@ export default async function EditarProdutoPage({ params }: { params: Promise<{ 
   const produto = await api.get<Produto>(`/produtos/${id}`).catch(() => null)
   if (!produto) notFound()
   const [compras, categorias, fornecedores, markup] = await Promise.all([
-    api.get<ComprasProduto>(`/produtos/${id}/compras?limite=4`).catch(() => null),
+    api.get<ComprasProduto>(`/produtos/${id}/compras?limite=12`).catch(() => null),
     api.get<string[]>('/produtos/categorias').catch(() => [] as string[]),
     api.get<Fornecedor[]>('/fornecedores?ativo=true').catch(() => [] as Fornecedor[]),
     api.get<RegraMarkup>('/produtos/markup').catch(() => ({ padrao: 0, categorias: [] }) as RegraMarkup),

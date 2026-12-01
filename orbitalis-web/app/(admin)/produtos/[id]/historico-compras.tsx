@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { TrendingDown, TrendingUp } from 'lucide-react'
 import { Dica } from '@/components/ui/dash'
 import { brl, dataBr } from '@/lib/financeiro'
+import { GraficoCusto } from './grafico-custo'
 
 export type ComprasProduto = {
   custoAtual: number
@@ -15,7 +16,7 @@ export function HistoricoCompras({ dados, unidade }: { dados: ComprasProduto; un
     <section aria-labelledby="hist-compras" className="bg-white border border-border rounded-2xl p-5 mb-6">
       <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
         <div className="max-w-xl">
-          <h2 id="hist-compras" className="text-[15px] font-semibold text-gray-900 flex items-center gap-1.5">Histórico de custo · últimas {dados.compras.length || 4} compras
+          <h2 id="hist-compras" className="text-[15px] font-semibold text-gray-900 flex items-center gap-1.5">Histórico de custo · últimas {Math.min(4, dados.compras.length) || 4} compras
             <Dica texto="O custo do produto é atualizado a cada compra: se veio mais caro, vira a média ponderada pelo estoque; se veio igual ou mais barato, o custo se mantém; sem estoque, vale o custo da nova compra." /></h2>
           <p className="text-xs text-gray-500 mt-1">Mais cara → média ponderada com o estoque · mais barata → custo se mantém · estoque zerado → vale a nova compra.</p>
         </div>
@@ -24,6 +25,7 @@ export function HistoricoCompras({ dados, unidade }: { dados: ComprasProduto; un
           <p className="text-2xl font-bold tabular-nums text-gray-900">{brl(dados.custoAtual)}</p>
         </div>
       </div>
+      <GraficoCusto compras={dados.compras} custoAtual={dados.custoAtual} />
       {dados.compras.length === 0 ? (
         <p className="text-sm text-gray-500 py-4">Nenhuma compra registrada ainda. As entradas de estoque com custo (e as notas de compra) aparecem aqui.</p>
       ) : (
@@ -37,7 +39,7 @@ export function HistoricoCompras({ dados, unidade }: { dados: ComprasProduto; un
               <th className="py-2 font-medium text-right">Custo ficou</th>
             </tr></thead>
             <tbody>
-              {dados.compras.map((c) => (
+              {dados.compras.slice(0, 4).map((c) => (
                 <tr key={c.id} className="border-b border-border last:border-0">
                   <td className="py-2.5 pr-3 whitespace-nowrap text-gray-700">{dataBr(c.data)}</td>
                   <td className="py-2.5 pr-3 text-gray-700">{c.fornecedor ?? '—'}{c.documento && <span className="block text-[11px] text-gray-400">{c.notaCompraId ? <Link href={`/notas-compra/${c.notaCompraId}`} className="hover:underline">NF {c.documento}</Link> : `Doc. ${c.documento}`}</span>}</td>
