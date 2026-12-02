@@ -19,9 +19,10 @@ type Props = {
   email: string | null
   cidade: string | null
   uf: string | null
+  cep?: string | null
 }
 
-export function EditarClienteForm({ id, razaoSocial, nomeFantasia, endereco, enderecosExtras: extrasIniciais, telefone, documento, celular, email, cidade, uf }: Props) {
+export function EditarClienteForm({ id, razaoSocial, nomeFantasia, endereco, enderecosExtras: extrasIniciais, telefone, documento, celular, email, cidade, uf, cep }: Props) {
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const [cnpjLoading, setCnpjLoading] = useState(false)
@@ -49,7 +50,7 @@ export function EditarClienteForm({ id, razaoSocial, nomeFantasia, endereco, end
         const r = await editarCliente(id, {
           documento: campo('documento'), razaoSocial: campo('razaoSocial'), nomeFantasia: campo('nomeFantasia'),
           endereco: campo('endereco'), enderecosExtras: extras.filter((x) => x.endereco.trim()), telefone: campo('telefone'), celular: campo('celular'),
-          email: campo('email'), cidade: campo('cidade'), uf: campo('uf'),
+          email: campo('email'), cidade: campo('cidade'), uf: campo('uf'), cep: campo('cep').replace(/\D/g, ''),
         })
         if (r && 'error' in r) setError(r.error)
       } catch (err) {
@@ -133,7 +134,12 @@ export function EditarClienteForm({ id, razaoSocial, nomeFantasia, endereco, end
         <input name="email" type="email" defaultValue={email ?? ''} className="w-full px-4 py-2.5 border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/40" />
       </div>
 
-      <div className="grid grid-cols-[1fr_6rem] gap-4">
+      <div className="grid grid-cols-[8rem_1fr_6rem] gap-4">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">CEP</label>
+          <input name="cep" inputMode="numeric" maxLength={9} placeholder="00000-000" defaultValue={cep ?? ''}
+            className="w-full px-4 py-2.5 border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/40" />
+        </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Cidade</label>
           <input name="cidade" defaultValue={cidade ?? ''} className="w-full px-4 py-2.5 border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/40" />

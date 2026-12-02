@@ -49,7 +49,7 @@ export function NovoClienteForm() {
         const result = await criarCliente({
           documento: campo('documento'), razaoSocial: campo('razaoSocial'), nomeFantasia: campo('nomeFantasia'),
           endereco: campo('endereco'), enderecosExtras: extras.filter((x) => x.endereco.trim()), telefone: campo('telefone'), celular: campo('celular'),
-          email: campo('email'), cidade: campo('cidade'), uf: campo('uf'),
+          email: campo('email'), cidade: campo('cidade'), uf: campo('uf'), cep: campo('cep'),
         })
         setSuccess(result)
       } catch (err) {
@@ -179,7 +179,12 @@ export function NovoClienteForm() {
           className="w-full px-4 py-2.5 border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/40" />
       </div>
 
-      <div className="grid grid-cols-[1fr_6rem] gap-4">
+      <div className="grid grid-cols-[8rem_1fr_6rem] gap-4">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">CEP</label>
+          <input name="cep" inputMode="numeric" maxLength={9} placeholder="00000-000"
+            className="w-full px-4 py-2.5 border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/40" />
+        </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Cidade</label>
           <input name="cidade"

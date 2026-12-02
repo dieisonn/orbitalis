@@ -106,7 +106,7 @@ export class CobrancaBancariaService {
 
   /** Reserva o nosso número (uma vez por título) e devolve o boleto em PDF. Reimprimir devolve o mesmo boleto. */
   async boleto(lancamentoId: string, contaCobrancaId?: string): Promise<{ nome: string; pdf: Buffer }> {
-    const l = await this.prisma.lancamento.findUnique({ where: { id: lancamentoId }, include: { cliente: { select: { razaoSocial: true, nomeFantasia: true, documento: true, endereco: true, cidade: true, uf: true } } } });
+    const l = await this.prisma.lancamento.findUnique({ where: { id: lancamentoId }, include: { cliente: { select: { razaoSocial: true, nomeFantasia: true, documento: true, endereco: true, cidade: true, uf: true, cep: true } } } });
     if (!l) throw new NotFoundException('Lançamento não encontrado');
     if (l.tipo !== 'receber') throw new BadRequestException('Boleto só existe para contas a receber.');
     if (l.status !== 'aberto') throw new BadRequestException('Esta conta não está em aberto.');
@@ -163,7 +163,7 @@ export class CobrancaBancariaService {
     linha('Instruções', [l.descricao, mora, cfg.instrucoes ?? ''].filter(Boolean).join('\n'), 40, y, 340);
     y += 60;
     const cli = l.cliente;
-    linha('Pagador', `${cli?.nomeFantasia || cli?.razaoSocial || '-'}${cli?.documento ? `  -  ${cli.documento}` : ''}\n${[cli?.endereco, cli?.cidade, cli?.uf].filter(Boolean).join(' - ')}`, 40, y, 515);
+    linha('Pagador', `${cli?.nomeFantasia || cli?.razaoSocial || '-'}${cli?.documento ? `  -  ${cli.documento}` : ''}\n${[cli?.endereco, cli?.cep ? `CEP ${cli.cep.replace(/^(\d{5})(\d{3})$/, '$1-$2')}` : '', cli?.cidade, cli?.uf].filter(Boolean).join(' - ')}`, 40, y, 515);
     y += 44;
     pdf.moveTo(40, y).lineTo(555, y).strokeColor('#999').dash(3, { space: 2 }).stroke().undash();
     // código de barras ITF-25 (103 mm x 13 mm no padrão; aqui na largura da página)
@@ -197,7 +197,7 @@ export class CobrancaBancariaService {
     const ls = await this.prisma.lancamento.findMany({
       where: { id: { in: dto.lancamentoIds }, tipo: 'receber', status: 'aberto', nossoNumero: { not: null }, contaCobrancaId: conta.id },
       orderBy: { vencimento: 'asc' },
-      include: { cliente: { select: { razaoSocial: true, nomeFantasia: true, documento: true, endereco: true, cidade: true, uf: true } } },
+      include: { cliente: { select: { razaoSocial: true, nomeFantasia: true, documento: true, endereco: true, cidade: true, uf: true, cep: true } } },
     });
     if (!ls.length) throw new BadRequestException('Nenhum dos títulos escolhidos tem boleto desta conta em aberto.');
     const hoje = hojeBR();
@@ -208,7 +208,7 @@ export class CobrancaBancariaService {
       return {
         seuNumero: `L${l.numero}`, nossoCampo: n.campo, nossoDv: n.dv, vencimento: iso(l.vencimento), emissao: hoje, valor,
         jurosDia: Math.round(((valor * cfg.jurosMensalPercentual) / 100 / 30) * 100) / 100, multaPct: cfg.multaPercentual,
-        pagador: { nome: l.cliente?.razaoSocial || l.cliente?.nomeFantasia || 'CLIENTE', documento: l.cliente?.documento ?? null, endereco: l.cliente?.endereco ?? '', cidade: l.cliente?.cidade ?? null, uf: l.cliente?.uf ?? null, cep: null },
+        pagador: { nome: l.cliente?.razaoSocial || l.cliente?.nomeFantasia || 'CLIENTE', documento: l.cliente?.documento ?? null, endereco: l.cliente?.endereco ?? '', cidade: l.cliente?.cidade ?? null, uf: l.cliente?.uf ?? null, cep: l.cliente?.cep ?? null },
       };
     });
     const novo = await this.prisma.contaCobranca.update({ where: { id: conta.id }, data: { proximaRemessa: { increment: 1 } }, select: { proximaRemessa: true } });

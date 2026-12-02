@@ -175,6 +175,7 @@ model Cliente {
   email        String?   @db.VarChar(255)
   cidade       String?   @db.VarChar(100)
   uf           String?   @db.VarChar(2)
+  cep          String?   @db.VarChar(8)
   deletedAt    DateTime? @map("deleted_at")
   empresaId    String?   @map("empresa_id") @db.Uuid
 

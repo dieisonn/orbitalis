@@ -1,3 +1,4 @@
+import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
@@ -6,6 +7,7 @@ import {
   ValidateIf,
   IsString,
   Length,
+  Matches,
   MaxLength,
   MinLength,
 } from 'class-validator';
@@ -37,6 +39,12 @@ class ContatoClienteDto {
   @IsString()
   @Length(2, 2)
   uf?: string;
+
+  // só dígitos (8); vazio limpa o campo
+  @Transform(({ value }) => (typeof value === 'string' ? value.replace(/\D/g, '') : value))
+  @ValidateIf((_, v) => v !== undefined && v !== null && v !== '')
+  @Matches(/^\d{8}$/, { message: 'CEP deve ter 8 dígitos' })
+  cep?: string;
 
   // Outros endereços (Casa, Loja, Trabalho…): [{ id?, rotulo, endereco }]; a lista enviada substitui a anterior
   @IsOptional()
@@ -104,5 +112,6 @@ export class ImportarClientesDto {
     email?: string;
     cidade?: string;
     uf?: string;
+    cep?: string;
   }>;
 }

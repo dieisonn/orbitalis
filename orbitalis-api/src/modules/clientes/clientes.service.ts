@@ -60,6 +60,7 @@ export class ClientesService {
         email: dto.email,
         cidade: dto.cidade,
         uf: dto.uf?.toUpperCase(),
+        cep: dto.cep || undefined,
       },
     });
 
@@ -341,6 +342,7 @@ export class ClientesService {
       if (data[k] === '') data[k] = null;
     }
     if (uf !== undefined) data.uf = uf ? uf.toUpperCase() : null;
+    if (data.cep === '') data.cep = null;
     if (docBruto !== undefined) {
       const documento = soDigitos(docBruto);
       if (documento && documento.length !== 11 && documento.length !== 14) {

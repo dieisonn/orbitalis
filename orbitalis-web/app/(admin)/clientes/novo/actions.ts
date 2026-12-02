@@ -57,6 +57,7 @@ export type DadosNovoCliente = {
   email?: string
   cidade?: string
   uf?: string
+  cep?: string
 }
 
 export async function criarCliente(d: DadosNovoCliente): Promise<CriarClienteResult> {
@@ -72,6 +73,7 @@ export async function criarCliente(d: DadosNovoCliente): Promise<CriarClienteRes
     email: vazio(d.email),
     cidade: vazio(d.cidade),
     uf: vazio(d.uf),
+    cep: vazio(d.cep?.replace(/\D/g, '')),
   })
   return { clienteId: result.cliente.id }
 }

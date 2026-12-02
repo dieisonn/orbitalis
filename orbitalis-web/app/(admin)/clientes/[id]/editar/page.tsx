@@ -9,7 +9,7 @@ export default async function EditarClientePage({ params }: Props) {
 
   let cliente: {
     id: string; documento: string | null; razaoSocial: string; nomeFantasia: string | null; endereco: string; enderecosExtras?: { id: string; rotulo: string; endereco: string }[]
-    telefone: string | null; celular: string | null; email: string | null; cidade: string | null; uf: string | null
+    telefone: string | null; celular: string | null; email: string | null; cidade: string | null; uf: string | null; cep?: string | null
   }
   try {
     cliente = await api.get(`/clientes/${id}`)
@@ -34,6 +34,7 @@ export default async function EditarClientePage({ params }: Props) {
           email={cliente.email}
           cidade={cliente.cidade}
           uf={cliente.uf}
+          cep={cliente.cep}
           razaoSocial={cliente.razaoSocial}
           nomeFantasia={cliente.nomeFantasia}
           endereco={cliente.endereco}

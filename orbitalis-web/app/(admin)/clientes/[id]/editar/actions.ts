@@ -8,7 +8,7 @@ export async function editarCliente(
   data: {
     documento: string; razaoSocial: string; nomeFantasia: string; endereco: string
     enderecosExtras: { id?: string; rotulo: string; endereco: string }[]
-    telefone: string; celular: string; email: string; cidade: string; uf: string
+    telefone: string; celular: string; email: string; cidade: string; uf: string; cep: string
   },
 ): Promise<{ error: string } | void> {
   try {
