@@ -5,6 +5,7 @@ import { CreateModeloChecklistDto } from './dto/create-modelo-checklist.dto';
 import {
   INSTALACAO_NOVA_ITENS, INSTALACAO_NOVA_NOME, VISITA_TECNICA_ITENS, VISITA_TECNICA_NOME,
 } from './checklists-instalacao-visita';
+import { ATENDIMENTO_CREDENCIADO_ITENS, ATENDIMENTO_CREDENCIADO_NOME } from './checklist-atendimento-credenciado';
 
 const PMOC_SPLIT_HIWALL_ITENS = [
   { id: 'pmoc-01', descricao: 'Verificar e limpar filtros de ar da unidade interna', obrigatorio: true,  tipo: 'texto' },
@@ -159,6 +160,21 @@ export class ModelosChecklistService {
 
   seedVisitaTecnica() {
     return this.seedPorServico(VISITA_TECNICA_NOME, 'VT', VISITA_TECNICA_ITENS);
+  }
+
+  seedAtendimentoCredenciado() {
+    return this.seedPorServico(ATENDIMENTO_CREDENCIADO_NOME, 'AC', ATENDIMENTO_CREDENCIADO_ITENS);
+  }
+
+  /**
+   * Empresas que já usam o tipo "AC" (Atendimento credenciado) e ainda não têm nenhum checklist ligado a ele
+   * recebem o padrão. Não mexe em quem já ligou outro checklist ao AC e não cria o tipo onde ele não existe.
+   */
+  async garantirAtendimentoCredenciado() {
+    const ac = await this.prisma.tipoServico.findFirst({ where: { sigla: 'AC' }, select: { id: true } });
+    if (!ac) return null;
+    if ((await this.prisma.modeloChecklist.count({ where: { tipoServicoId: ac.id } })) > 0) return null;
+    return this.seedAtendimentoCredenciado();
   }
 
   async seedCorretiva() {

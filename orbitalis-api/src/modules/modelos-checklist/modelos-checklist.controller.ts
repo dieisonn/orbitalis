@@ -53,6 +53,12 @@ export class ModelosChecklistController {
     return this.service.seedVisitaTecnica();
   }
 
+  @Post('seed-atendimento-credenciado')
+  @Roles(UsuarioTipo.admin)
+  seedAtendimentoCredenciado() {
+    return this.service.seedAtendimentoCredenciado();
+  }
+
   @Get(':id')
   @Roles(UsuarioTipo.admin)
   findOne(@Param('id') id: string) {

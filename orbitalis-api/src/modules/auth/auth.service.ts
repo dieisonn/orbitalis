@@ -258,6 +258,7 @@ export class AuthService {
         await this.checklists.seedCorretiva();
         await this.checklists.seedInstalacaoNova();
         await this.checklists.seedVisitaTecnica();
+        await this.checklists.seedAtendimentoCredenciado();
       });
     } catch (e) {
       // Não bloqueia o cadastro; o admin pode importar os padrões depois

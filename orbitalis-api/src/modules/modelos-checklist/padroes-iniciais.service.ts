@@ -38,7 +38,10 @@ export class PadroesIniciaisService implements OnApplicationBootstrap {
             await this.checklists.seedCorretiva();
             await this.checklists.seedInstalacaoNova();
             await this.checklists.seedVisitaTecnica();
+            await this.checklists.seedAtendimentoCredenciado();
             this.logger.log(`Checklists padrão criados para ${emp.slug}`);
+          } else if (await this.checklists.garantirAtendimentoCredenciado()) {
+            this.logger.log(`Checklist de Atendimento credenciado criado para ${emp.slug}`);
           }
         });
       }
