@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react'
 import { textoSobre } from '@/lib/cor'
 import { Plus, Pencil, Trash2, Lock, Loader2 } from 'lucide-react'
-import type { TipoServico } from './page'
+import type { ChecklistResumo, TipoServico } from './page'
 import { ThOrdenavel, useOrdemUrl } from '@/components/ui/th-ordenavel'
 import { ordenarLista, type Ordem } from '@/lib/ordenacao'
 
@@ -16,9 +16,18 @@ type FormData = {
   valorPadrao: string
   entraNoRelatorio: boolean
   ehVisita: boolean
+  checklistId: string
 }
 
-const EMPTY: FormData = { sigla: '', nome: '', corHex: '#0B8043', horas: '1', minutos: '0', valorPadrao: '', entraNoRelatorio: true, ehVisita: false }
+const EMPTY: FormData = { sigla: '', nome: '', corHex: '#0B8043', horas: '1', minutos: '0', valorPadrao: '', entraNoRelatorio: true, ehVisita: false, checklistId: '' }
+
+// Paleta pronta (a mesma da agenda): clicar escolhe a cor sem digitar código
+const CORES = ['#039BE5', '#0B8043', '#33B679', '#F6BF26', '#F4511E', '#D50000', '#E67C73', '#8E24AA', '#3F51B5', '#616161']
+
+/** Checklist ligado ao tipo (o que a O.S. usa no modo Automático). */
+function checklistPadraoDe(lista: ChecklistResumo[], tipoId: string) {
+  return lista.find((m) => m.tipoServicoId === tipoId) ?? null
+}
 
 function duracaoLegivel(min: number): string {
   const h = Math.floor(min / 60), m = min % 60
@@ -49,8 +58,9 @@ const CAMPOS_TIPO = {
 }
 const CAMPOS_ORDEM = Object.keys(CAMPOS_TIPO)
 
-export function ServicosClient({ tipos: inicial }: { tipos: TipoServico[] }) {
+export function ServicosClient({ tipos: inicial, checklists: checklistsInicial }: { tipos: TipoServico[]; checklists: ChecklistResumo[] }) {
   const [tipos, setTipos] = useState<TipoServico[]>(inicial)
+  const [checklists, setChecklists] = useState<ChecklistResumo[]>(checklistsInicial)
   const [isPending, startTransition] = useTransition()
   const [modal, setModal] = useState<'novo' | 'editar' | null>(null)
   const [editando, setEditando] = useState<TipoServico | null>(null)
@@ -74,6 +84,7 @@ export function ServicosClient({ tipos: inicial }: { tipos: TipoServico[] }) {
       valorPadrao:     ts.valorPadrao != null ? String(ts.valorPadrao) : '',
       entraNoRelatorio: ts.entraNoRelatorio !== false,
       ehVisita: ts.ehVisita === true,
+      checklistId: checklistPadraoDe(checklists, ts.id)?.id ?? '',
     })
     setEditando(ts)
     setError(null)
@@ -85,6 +96,8 @@ export function ServicosClient({ tipos: inicial }: { tipos: TipoServico[] }) {
   async function recarregar() {
     const res = await fetch('/api/tipos-servico-proxy?path=%2Ftipos-servico').then(r => r.json())
     if (Array.isArray(res)) setTipos(res)
+    const cl = await fetch('/api/tipos-servico-proxy?path=%2Ftipos-servico%2Fchecklists-resumo').then(r => r.json())
+    if (Array.isArray(cl)) setChecklists(cl)
   }
 
   function salvar() {
@@ -100,8 +113,10 @@ export function ServicosClient({ tipos: inicial }: { tipos: TipoServico[] }) {
           entraNoRelatorio: form.entraNoRelatorio,
           ehVisita: form.ehVisita,
         }
+        let tipoId = editando?.id ?? null
         if (modal === 'novo') {
-          await apiCall('POST', '/tipos-servico', body)
+          const criado = await apiCall('POST', '/tipos-servico', body)
+          tipoId = criado?.id ?? null
         } else if (editando) {
           await apiCall('PATCH', `/tipos-servico/${editando.id}`, {
             nome:            body.nome,
@@ -112,6 +127,9 @@ export function ServicosClient({ tipos: inicial }: { tipos: TipoServico[] }) {
             ehVisita: body.ehVisita,
           })
         }
+        // Checklist padrão: só grava se mudou (evita desligar outros checklists à toa)
+        const atual = tipoId ? checklistPadraoDe(checklists, tipoId)?.id ?? '' : ''
+        if (tipoId && form.checklistId !== atual) await apiCall('POST', `/tipos-servico/${tipoId}/checklist-padrao`, { modeloId: form.checklistId || null })
         await recarregar()
         fechar()
       } catch (err) {
@@ -164,7 +182,7 @@ export function ServicosClient({ tipos: inicial }: { tipos: TipoServico[] }) {
           </thead>
           <tbody className="divide-y divide-border">
             {ativos.map((ts) => (
-              <TipoRow key={ts.id} ts={ts} onEditar={abrirEditar} onExcluir={excluir} isPending={isPending} />
+              <TipoRow key={ts.id} ts={ts} checklist={checklistPadraoDe(checklists, ts.id)?.nome ?? null} onEditar={abrirEditar} onExcluir={excluir} isPending={isPending} />
             ))}
             {inativos.length > 0 && (
               <>
@@ -174,7 +192,7 @@ export function ServicosClient({ tipos: inicial }: { tipos: TipoServico[] }) {
                   </td>
                 </tr>
                 {inativos.map((ts) => (
-                  <TipoRow key={ts.id} ts={ts} onEditar={abrirEditar} onExcluir={excluir} isPending={isPending} />
+                  <TipoRow key={ts.id} ts={ts} checklist={checklistPadraoDe(checklists, ts.id)?.nome ?? null} onEditar={abrirEditar} onExcluir={excluir} isPending={isPending} />
                 ))}
               </>
             )}
@@ -216,20 +234,37 @@ export function ServicosClient({ tipos: inicial }: { tipos: TipoServico[] }) {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Cor (HEX)</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Cor</label>
                   <div className="flex items-center gap-2">
-                    <input
-                      type="color"
-                      value={form.corHex}
-                      onChange={(e) => setForm({ ...form, corHex: e.target.value })}
-                      className="h-10 w-10 rounded border border-border cursor-pointer"
-                    />
+                    <label className="relative h-10 w-10 shrink-0 rounded-lg border border-border cursor-pointer overflow-hidden" style={{ backgroundColor: form.corHex }} title="Escolher outra cor">
+                      <span className="sr-only">Escolher cor</span>
+                      <input
+                        type="color"
+                        value={/^#[0-9a-fA-F]{6}$/.test(form.corHex) ? form.corHex : '#0B8043'}
+                        onChange={(e) => setForm({ ...form, corHex: e.target.value.toUpperCase() })}
+                        className="absolute inset-0 h-full w-full opacity-0 cursor-pointer"
+                      />
+                    </label>
                     <input
                       value={form.corHex}
                       onChange={(e) => setForm({ ...form, corHex: e.target.value })}
                       maxLength={7}
-                      className="flex-1 px-3 py-2.5 border border-border rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary/40"
+                      aria-label="Código da cor (HEX)"
+                      className="min-w-0 flex-1 px-3 py-2.5 border border-border rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary/40"
                     />
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Cores sugeridas">
+                    {CORES.map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => setForm({ ...form, corHex: c })}
+                        aria-label={`Usar a cor ${c}`}
+                        aria-pressed={form.corHex.toUpperCase() === c}
+                        className={`h-6 w-6 rounded-full border-2 ${form.corHex.toUpperCase() === c ? 'border-gray-900' : 'border-white shadow-[0_0_0_1px_rgba(0,0,0,0.15)]'}`}
+                        style={{ backgroundColor: c }}
+                      />
+                    ))}
                   </div>
                 </div>
 
@@ -266,6 +301,22 @@ export function ServicosClient({ tipos: inicial }: { tipos: TipoServico[] }) {
                 <p className="mt-1.5 text-xs text-gray-500">
                   Tempo que este serviço ocupa na agenda (ex.: Visita Técnica 1h, Limpeza 2h). Vale para as próximas O.S.
                   e eventos; se a O.S. já tiver horário de término, ele prevalece.
+                </p>
+              </div>
+
+              <div>
+                <label htmlFor="checklist-padrao" className="block text-sm font-medium text-gray-700 mb-1">Checklist padrão</label>
+                <select
+                  id="checklist-padrao"
+                  value={form.checklistId}
+                  onChange={(e) => setForm({ ...form, checklistId: e.target.value })}
+                  className="w-full px-3 py-2.5 border border-border rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/40"
+                >
+                  <option value="">Nenhum</option>
+                  {checklists.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
+                </select>
+                <p className="mt-1.5 text-xs text-gray-500">
+                  É o checklist que a O.S. deste tipo usa no modo "Automático". Outros checklists ligados a este tipo deixam de ser sugeridos sozinhos, mas continuam disponíveis para escolha manual.
                 </p>
               </div>
 
@@ -326,9 +377,11 @@ export function ServicosClient({ tipos: inicial }: { tipos: TipoServico[] }) {
 }
 
 function TipoRow({
+  checklist,
   ts, onEditar, onExcluir, isPending,
 }: {
   ts: TipoServico
+  checklist: string | null
   onEditar: (ts: TipoServico) => void
   onExcluir: (ts: TipoServico) => void
   isPending: boolean
@@ -343,7 +396,10 @@ function TipoRow({
           {ts.sigla}
         </span>
       </td>
-      <td className="px-4 py-3 font-medium text-gray-900">{ts.nome}</td>
+      <td className="px-4 py-3 font-medium text-gray-900">
+        {ts.nome}
+        <div className="text-xs font-normal text-gray-500 mt-0.5">{checklist ? `Checklist: ${checklist}` : <span className="text-gray-400">Sem checklist padrão</span>}</div>
+      </td>
       <td className="hidden md:table-cell px-4 py-3">
         <div className="flex items-center gap-2">
           <div className="w-4 h-4 rounded" style={{ backgroundColor: ts.corHex }} />

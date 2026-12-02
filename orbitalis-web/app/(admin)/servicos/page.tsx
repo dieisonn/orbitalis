@@ -15,8 +15,13 @@ export type TipoServico = {
   ehVisita: boolean
 }
 
+export type ChecklistResumo = { id: string; nome: string; tipo: 'preventiva' | 'corretiva' | null; tipoServicoId: string | null }
+
 export default async function ServicosPage() {
-  const tipos = await api.get<TipoServico[]>('/tipos-servico').catch(() => [] as TipoServico[])
+  const [tipos, checklists] = await Promise.all([
+    api.get<TipoServico[]>('/tipos-servico').catch(() => [] as TipoServico[]),
+    api.get<ChecklistResumo[]>('/tipos-servico/checklists-resumo').catch(() => [] as ChecklistResumo[]),
+  ])
 
   return (
     <div>
@@ -28,7 +33,7 @@ export default async function ServicosPage() {
           </p>
         </div>
       </div>
-      <Suspense><ServicosClient tipos={tipos} /></Suspense>
+      <Suspense><ServicosClient tipos={tipos} checklists={checklists} /></Suspense>
     </div>
   )
 }

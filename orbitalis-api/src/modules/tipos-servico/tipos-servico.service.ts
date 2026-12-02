@@ -14,6 +14,27 @@ function validarDuracao(v?: number): number | undefined {
 export class TiposServicoService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** Checklists em formato resumido (sem itens), para escolher o padrão de cada tipo de serviço. */
+  checklistsResumo() {
+    return this.prisma.modeloChecklist.findMany({ select: { id: true, nome: true, tipo: true, tipoServicoId: true }, orderBy: { nome: 'asc' } });
+  }
+
+  /**
+   * Define o checklist padrão do tipo: é o que a O.S. deste tipo usa no modo "Automático".
+   * Os outros checklists que estavam ligados a este tipo deixam de ser sugeridos sozinhos (continuam disponíveis para escolha manual).
+   */
+  async definirChecklistPadrao(id: string, modeloId: string | null) {
+    const tipo = await this.prisma.tipoServico.findUnique({ where: { id }, select: { id: true } });
+    if (!tipo) throw new NotFoundException('Tipo de serviço não encontrado');
+    if (modeloId) {
+      const m = await this.prisma.modeloChecklist.findUnique({ where: { id: modeloId }, select: { id: true } });
+      if (!m) throw new NotFoundException('Checklist não encontrado');
+    }
+    await this.prisma.modeloChecklist.updateMany({ where: { tipoServicoId: id, ...(modeloId ? { id: { not: modeloId } } : {}) }, data: { tipoServicoId: null } });
+    if (modeloId) await this.prisma.modeloChecklist.update({ where: { id: modeloId }, data: { tipoServicoId: id } });
+    return { ok: true };
+  }
+
   findAll() {
     return this.prisma.tipoServico.findMany({
       orderBy: [{ sistema: 'desc' }, { sigla: 'asc' }],

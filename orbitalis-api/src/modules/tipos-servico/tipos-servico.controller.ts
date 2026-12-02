@@ -16,6 +16,18 @@ export class TiposServicoController {
     return this.service.findAll();
   }
 
+  @Get('checklists-resumo')
+  @Roles(UsuarioTipo.admin)
+  checklistsResumo() {
+    return this.service.checklistsResumo();
+  }
+
+  @Post(':id/checklist-padrao')
+  @Roles(UsuarioTipo.admin)
+  checklistPadrao(@Param('id') id: string, @Body() body: { modeloId?: string | null }) {
+    return this.service.definirChecklistPadrao(id, body.modeloId || null);
+  }
+
   @Post()
   @Roles(UsuarioTipo.admin)
   create(
