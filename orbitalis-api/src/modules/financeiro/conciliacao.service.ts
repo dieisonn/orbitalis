@@ -4,7 +4,7 @@ import { Type } from 'class-transformer';
 import { PrismaService } from '../../prisma/prisma.service';
 import { diaUtc, iso } from './datas';
 import { lerOfx } from './ofx';
-import { lerRetornoCnab240, pareceCnab240 } from './cnab';
+import { lerRetornoBancario } from './cnab';
 
 export class AnalisarOfxDto {
   @IsUUID() contaId!: string;
@@ -33,8 +33,10 @@ export class ConciliacaoService {
     const conta = await this.prisma.contaFinanceira.findUnique({ where: { id: dto.contaId }, select: { id: true, nome: true } });
     if (!conta) throw new BadRequestException('Conta não encontrada');
     // Extrato OFX ou retorno de cobrança CNAB 240: o formato é reconhecido pelo conteúdo
-    const { transacoes, banco } = pareceCnab240(dto.ofx) ? lerRetornoCnab240(dto.ofx) : lerOfx(dto.ofx);
-    if (!transacoes.length) throw new BadRequestException('Não encontrei lançamentos nesse arquivo. Confira se é um extrato OFX ou um retorno de cobrança CNAB 240 (com liquidações).');
+    const retorno = lerRetornoBancario(dto.ofx);
+    if (retorno && !retorno.suportado) throw new BadRequestException(`Retorno CNAB 400 do banco ${retorno.banco} ainda não é suportado. Hoje leio Bradesco, Itaú, Santander e Banco do Brasil; para outros, use o extrato OFX.`);
+    const { transacoes, banco } = retorno ?? lerOfx(dto.ofx);
+    if (!transacoes.length) throw new BadRequestException('Não encontrei lançamentos nesse arquivo. Confira se é um extrato OFX ou um retorno de cobrança CNAB (240 ou 400) com liquidações.');
     const abertos = await this.prisma.lancamento.findMany({
       where: { status: 'aberto' },
       select: { id: true, tipo: true, descricao: true, valor: true, vencimento: true, cliente: { select: { razaoSocial: true, nomeFantasia: true } }, fornecedor: { select: { razaoSocial: true, nomeFantasia: true } } },
@@ -48,7 +50,7 @@ export class ConciliacaoService {
         const tipo = t.valor > 0 ? 'receber' : 'pagar';
         const v = Math.abs(t.valor);
         const candidatos = abertos
-          .filter((l) => l.tipo === tipo && Math.abs(Number(l.valor) - v) < 0.005 && dias(iso(l.vencimento), t.data) <= JANELA_DIAS)
+          .filter((l) => l.tipo === tipo && (Math.abs(Number(l.valor) - v) < 0.005 || (t.valorTitulo != null && Math.abs(Number(l.valor) - t.valorTitulo) < 0.005)) && dias(iso(l.vencimento), t.data) <= JANELA_DIAS)
           .sort((a, b) => dias(iso(a.vencimento), t.data) - dias(iso(b.vencimento), t.data))
           .slice(0, 3)
           .map((l) => ({

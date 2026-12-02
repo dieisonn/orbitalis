@@ -1,5 +1,5 @@
 // Leitura de extratos OFX (SGML 1.x e XML 2.x). Só o que a conciliação precisa: data, valor, id e descrição.
-export type TransacaoOfx = { fitid: string; data: string; valor: number; descricao: string };
+export type TransacaoOfx = { fitid: string; data: string; valor: number; descricao: string; /** Só retorno de cobrança: valor original do título, usado também para sugerir a conta quando houve juros/multa. */ valorTitulo?: number };
 
 const tag = (bloco: string, nome: string): string | null => {
   const m = new RegExp(`<${nome}>([^<\\r\\n]*)`, 'i').exec(bloco);

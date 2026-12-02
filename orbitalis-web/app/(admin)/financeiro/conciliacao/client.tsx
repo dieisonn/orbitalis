@@ -46,7 +46,7 @@ export function ConciliacaoClient({ contas }: { contas: Conta[] }) {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-gray-500 max-w-2xl">Envie o extrato do banco (<strong>.ofx</strong>) ou o arquivo de retorno de cobrança (<strong>CNAB 240</strong>). O Orbitalis sugere qual conta a pagar ou a receber corresponde a cada linha (mesmo valor e vencimento próximo). Nada é baixado até você confirmar.</p>
+      <p className="text-sm text-gray-500 max-w-2xl">Envie o extrato do banco (<strong>.ofx</strong>) ou o arquivo de retorno de cobrança (<strong>CNAB 240 ou 400</strong>: Bradesco, Itaú, Santander e Banco do Brasil). O Orbitalis sugere qual conta a pagar ou a receber corresponde a cada linha (mesmo valor e vencimento próximo). Nada é baixado até você confirmar.</p>
       <div className="bg-white border border-border rounded-xl p-5 flex flex-wrap items-end gap-4">
         <label className="text-xs font-medium text-gray-600">Conta do extrato
           <select value={contaId} onChange={(e) => setContaId(e.target.value)} className={`${inputCls} mt-1 min-w-56`}>{contas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></label>
