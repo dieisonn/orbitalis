@@ -40,6 +40,7 @@ describe('cnab400 retorno por banco', () => {
     expect(pareceCnab400(arq)).toBe(true);
     const r = lerRetornoBancario(arq)!;
     expect(r.banco).toBe('Bradesco (237)');
+    expect(r.codigoBanco).toBe('237');
     expect(r.transacoes.map((t) => [t.fitid, t.data, t.valor])).toEqual([['000000000077', '2026-11-26', 1030], ['000000000078', '2026-11-26', 50]]);
   });
   it('Itaú: soma juros de mora ao principal e guarda o valor do título', () => {

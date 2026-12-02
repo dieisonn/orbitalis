@@ -8,6 +8,7 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import { BaixaDto, CategoriaDto, CentroCustoDto, ContaDto, CreateLancamentoDto, GerarReceberDto, TransferenciaDto, UpdateLancamentoDto } from './dto/financeiro.dto';
 import { FinanceiroService } from './financeiro.service';
 import { CobrancaService, ConfigCobrancaDto } from './cobranca.service';
+import { CobrancaBancariaService, ContaCobrancaDto, GerarBoletoDto, GerarRemessaDto, ValidarContaDto } from './cobranca-bancaria.service';
 import { AnalisarOfxDto, ConciliacaoService, ConciliarDto } from './conciliacao.service';
 import { AtualizarRecorrenciaDto, RecorrenciaDto, RecorrenciasService } from './recorrencias.service';
 
@@ -16,7 +17,7 @@ import { AtualizarRecorrenciaDto, RecorrenciaDto, RecorrenciasService } from './
 @Roles(UsuarioTipo.admin)
 @Modulo('financeiro')
 export class FinanceiroController {
-  constructor(private readonly svc: FinanceiroService, private readonly recorr: RecorrenciasService, private readonly conc: ConciliacaoService, private readonly cobr: CobrancaService) {}
+  constructor(private readonly svc: FinanceiroService, private readonly recorr: RecorrenciasService, private readonly conc: ConciliacaoService, private readonly cobr: CobrancaService, private readonly banc: CobrancaBancariaService) {}
 
   @Get('resumo')
   resumo() { return this.svc.resumo(); }
@@ -51,6 +52,19 @@ export class FinanceiroController {
     const { nome, pdf } = await this.cobr.fatura(id);
     return new StreamableFile(pdf, { type: 'application/pdf', disposition: `inline; filename="${nome}"` });
   }
+
+  // ─── boleto registrado e remessa CNAB 400 (Bradesco, Itaú, Santander, Banco do Brasil) ───
+  @Get('contas-cobranca') contasCobranca() { return this.banc.listarContas(); }
+  @Get('contas-cobranca/bancos') bancosCobranca() { return this.banc.bancos(); }
+  @Put('contas-cobranca') salvarContaCobranca(@Body() dto: ContaCobrancaDto) { return this.banc.salvarConta(dto); }
+  @Patch('contas-cobranca/:id/validada') validarContaCobranca(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ValidarContaDto) { return this.banc.marcarValidada(id, dto.validada); }
+  @Post('lancamentos/:id/boleto')
+  async boleto(@Param('id', ParseUUIDPipe) id: string, @Body() dto: GerarBoletoDto) {
+    const { nome, pdf } = await this.banc.boleto(id, dto.contaCobrancaId);
+    return new StreamableFile(pdf, { type: 'application/pdf', disposition: `inline; filename="${nome}"` });
+  }
+  @Get('remessa/pendentes') remessaPendentes(@Query('contaCobrancaId') contaCobrancaId?: string) { return this.banc.pendentesRemessa(contaCobrancaId); }
+  @Post('remessa') gerarRemessa(@Body() dto: GerarRemessaDto) { return this.banc.remessa(dto); }
 
   // ─── conciliação bancária (OFX) ───
   @Post('conciliacao/analisar') analisarOfx(@Body() dto: AnalisarOfxDto) { return this.conc.analisar(dto); }

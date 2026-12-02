@@ -1264,6 +1264,10 @@ model Lancamento {
   filialId       String?  @map("filial_id") @db.Uuid
   // locação que originou esta conta a receber (referência, sem relation)
   locacaoId      String?  @map("locacao_id") @db.Uuid
+  // boleto registrado: nosso número como o banco devolve no retorno, conta de cobrança e envio na remessa
+  nossoNumero      String?   @map("nosso_numero") @db.VarChar(20)
+  contaCobrancaId  String?   @map("conta_cobranca_id") @db.Uuid
+  boletoRemessaEm  DateTime? @map("boleto_remessa_em")
 
   centroCusto CentroCusto?         @relation(fields: [centroCustoId], references: [id], onDelete: SetNull)
   conta      ContaFinanceira?     @relation(fields: [contaId], references: [id], onDelete: SetNull)
@@ -1775,4 +1779,27 @@ model ConfigCobranca {
 
   @@unique([empresaId])
   @@map("config_cobranca")
+}
+
+model ContaCobranca {
+  id                 String    @id @default(uuid()) @db.Uuid
+  empresaId          String?   @map("empresa_id") @db.Uuid
+  banco              String    @db.VarChar(3)
+  agencia            String    @db.VarChar(5)
+  agenciaDv          String?   @map("agencia_dv") @db.VarChar(1)
+  conta              String    @db.VarChar(10)
+  contaDv            String?   @map("conta_dv") @db.VarChar(2)
+  carteira           String    @db.VarChar(3)
+  variacaoCarteira   String?   @map("variacao_carteira") @db.VarChar(3)
+  convenio           String?   @db.VarChar(20)
+  codigoBeneficiario String?   @map("codigo_beneficiario") @db.VarChar(10)
+  proximoNossoNumero Int       @default(1) @map("proximo_nosso_numero")
+  proximaRemessa     Int       @default(1) @map("proxima_remessa")
+  validadoEm         DateTime? @map("validado_em")
+  ativo              Boolean   @default(true)
+  criadoEm           DateTime  @default(now()) @map("criado_em")
+  atualizadoEm       DateTime  @updatedAt @map("atualizado_em")
+
+  @@unique([empresaId, banco])
+  @@map("contas_cobranca")
 }

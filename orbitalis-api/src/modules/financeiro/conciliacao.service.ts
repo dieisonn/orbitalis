@@ -39,9 +39,11 @@ export class ConciliacaoService {
     if (!transacoes.length) throw new BadRequestException('Não encontrei lançamentos nesse arquivo. Confira se é um extrato OFX ou um retorno de cobrança CNAB (240 ou 400) com liquidações.');
     const abertos = await this.prisma.lancamento.findMany({
       where: { status: 'aberto' },
-      select: { id: true, tipo: true, descricao: true, valor: true, vencimento: true, cliente: { select: { razaoSocial: true, nomeFantasia: true } }, fornecedor: { select: { razaoSocial: true, nomeFantasia: true } } },
+      select: { id: true, tipo: true, descricao: true, valor: true, vencimento: true, nossoNumero: true, contaCobrancaId: true, cliente: { select: { razaoSocial: true, nomeFantasia: true } }, fornecedor: { select: { razaoSocial: true, nomeFantasia: true } } },
       take: 5000,
     });
+    // Nosso número só vale dentro do banco do arquivo: Itaú e Santander, por exemplo, podem repetir a mesma numeração
+    const contasDoBanco = new Set(retorno?.codigoBanco ? (await this.prisma.contaCobranca.findMany({ where: { banco: retorno.codigoBanco }, select: { id: true } })).map((c) => c.id) : []);
     const usados = new Set<string>();
     const linhas = transacoes
       .slice()
@@ -49,14 +51,19 @@ export class ConciliacaoService {
       .map((t) => {
         const tipo = t.valor > 0 ? 'receber' : 'pagar';
         const v = Math.abs(t.valor);
-        const candidatos = abertos
-          .filter((l) => l.tipo === tipo && (Math.abs(Number(l.valor) - v) < 0.005 || (t.valorTitulo != null && Math.abs(Number(l.valor) - t.valorTitulo) < 0.005)) && dias(iso(l.vencimento), t.data) <= JANELA_DIAS)
-          .sort((a, b) => dias(iso(a.vencimento), t.data) - dias(iso(b.vencimento), t.data))
-          .slice(0, 3)
-          .map((l) => ({
-            id: l.id, descricao: l.descricao, valor: Number(l.valor), vencimento: iso(l.vencimento),
-            parte: (tipo === 'receber' ? l.cliente : l.fornecedor)?.nomeFantasia ?? (tipo === 'receber' ? l.cliente : l.fornecedor)?.razaoSocial ?? null,
-          }));
+        // Retorno de boleto emitido pelo Orbitalis: o nosso número identifica o título sem ambiguidade (mesmo com juros/multa)
+        const mapear = (l: (typeof abertos)[number]) => ({
+          id: l.id, descricao: l.descricao, valor: Number(l.valor), vencimento: iso(l.vencimento),
+          parte: (tipo === 'receber' ? l.cliente : l.fornecedor)?.nomeFantasia ?? (tipo === 'receber' ? l.cliente : l.fornecedor)?.razaoSocial ?? null,
+        });
+        const exato = t.fitid ? abertos.find((l) => l.tipo === tipo && l.nossoNumero && l.nossoNumero === t.fitid && l.contaCobrancaId && contasDoBanco.has(l.contaCobrancaId) && !usados.has(l.id)) : undefined;
+        const candidatos = exato
+          ? [mapear(exato)]
+          : abertos
+              .filter((l) => l.tipo === tipo && (Math.abs(Number(l.valor) - v) < 0.005 || (t.valorTitulo != null && Math.abs(Number(l.valor) - t.valorTitulo) < 0.005)) && dias(iso(l.vencimento), t.data) <= JANELA_DIAS)
+              .sort((a, b) => dias(iso(a.vencimento), t.data) - dias(iso(b.vencimento), t.data))
+              .slice(0, 3)
+              .map(mapear);
         const sugerido = candidatos.find((c) => !usados.has(c.id)) ?? null;
         if (sugerido) usados.add(sugerido.id);
         return { ...t, tipo, candidatos, sugeridoId: sugerido?.id ?? null };

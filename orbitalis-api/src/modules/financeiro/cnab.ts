@@ -69,7 +69,7 @@ export function pareceCnab400(conteudo: string): boolean {
   return !!l && l.length >= 394 && l.length <= 400 && l.startsWith('02RETORNO');
 }
 
-export type RetornoLido = { transacoes: TransacaoOfx[]; banco: string | null; suportado: boolean };
+export type RetornoLido = { transacoes: TransacaoOfx[]; banco: string | null; suportado: boolean; /** código FEBRABAN do banco (033, 237, 341, 001…), para casar só com boletos da mesma conta */ codigoBanco?: string };
 
 export function lerRetornoCnab400(conteudo: string): RetornoLido {
   const linhas = conteudo.split(/\r?\n/).filter((l) => l.trim()).map((l) => l.padEnd(400, ' '));
@@ -90,12 +90,12 @@ export function lerRetornoCnab400(conteudo: string): RetornoLido {
     const titulo = valor(l.slice(152, 165));
     transacoes.push({ fitid: nosso || seu, data, valor: pago, descricao: `Liquidação ${seu || nosso}`.slice(0, 200), ...(Number.isFinite(titulo) && titulo > 0 ? { valorTitulo: titulo } : {}) });
   }
-  return { transacoes, banco: `${perfil.nome} (${perfil.codigo})`, suportado: true };
+  return { transacoes, banco: `${perfil.nome} (${perfil.codigo})`, suportado: true, codigoBanco: perfil.codigo === '353' ? '033' : perfil.codigo };
 }
 
 /** Reconhece sozinho CNAB 400 ou 240. Devolve null se o conteúdo não parece nenhum dos dois. */
 export function lerRetornoBancario(conteudo: string): RetornoLido | null {
   if (pareceCnab400(conteudo)) return lerRetornoCnab400(conteudo);
-  if (pareceCnab240(conteudo)) return { ...lerRetornoCnab240(conteudo), suportado: true };
+  if (pareceCnab240(conteudo)) { const r = lerRetornoCnab240(conteudo); return { ...r, suportado: true, codigoBanco: r.banco === '353' ? '033' : r.banco ?? undefined }; }
   return null;
 }
