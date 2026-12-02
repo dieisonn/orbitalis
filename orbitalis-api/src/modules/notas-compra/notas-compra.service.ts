@@ -6,8 +6,7 @@ import { normalizarCpfCnpj } from '../../common/documento';
 import { custoTotalItem, ItemNfe, lerNfe, NfeLida, ratearDespesas } from './nfe-xml';
 import { GerarCompraDto, ImportarXmlDto } from './dto/nota-compra.dto';
 
-const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
-const tokens = (s: string) => new Set(semAcento(s).split(' ').filter((t) => t.length > 1));
+import { eanValido, sugerirProduto } from './produto-match';
 const num = (v: unknown) => Number(v ?? 0);
 
 const SEM_XML = { id: true, empresaId: true, chave: true, numero: true, serie: true, emitenteCnpj: true, emitenteNome: true, dataEmissao: true, valorTotal: true, origem: true, situacao: true, manifestacao: true, fornecedorId: true, compraGeradaEm: true, criadoEm: true } as const;
@@ -124,39 +123,24 @@ export class NotasCompraService {
     const cnpj = lida.emitente.cnpj ?? lida.emitente.cpf;
     const [forn, vinculos, produtos, cfg, mk] = await Promise.all([
       this.fornecedorPorDocumento(cnpj),
-      this.prisma.vinculoProdutoFornecedor.findMany({ where: { cnpj: cnpj ?? '§' } }),
-      this.prisma.produto.findMany({ where: { deletedAt: null }, select: { id: true, nome: true, codigoBarras: true, codigoInterno: true, unidade: true, precoCusto: true, precoVenda: true, controlaEstoque: true }, take: 30000 }),
+      this.prisma.vinculoProdutoFornecedor.findMany({ take: 50000 }),
+      this.prisma.produto.findMany({ where: { deletedAt: null }, select: { id: true, nome: true, codigoBarras: true, codigoInterno: true, ncm: true, unidade: true, precoCusto: true, precoVenda: true, controlaEstoque: true }, take: 30000 }),
       this.prisma.configuracaoFiscal.findFirst({ select: { cnpj: true } }),
       this.prisma.markupRegra.findFirst({ where: { categoria: '' }, select: { percentual: true } }),
     ]);
     const porId = new Map(produtos.map((p) => [p.id, p]));
-    const porEan = new Map(produtos.filter((p) => p.codigoBarras).map((p) => [p.codigoBarras!, p]));
-    const porNome = new Map(produtos.map((p) => [semAcento(p.nome), p]));
-    const tok = produtos.map((p) => ({ p, t: tokens(p.nome) }));
     const resumoProduto = (p: (typeof produtos)[number]) => ({ id: p.id, nome: p.nome, unidade: p.unidade, precoCusto: num(p.precoCusto), precoVenda: num(p.precoVenda), controlaEstoque: p.controlaEstoque });
+    const ctx = {
+      vinculos: vinculos.map((v) => ({ cnpj: v.cnpj, codigo: v.codigo, descricao: v.descricao, produtoId: v.produtoId, fator: num(v.fator) })),
+      produtos: produtos.map((p) => ({ id: p.id, nome: p.nome, codigoBarras: p.codigoBarras, codigoInterno: p.codigoInterno, ncm: p.ncm })),
+    };
 
     const itensOut = itens.map((it) => {
-      let sugestao: { produto: ReturnType<typeof resumoProduto>; fator: number; origem: 'vinculo' | 'ean' | 'codigo' | 'nome' | 'parecido' } | null = null;
-      const v = vinculos.find((x) => x.codigo === it.codigo);
-      if (v && porId.get(v.produtoId)) sugestao = { produto: resumoProduto(porId.get(v.produtoId)!), fator: num(v.fator), origem: 'vinculo' };
-      else if (it.ean && porEan.get(it.ean)) sugestao = { produto: resumoProduto(porEan.get(it.ean)!), fator: 1, origem: 'ean' };
-      else {
-        const igual = porNome.get(semAcento(it.nome));
-        if (igual) sugestao = { produto: resumoProduto(igual), fator: 1, origem: 'nome' };
-        else {
-          const alvo = tokens(it.nome);
-          let melhor: { p: (typeof produtos)[number]; s: number } | null = null;
-          for (const { p, t } of tok) {
-            if (!alvo.size || !t.size) continue;
-            let comum = 0; for (const x of alvo) if (t.has(x)) comum++;
-            const s = comum / Math.max(alvo.size, t.size);
-            if (s >= 0.7 && (!melhor || s > melhor.s)) melhor = { p, s };
-          }
-          if (melhor) sugestao = { produto: resumoProduto(melhor.p), fator: 1, origem: 'parecido' };
-        }
-      }
+      const r = sugerirProduto({ codigo: it.codigo, ean: it.ean, nome: it.nome, ncm: it.ncm ?? null }, cnpj ?? null, ctx);
+      const sugestao = r.sugestao && porId.get(r.sugestao.produtoId) ? { produto: resumoProduto(porId.get(r.sugestao.produtoId)!), fator: r.sugestao.fator, origem: r.sugestao.origem, score: r.sugestao.score ?? null } : null;
+      const alternativas = r.alternativas.filter((a) => porId.get(a.produtoId)).map((a) => ({ produto: resumoProduto(porId.get(a.produtoId)!), score: a.score }));
       const custoTotal = custoTotalItem(it);
-      return { ...it, custoTotal, custoUnitario: it.quantidade > 0 ? r2(custoTotal / it.quantidade) : 0, sugestao };
+      return { ...it, custoTotal, custoUnitario: it.quantidade > 0 ? r2(custoTotal / it.quantidade) : 0, sugestao, alternativas };
     });
     return {
       nota: this.fmt(base),
@@ -258,8 +242,15 @@ export class NotasCompraService {
         if (escolha.acao === 'vincular' && escolha.precoVenda !== undefined) await tx.produto.update({ where: { id: produtoId! }, data: { precoVenda: escolha.precoVenda } });
         if (escolha.lembrarVinculo !== false && cnpj && it.codigo) {
           const v = await tx.vinculoProdutoFornecedor.findFirst({ where: { cnpj, codigo: it.codigo.slice(0, 60) }, select: { id: true } });
-          if (v) await tx.vinculoProdutoFornecedor.update({ where: { id: v.id }, data: { produtoId: produtoId!, fator } });
-          else await tx.vinculoProdutoFornecedor.create({ data: { cnpj, codigo: it.codigo.slice(0, 60), produtoId: produtoId!, fator } });
+          const aprendido = { descricao: it.nome.slice(0, 255), ncm: it.ncm?.slice(0, 10) ?? null };
+          if (v) await tx.vinculoProdutoFornecedor.update({ where: { id: v.id }, data: { produtoId: produtoId!, fator, ...aprendido } });
+          else await tx.vinculoProdutoFornecedor.create({ data: { cnpj, codigo: it.codigo.slice(0, 60), produtoId: produtoId!, fator, ...aprendido } });
+        }
+        // aprende o código de barras: na próxima nota (de qualquer fornecedor) o item é reconhecido pelo EAN
+        if (escolha.acao === 'vincular' && eanValido(it.ean)) {
+          const atual = await tx.produto.findFirst({ where: { id: produtoId! }, select: { codigoBarras: true } });
+          const usado = await tx.produto.findFirst({ where: { codigoBarras: it.ean, deletedAt: null }, select: { id: true } });
+          if (atual && !atual.codigoBarras && !usado) await tx.produto.update({ where: { id: produtoId! }, data: { codigoBarras: it.ean } });
         }
       }
 

@@ -1500,6 +1500,9 @@ model VinculoProdutoFornecedor {
   produtoId  String   @map("produto_id") @db.Uuid
   // quantas unidades de estoque vêm em cada unidade da nota (ex.: caixa com 12 → 12)
   fator      Decimal  @default(1) @db.Decimal(12, 4)
+  // descrição e NCM do item na última nota: permitem reconhecer o mesmo item vindo de outro código/fornecedor
+  descricao  String?  @db.VarChar(255)
+  ncm        String?  @db.VarChar(10)
   criadoEm   DateTime @default(now()) @map("criado_em")
 
   produto Produto @relation(fields: [produtoId], references: [id], onDelete: Cascade)

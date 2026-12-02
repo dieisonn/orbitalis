@@ -5,8 +5,9 @@ import { useRouter } from 'next/navigation'
 import { gerarCompra, type CorpoCompra } from '../actions'
 
 export type ProdutoLeve = { id: string; nome: string; unidade: string; codigoInterno: string | null; precoCusto: number; precoVenda: number; controlaEstoque: boolean }
-type Sugestao = { produto: { id: string; nome: string; unidade: string; precoCusto: number; precoVenda: number; controlaEstoque: boolean }; fator: number; origem: 'vinculo' | 'ean' | 'codigo' | 'nome' | 'parecido' }
-type Item = { indice: number; codigo: string; ean: string | null; nome: string; ncm: string | null; unidade: string; quantidade: number; valorUnitario: number; custoTotal: number; custoUnitario: number; sugestao: Sugestao | null }
+type Sugestao = { produto: { id: string; nome: string; unidade: string; precoCusto: number; precoVenda: number; controlaEstoque: boolean }; fator: number; origem: 'vinculo' | 'ean' | 'descricao' | 'codigo' | 'nome' | 'parecido'; score?: number | null }
+type Alternativa = { produto: { id: string; nome: string; unidade: string; precoCusto: number; precoVenda: number; controlaEstoque: boolean }; score: number }
+type Item = { indice: number; codigo: string; ean: string | null; nome: string; ncm: string | null; unidade: string; quantidade: number; valorUnitario: number; custoTotal: number; custoUnitario: number; sugestao: Sugestao | null; alternativas?: Alternativa[] }
 export type Detalhe = {
   nota: { id: string; chave: string; numero: string | null; serie: string | null; dataEmissao: string | null; valorTotal: number; situacao: string; emitenteNome: string | null; emitenteCnpj: string | null }
   emitente: { nome: string; fantasia: string | null; cnpj: string | null; cpf: string | null; ie: string | null; cidade: string | null; uf: string | null } | null
@@ -21,7 +22,7 @@ export type Detalhe = {
 
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const r2 = (n: number) => Math.round(n * 100) / 100
-const ORIGEM: Record<Sugestao['origem'], string> = { vinculo: 'já comprado deste fornecedor', ean: 'mesmo código de barras', codigo: 'mesmo código', nome: 'mesmo nome', parecido: 'nome parecido' }
+const ORIGEM: Record<Sugestao['origem'], string> = { vinculo: 'já comprado deste fornecedor', ean: 'mesmo código de barras', descricao: 'mesma descrição de compra anterior', codigo: 'mesmo código', nome: 'mesmo nome', parecido: 'nome parecido — confira' }
 const campo = 'w-full px-2.5 py-1.5 text-sm bg-white border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30'
 
 type Linha = {
@@ -161,6 +162,14 @@ export function GerarCompraForm({ id, d, produtos }: { id: string; d: Detalhe; p
                 </select>
               </div>
 
+        {l.acao !== 'ignorar' && !!it.alternativas?.length && (
+          <p className="text-xs text-text-muted flex flex-wrap items-center gap-1">
+            {it.sugestao ? 'Outras opções:' : 'Possíveis produtos:'}
+            {it.alternativas.filter((a) => a.produto.id !== l.produtoId).map((a) => (
+              <button key={a.produto.id} type="button" className="px-2 py-0.5 rounded-full border border-border hover:bg-slate-50 text-primary" onClick={() => setLinha(i, { acao: 'vincular', produtoId: a.produto.id, fator: '1' })}>{a.produto.nome}</button>
+            ))}
+          </p>
+        )}
               {l.acao === 'vincular' && (
                 <div className="space-y-2">
                   <ProdutoPicker produtos={produtos} valor={l.produtoId} onChange={(pid) => setLinha(i, { produtoId: pid })} />
