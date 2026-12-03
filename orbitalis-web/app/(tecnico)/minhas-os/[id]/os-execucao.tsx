@@ -19,6 +19,7 @@ import {
   Mic,
   History,
   X,
+  Image as ImageIcon,
 } from 'lucide-react'
 import SignatureCanvas, { type SignatureCanvasHandle } from '@/components/ui/signature-canvas'
 import { IdentificarEquipamento } from './identificar-equipamento'
@@ -86,14 +87,22 @@ function parseSnapshot(snapshot: unknown): ChecklistItem[] {
   }
 }
 
-function BotaoFoto({ rotulo, ocupado, onArquivo, destaque, galeria }: { rotulo: string; ocupado?: boolean; onArquivo: (f: File) => void; destaque?: boolean; galeria?: boolean }) {
+function BotaoFoto({ rotulo, ocupado, onArquivo, destaque }: { rotulo: string; ocupado?: boolean; onArquivo: (f: File) => void; destaque?: boolean }) {
+  const cor = destaque ? 'border-red-300 bg-red-50 text-red-700' : 'border-gray-200 text-gray-600 hover:border-primary hover:text-primary'
+  const base = 'inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-full border cursor-pointer active:scale-95 transition'
+  const receber = (e: React.ChangeEvent<HTMLInputElement>) => { const fs = Array.from(e.target.files ?? []); e.target.value = ''; fs.forEach((f) => onArquivo(f)) }
+  // Duas portas: câmera (tira na hora) e galeria (escolhe fotos já tiradas, várias de uma vez)
   return (
-    <label className={['inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-full border cursor-pointer active:scale-95 transition',
-      destaque ? 'border-red-300 bg-red-50 text-red-700' : 'border-gray-200 text-gray-600 hover:border-primary hover:text-primary', ocupado ? 'opacity-60 pointer-events-none' : ''].join(' ')}>
-      {ocupado ? <Loader2 size={13} className="animate-spin" /> : <Camera size={13} />} {rotulo}
-      <input type="file" accept="image/*" {...(galeria ? { multiple: true } : { capture: 'environment' as const })} className="hidden"
-        onChange={(e) => { const fs = Array.from(e.target.files ?? []); e.target.value = ''; fs.forEach((f) => onArquivo(f)) }} />
-    </label>
+    <span className={['inline-flex items-center gap-1', ocupado ? 'opacity-60 pointer-events-none' : ''].join(' ')}>
+      <label className={`${base} ${cor}`}>
+        {ocupado ? <Loader2 size={13} className="animate-spin" /> : <Camera size={13} />} {rotulo}
+        <input type="file" accept="image/*" capture="environment" className="hidden" onChange={receber} />
+      </label>
+      <label className={`${base} ${cor} !px-2.5`} title="Escolher da galeria" aria-label={`${rotulo} — escolher da galeria`}>
+        <ImageIcon size={13} />
+        <input type="file" accept="image/*" multiple className="hidden" onChange={receber} />
+      </label>
+    </span>
   )
 }
 
@@ -831,8 +840,7 @@ export function OsExecucao({ os }: { os: OsParaExecucao }) {
             <p className="text-xs font-bold uppercase tracking-wide text-gray-400 flex items-center gap-1.5"><Camera size={12} /> Fotos da O.S.</p>
             {isWorking && (
               <div className="flex flex-wrap gap-2">
-                <BotaoFoto rotulo="Tirar foto" ocupado={enviandoFoto.some((c) => c.startsWith('os:'))} onArquivo={(f) => enviarFoto(f, { momento: 'outra' })} />
-                <BotaoFoto galeria rotulo="Da galeria" ocupado={enviandoFoto.some((c) => c.startsWith('os:'))} onArquivo={(f) => enviarFoto(f, { momento: 'outra' })} />
+                <BotaoFoto rotulo="Adicionar foto" ocupado={enviandoFoto.some((c) => c.startsWith('os:'))} onArquivo={(f) => enviarFoto(f, { momento: 'outra' })} />
               </div>
             )}
             <Miniaturas fotos={fotosOs} onRemover={isReadOnly ? undefined : removerFoto} />
