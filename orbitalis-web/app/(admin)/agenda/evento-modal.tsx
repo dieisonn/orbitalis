@@ -15,7 +15,7 @@ import { PaletaCor } from './paleta-cor'
 import { ClienteSelect } from '@/components/ui/cliente-select'
 
 export type TipoOpcao = { id: string; sigla: string; nome: string; corHex: string; duracaoMinutos: number; ativo: boolean }
-export type ClienteOpcao = { id: string; razaoSocial: string; nomeFantasia: string | null; endereco: string; telefone: string | null }
+export type ClienteOpcao = { id: string; razaoSocial: string; nomeFantasia: string | null; endereco: string; telefone: string | null; enderecosExtras?: { id: string; rotulo: string; endereco: string }[] }
 export type TecnicoOpcao = { id: string; email: string; nome: string | null }
 
 type Props = {
@@ -92,6 +92,7 @@ function Formulario({ evento, modelo = null, inicioSugerido, fimSugerido, tipos,
   // Tipos de serviço do evento: o primeiro é o principal (cor/relatórios); dá para somar outros (ex.: VT + MC)
   const [tipoIds, setTipoIds] = useState<string[]>(() => (origem?.tiposServico?.length ? origem.tiposServico.map((t) => t.id) : origem?.tipoServico ? [origem.tipoServico.id] : []))
   const [clienteId, setClienteId] = useState(origem?.cliente?.id ?? '')
+  const [enderecoId, setEnderecoId] = useState('')   // vazio = endereço principal do cliente
   const [titulo, setTitulo] = useState(origem?.titulo ?? '')
   const [local, setLocal] = useState(origem?.local ?? '')
   const [descricao, setDescricao] = useState(origem?.descricao ?? '')
@@ -255,6 +256,7 @@ function Formulario({ evento, modelo = null, inicioSugerido, fimSugerido, tipos,
           tecnicoId: tecnicoId || undefined,
           ...(ajudantes.length ? { auxiliaresIds: ajudantes.filter((a) => a !== tecnicoId) } : {}),
           origem: 'manual_admin',
+          ...(enderecoId ? { enderecoId } : {}),
           tipo: tipoOs,
           tipoServicoId: tipoIds[0] || undefined,
           ...(tipoIds.length > 1 ? { tiposServicoExtras: tipoIds.slice(1) } : {}),
@@ -322,6 +324,7 @@ function Formulario({ evento, modelo = null, inicioSugerido, fimSugerido, tipos,
               tecnicoId: tecnicoId || undefined,
               ...(ajudantes.length ? { auxiliaresIds: ajudantes.filter((a) => a !== tecnicoId) } : {}),
               origem: 'manual_admin',
+              ...(enderecoId ? { enderecoId } : {}),
               tipo: tipoOs,
               tipoServicoId: tipoIds[0] || undefined,
               ...(tipoIds.length > 1 ? { tiposServicoExtras: tipoIds.slice(1) } : {}),
@@ -402,7 +405,7 @@ function Formulario({ evento, modelo = null, inicioSugerido, fimSugerido, tipos,
 
         <Linha icone={<Building2 size={16} />}>
           <ClienteSelect ariaLabel="Cliente" value={clienteId} disabled={ehOs} clientes={clientes} vazio="Cliente (opcional)" onCriar={(busca) => setCadastrando(busca)}
-            onChange={(id) => { const c = clientes.find((x) => x.id === id); setClienteId(id); aplicar(tiposSel, c) }} />
+            onChange={(id) => { const c = clientes.find((x) => x.id === id); setClienteId(id); setEnderecoId(''); aplicar(tiposSel, c) }} />
           {cadastrando !== null && (
             <ClienteRapidoModal nomeInicial={cadastrando} onFechar={() => setCadastrando(null)}
               onCriado={({ cliente: novo }) => {
@@ -578,6 +581,19 @@ function Formulario({ evento, modelo = null, inicioSugerido, fimSugerido, tipos,
         )}
 
         <Linha icone={<MapPin size={16} />}>
+          {!!cliente?.enderecosExtras?.length && (
+            <select aria-label="Endereço do cliente" value={enderecoId} className={`${campo} mb-2`}
+              onChange={(e) => {
+                const id = e.target.value
+                const extra = cliente.enderecosExtras!.find((x) => x.id === id)
+                setEnderecoId(id)
+                setLocal(extra ? extra.endereco : cliente.endereco)
+                setTocou((t) => ({ ...t, local: false }))
+              }}>
+              <option value="">Principal — {cliente.endereco}</option>
+              {cliente.enderecosExtras.map((x) => <option key={x.id} value={x.id}>{x.rotulo} — {x.endereco}</option>)}
+            </select>
+          )}
           <EnderecoInput value={local} className={campo} cidade={cidade} uf={uf}
             onChange={(v) => { setLocal(v); setTocou((t) => ({ ...t, local: true })) }} />
         </Linha>
