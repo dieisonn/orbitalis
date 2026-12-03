@@ -356,7 +356,7 @@ export default async function OsDetailPage({ params }: Props) {
         {os.observacoesGerais && (
           <div className="mt-4 pt-4 border-t border-border">
             <p className="text-xs text-gray-400 mb-1 flex items-center gap-1">
-              <AlertCircle size={10} /> Observações Gerais
+              <AlertCircle size={10} /> Atividade
             </p>
             <p className="text-sm text-gray-700">{os.observacoesGerais}</p>
           </div>

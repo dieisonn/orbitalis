@@ -330,9 +330,9 @@ export function DocumentoOS({ os, config, modoDia = false, formato = 'tabela', f
         )}
       </Secao>
 
-      {/* OBSERVAÇÕES DA O.S. / GÁS */}
+      {/* ATIVIDADE DA O.S. / GÁS */}
       {(os.observacoesGerais || os.tipoGas) && (
-        <Secao titulo="Observações">
+        <Secao titulo="Atividade">
           <div style={{ padding: '6px 8px', lineHeight: 1.5 }}>
             {os.observacoesGerais && <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{os.observacoesGerais}</p>}
             {os.tipoGas && (
@@ -352,8 +352,8 @@ export function DocumentoOS({ os, config, modoDia = false, formato = 'tabela', f
         </Secao>
       )}
 
-      {/* OBSERVAÇÕES DO TÉCNICO */}
-      <Secao titulo="Observações do técnico">
+      {/* OBSERVAÇÕES DO RESPONSÁVEL */}
+      <Secao titulo="Observações do responsável">
         {os.observacoesTecnico?.trim() && (
           <div style={{ padding: '6px 8px 2px 8px', fontSize: '8.5pt', lineHeight: 1.5 }}>
             <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{os.observacoesTecnico}</p>
@@ -397,7 +397,7 @@ export function DocumentoOS({ os, config, modoDia = false, formato = 'tabela', f
       <div style={{ border: borda, borderTop: 'none', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '32px', padding: '10px 16px 8px 16px', breakInside: 'avoid' }}>
         <div>
           <div style={{ height: '52px', borderBottom: '1px solid #555', marginBottom: '3px' }} />
-          <p style={{ fontSize: '8pt', textAlign: 'center', margin: 0, color: '#333' }}>Assinatura do técnico</p>
+          <p style={{ fontSize: '8pt', textAlign: 'center', margin: 0, color: '#333' }}>Assinatura do responsável</p>
           <p style={{ fontSize: '7.5pt', textAlign: 'center', margin: 0, color: '#888' }}>{tecnicoLabel}</p>
         </div>
         <div>

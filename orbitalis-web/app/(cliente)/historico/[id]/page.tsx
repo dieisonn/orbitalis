@@ -180,7 +180,7 @@ export default async function OsClienteDetalhePage({
         <div className="bg-white border border-border rounded-xl p-5">
           <h2 className="text-sm font-semibold text-gray-700 flex items-center gap-2 mb-2">
             <ClipboardCheck size={14} className="text-primary" />
-            Observações gerais
+            Atividade
           </h2>
           <p className="text-sm text-gray-600 whitespace-pre-line">{os.observacoesGerais}</p>
         </div>
@@ -189,7 +189,7 @@ export default async function OsClienteDetalhePage({
       {/* Assinatura */}
       {os.assinaturaBase64 && (
         <div className="bg-white border border-border rounded-xl p-5">
-          <p className="text-xs text-gray-400 uppercase tracking-wide mb-3">Assinatura do técnico</p>
+          <p className="text-xs text-gray-400 uppercase tracking-wide mb-3">Assinatura do responsável</p>
           <img
             src={os.assinaturaBase64}
             alt="Assinatura"

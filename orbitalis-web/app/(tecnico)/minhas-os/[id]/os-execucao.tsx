@@ -801,7 +801,7 @@ export function OsExecucao({ os }: { os: OsParaExecucao }) {
       {/* Observação geral do técnico (sempre disponível, inclusive em visitas sem equipamento) */}
       {(isWorking || isReadOnly) && (
         <div className="bg-white rounded-2xl border border-border p-4 space-y-2">
-          <p className="text-xs font-bold uppercase tracking-wide text-gray-400">Observações do técnico</p>
+          <p className="text-xs font-bold uppercase tracking-wide text-gray-400">Observações do responsável</p>
           {isReadOnly ? (
             <p className="text-sm text-gray-700 whitespace-pre-wrap">{obsTecnico.trim() || 'Nenhuma observação registrada.'}</p>
           ) : (
