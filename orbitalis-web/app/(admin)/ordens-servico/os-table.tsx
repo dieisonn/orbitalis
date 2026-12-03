@@ -55,7 +55,7 @@ const STATUS_OPTIONS = [
 ]
 
 type Props = {
-  avisos?: Record<string, { recusa: number; alerta: number }>
+  avisos?: Record<string, { recusa: number; alerta: number; continuacao: number }>
   ordens: OrdemServico[]
   tecnicos: Tecnico[]
   currentPage: number
@@ -194,6 +194,7 @@ export function OsTable({ avisos = {}, ordens, tecnicos, currentPage, total, per
                     )}
                     <div className="text-xs text-gray-500 mt-0.5">{ORIGEM_LABEL[os.origem] ?? os.origem}</div>
                     {(avisos[os.id]?.recusa ?? 0) > 0 && <span className="mt-1 inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded border border-red-300 bg-red-50 text-red-700">Recusada pelo responsável</span>}
+                    {(avisos[os.id]?.continuacao ?? 0) > 0 && <span className="mt-1 ml-1 inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded border border-orange-300 bg-orange-50 text-orange-800">Não concluída — criar extensão</span>}
                     {(avisos[os.id]?.alerta ?? 0) > 0 && <span className="mt-1 ml-1 inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded border border-yellow-300 bg-yellow-50 text-yellow-800">Alerta do responsável</span>}
                   </td>
                   <td className="px-3 py-3">

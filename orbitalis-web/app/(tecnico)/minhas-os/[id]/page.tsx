@@ -3,6 +3,7 @@ import { getUserId } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import { StatusBadge } from '@/components/ui/status-badge'
 import { AvisosResponsavel } from './avisos-responsavel'
+import { NaoConcluida } from './nao-concluida'
 import { OsExecucao, type OsParaExecucao, type FotoOs } from './os-execucao'
 import { ArrowLeft, Users, MapPin, Building2, Calendar, Package, Navigation, Phone } from 'lucide-react'
 import { numeroOs } from '@/lib/os-numero'
@@ -65,7 +66,7 @@ export default async function OsDetailPage({ params }: Props) {
 
   const souResponsavel = !!os && os.tecnico?.id === userId
   const avisos = souResponsavel
-    ? await api.get<{ id: string; tipo: 'recusa' | 'alerta'; categoria: string | null; mensagem: string; criadoEm: string; resolvidoEm: string | null }[]>(`/ordens-servico/${id}/avisos`).catch(() => [])
+    ? await api.get<{ id: string; tipo: 'recusa' | 'alerta' | 'continuacao'; categoria: string | null; mensagem: string; criadoEm: string; resolvidoEm: string | null }[]>(`/ordens-servico/${id}/avisos`).catch(() => [])
     : []
 
   if (!os) {
@@ -211,13 +212,15 @@ export default async function OsDetailPage({ params }: Props) {
         </div>
       )}
 
-      {souResponsavel && os.status !== 'concluida' && os.status !== 'cancelada' && <AvisosResponsavel osId={os.id} avisos={avisos} />}
+      {souResponsavel && os.status !== 'concluida' && os.status !== 'cancelada' && <AvisosResponsavel osId={os.id} avisos={avisos.filter((a) => a.tipo !== 'continuacao') as never} />}
 
       {/* Parte interativa */}
       <OsExecucao
         key={os.itens.map((i) => i.id).join(',')}
         os={{ id: os.id, status: os.status, itens: os.itens, dataInicio: os.dataInicio, dataConclusao: os.dataConclusao, recebidoPor: os.recebidoPor, observacoesTecnico: os.observacoesTecnico, observacoesTecnicoPor: os.observacoesTecnicoPor, observacoesTecnicoEm: os.observacoesTecnicoEm, fotos }}
       />
+
+      {souResponsavel && os.status !== 'cancelada' && <NaoConcluida osId={os.id} aberto={avisos.find((a) => a.tipo === 'continuacao' && !a.resolvidoEm) ?? null} />}
     </div>
   )
 }

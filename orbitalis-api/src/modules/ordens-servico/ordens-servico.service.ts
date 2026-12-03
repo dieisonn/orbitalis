@@ -1096,17 +1096,98 @@ export class OrdensServicoService {
   async registrarAviso(id: string, dto: { tipo: string; categoria?: string; mensagem: string }, user: { id: string }) {
     const os = await this.prisma.ordemServico.findUnique({ where: { id }, select: { id: true, tecnicoId: true, status: true, numero: true } });
     if (!os || os.tecnicoId !== user.id) throw new NotFoundException('Ordem de Serviço não encontrada');
-    if (os.status === 'concluida' || os.status === 'cancelada') throw new BadRequestException('Esta O.S. já foi encerrada');
-    if (dto.tipo !== 'recusa' && dto.tipo !== 'alerta') throw new BadRequestException('Tipo de aviso inválido');
+    if (dto.tipo !== 'recusa' && dto.tipo !== 'alerta' && dto.tipo !== 'continuacao') throw new BadRequestException('Tipo de aviso inválido');
+    if (os.status === 'cancelada' || (dto.tipo !== 'continuacao' && os.status === 'concluida')) throw new BadRequestException('Esta O.S. já foi encerrada');
     const mensagem = (dto.mensagem ?? '').trim();
-    if (mensagem.length < (dto.tipo === 'recusa' ? 10 : 3)) throw new BadRequestException(dto.tipo === 'recusa' ? 'Explique o motivo da recusa (mín. 10 caracteres)' : 'Descreva o alerta');
+    if (mensagem.length < (dto.tipo === 'alerta' ? 3 : 10)) throw new BadRequestException(dto.tipo === 'recusa' ? 'Explique o motivo da recusa (mín. 10 caracteres)' : dto.tipo === 'continuacao' ? 'Explique o que faltou concluir e por quê (mín. 10 caracteres)' : 'Descreva o alerta');
+    if (dto.tipo === 'continuacao') {
+      const aberto = await this.prisma.ordemServicoAviso.findFirst({ where: { ordemServicoId: id, tipo: 'continuacao', resolvidoEm: null }, select: { id: true } });
+      if (aberto) throw new BadRequestException('Você já informou que esta O.S. não foi concluída');
+    }
     const categoria = dto.tipo === 'alerta' && ['endereco', 'cliente', 'horario', 'outro'].includes(dto.categoria ?? '') ? dto.categoria! : null;
     const u = await this.prisma.usuario.findUnique({ where: { id: user.id }, select: { nome: true, email: true } });
     const aviso = await this.prisma.ordemServicoAviso.create({
       data: { ordemServicoId: id, tipo: dto.tipo, categoria, mensagem: mensagem.slice(0, 2000), usuarioId: user.id, usuarioNome: (u?.nome ?? u?.email ?? null)?.slice(0, 150) ?? null },
     });
-    await this.registrarHistorico(id, os.status, os.status, user, { observacao: `${dto.tipo === 'recusa' ? 'Recusa' : 'Alerta'} do responsável: ${mensagem.slice(0, 200)}` });
+    const rotulo = dto.tipo === 'recusa' ? 'Recusa' : dto.tipo === 'continuacao' ? 'Serviço não concluído' : 'Alerta';
+    await this.registrarHistorico(id, os.status, os.status, user, { observacao: `${rotulo} (responsável): ${mensagem.slice(0, 200)}` });
     return aviso;
+  }
+
+  /** O técnico desmarca o "não concluída" enquanto o admin ainda não tratou. */
+  async removerContinuacao(id: string, user: { id: string }) {
+    const os = await this.prisma.ordemServico.findUnique({ where: { id }, select: { tecnicoId: true, status: true } });
+    if (!os || os.tecnicoId !== user.id) throw new NotFoundException('Ordem de Serviço não encontrada');
+    const { count } = await this.prisma.ordemServicoAviso.deleteMany({ where: { ordemServicoId: id, tipo: 'continuacao', resolvidoEm: null } });
+    if (count) await this.registrarHistorico(id, os.status, os.status, user, { observacao: 'Responsável desfez o aviso de serviço não concluído' });
+    return { removidos: count };
+  }
+
+  private numeroFmt(n: number | null | undefined, id: string) { return n != null ? `OS-${String(n).padStart(4, '0')}` : `OS-${id.slice(0, 6).toUpperCase()}`; }
+
+  /** Admin cria a extensão da O.S. primária (não concluída), registrando se a programação original estava correta e por que há nova O.S. */
+  async criarExtensao(
+    id: string,
+    dto: { dataAgendamento: string; horaInicio?: string; horaFim?: string; tecnicoId?: string; dias?: { data: string; horaInicio?: string | null; horaFim?: string | null }[]; avaliacao: string; motivo: string },
+    user: { id: string; role: string },
+  ) {
+    const os = await this.prisma.ordemServico.findUnique({ where: { id }, include: { itens: { select: { equipamentoId: true, statusItem: true } }, auxiliares: { select: { tecnicoId: true } }, ambiente: { select: { id: true } } } });
+    if (!os) throw new NotFoundException('Ordem de Serviço não encontrada');
+    if (os.status === 'cancelada') throw new BadRequestException('Não é possível estender uma O.S. cancelada');
+    if (!['tempo_correto', 'tempo_insuficiente', 'escopo_maior'].includes(dto.avaliacao)) throw new BadRequestException('Informe se a O.S. original foi programada com o tempo correto');
+    const motivo = (dto.motivo ?? '').trim();
+    if (motivo.length < 10) throw new BadRequestException('Explique por que foi necessária uma nova O.S. (mín. 10 caracteres)');
+    if (!dto.dataAgendamento) throw new BadRequestException('Informe a data da extensão');
+
+    const pendentes = os.itens.filter((i) => i.equipamentoId && i.statusItem !== 'concluido').map((i) => i.equipamentoId!);
+    const todos = os.itens.filter((i) => i.equipamentoId).map((i) => i.equipamentoId!);
+    const equipamentosIds = pendentes.length ? pendentes : todos.length ? todos : undefined;
+    const tecnicoId = dto.tecnicoId ?? os.tecnicoId ?? undefined;
+    const origemNum = this.numeroFmt(os.numero, os.id);
+
+    const nova = await this.create(
+      {
+        ambienteId: os.ambienteId,
+        tecnicoId,
+        origem: 'manual_admin' as OsOrigem,
+        tipo: os.tipo,
+        tipoServicoId: os.tipoServicoId ?? undefined,
+        tiposServicoExtras: os.tiposServicoExtras ?? [],
+        enderecoId: os.enderecoId ?? undefined,
+        equipamentosIds,
+        auxiliaresIds: tecnicoId && tecnicoId === os.tecnicoId ? os.auxiliares.map((a) => a.tecnicoId) : undefined,
+        dataAgendamento: dto.dataAgendamento,
+        horaInicio: dto.horaInicio,
+        horaFim: dto.horaFim,
+        dias: dto.dias,
+        prioridade: os.prioridade,
+        observacoesGerais: `Extensão da ${origemNum} (serviço não concluído). ${motivo}`.slice(0, 2000),
+      } as CreateOrdemServicoDto,
+      user,
+    );
+    if (!nova) throw new BadRequestException('Não foi possível criar a extensão');
+    await this.prisma.ordemServico.update({ where: { id: nova.id }, data: { osOrigemId: os.id, extensaoAvaliacao: dto.avaliacao, extensaoMotivo: motivo.slice(0, 2000) } });
+
+    const u = await this.prisma.usuario.findUnique({ where: { id: user.id }, select: { nome: true, email: true } });
+    await this.prisma.ordemServicoAviso.updateMany({ where: { ordemServicoId: os.id, tipo: 'continuacao', resolvidoEm: null }, data: { resolvidoEm: new Date(), resolvidoPorNome: (u?.nome ?? u?.email ?? null)?.slice(0, 150) ?? null } });
+    const novaNum = this.numeroFmt(nova.numero, nova.id);
+    await this.registrarHistorico(os.id, os.status, os.status, user, { observacao: `Extensão criada: ${novaNum}` });
+    await this.registrarHistorico(nova.id, null, nova.status, user, { observacao: `Extensão da ${origemNum}` });
+    return { id: nova.id, numero: nova.numero };
+  }
+
+  /** Ligações de extensão: de qual O.S. esta é continuação e quais extensões ela já tem. */
+  async extensoesDe(id: string) {
+    const os = await this.prisma.ordemServico.findUnique({
+      where: { id },
+      select: {
+        extensaoAvaliacao: true, extensaoMotivo: true,
+        osOrigem: { select: { id: true, numero: true, status: true } },
+        extensoes: { select: { id: true, numero: true, status: true, dataAgendamento: true, extensaoAvaliacao: true, extensaoMotivo: true }, orderBy: { numero: 'asc' } },
+      },
+    });
+    if (!os) throw new NotFoundException('Ordem de Serviço não encontrada');
+    return os;
   }
 
   /** Avisos da O.S.: equipe interna (admin) vê todos; o técnico responsável vê os que ele mesmo registrou. */
@@ -1127,10 +1208,10 @@ export class OrdensServicoService {
 
   /** Quantos avisos em aberto por O.S. (para a lista do admin). */
   async avisosAbertosPorOs(ids: string[]) {
-    if (!ids.length) return {} as Record<string, { recusa: number; alerta: number }>;
+    if (!ids.length) return {} as Record<string, { recusa: number; alerta: number; continuacao: number }>;
     const rows = await this.prisma.ordemServicoAviso.findMany({ where: { ordemServicoId: { in: ids }, resolvidoEm: null }, select: { ordemServicoId: true, tipo: true } });
-    const out: Record<string, { recusa: number; alerta: number }> = {};
-    for (const r of rows) { const o = (out[r.ordemServicoId] ??= { recusa: 0, alerta: 0 }); if (r.tipo === 'recusa') o.recusa++; else o.alerta++; }
+    const out: Record<string, { recusa: number; alerta: number; continuacao: number }> = {};
+    for (const r of rows) { const o = (out[r.ordemServicoId] ??= { recusa: 0, alerta: 0, continuacao: 0 }); if (r.tipo === 'recusa') o.recusa++; else if (r.tipo === 'continuacao') o.continuacao++; else o.alerta++; }
     return out;
   }
 

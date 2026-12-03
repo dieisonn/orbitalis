@@ -53,11 +53,21 @@ export async function adicionarEquipamentos(osId: string, equipamentoIds: string
 }
 
 /** Recusa (impossível realizar) ou alerta (dado possivelmente incorreto) do técnico responsável. */
-export async function registrarAviso(osId: string, tipo: 'recusa' | 'alerta', mensagem: string, categoria?: string) {
+export async function registrarAviso(osId: string, tipo: 'recusa' | 'alerta' | 'continuacao', mensagem: string, categoria?: string) {
   try {
     await api.post(`/ordens-servico/${osId}/avisos`, { tipo, mensagem, categoria })
     return { ok: true as const }
   } catch (err) {
     return { ok: false as const, error: err instanceof Error ? err.message : 'Não foi possível enviar o aviso' }
+  }
+}
+
+/** Desfaz o "serviço não concluído" enquanto o admin ainda não criou a extensão. */
+export async function desfazerNaoConcluida(osId: string) {
+  try {
+    await api.delete(`/ordens-servico/${osId}/avisos/continuacao`)
+    return { ok: true as const }
+  } catch (err) {
+    return { ok: false as const, error: err instanceof Error ? err.message : 'Não foi possível desfazer' }
   }
 }

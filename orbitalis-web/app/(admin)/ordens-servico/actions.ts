@@ -87,3 +87,12 @@ export async function resolverAviso(osId: string, avisoId: string, resolvido: bo
     return { ok: false as const, error: err instanceof Error ? err.message : 'Erro ao atualizar o aviso' }
   }
 }
+
+export async function criarExtensaoOs(osId: string, dados: { dataAgendamento: string; horaInicio?: string; horaFim?: string; tecnicoId?: string; avaliacao: string; motivo: string }) {
+  try {
+    const r = await api.post<{ id: string; numero: number }>(`/ordens-servico/${osId}/extensao`, dados)
+    return { ok: true as const, id: r.id }
+  } catch (err) {
+    return { ok: false as const, error: err instanceof Error ? err.message : 'Erro ao criar a extensão' }
+  }
+}

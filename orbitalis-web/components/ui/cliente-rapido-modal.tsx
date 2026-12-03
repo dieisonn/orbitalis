@@ -21,6 +21,7 @@ export function ClienteRapidoModal({ nomeInicial = '', comAmbiente = false, onCr
   const [ambNome, setAmbNome] = useState('Principal')
   const [ambLocal, setAmbLocal] = useState('')
   const [erro, setErro] = useState<string | null>(null)
+  const [existente, setExistente] = useState<ClienteCriado | null>(null)
   const [pendente, startTransition] = useTransition()
   const primeiro = useRef<HTMLInputElement>(null)
 
@@ -40,12 +41,14 @@ export function ClienteRapidoModal({ nomeInicial = '', comAmbiente = false, onCr
     setErro(null)
     startTransition(async () => {
       try {
-        onCriado(await criarClienteRapido(
+        const r = await criarClienteRapido(
           { razaoSocial: nome, documento: doc, telefone, endereco },
           comAmbiente ? { nome: ambNome, localizacaoInterna: ambLocal } : undefined,
-        ))
-      } catch (err) {
-        setErro(err instanceof Error ? err.message : 'Não foi possível cadastrar o cliente.')
+        )
+        if (r.ok) onCriado({ cliente: r.cliente, ambiente: r.ambiente })
+        else { setErro(r.error); setExistente(r.existente ?? null) }
+      } catch {
+        setErro('Falha de conexão com o servidor. Verifique a internet e tente de novo; se persistir, recarregue a página (Ctrl+F5).')
       }
     })
   }
@@ -92,6 +95,11 @@ export function ClienteRapidoModal({ nomeInicial = '', comAmbiente = false, onCr
           )}
         </div>
         {erro && <p role="alert" className="mt-3 text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-lg">{erro}</p>}
+        {existente && (
+          <button type="button" onClick={() => onCriado({ cliente: existente, ambiente: null })} className="mt-2 w-full px-3 py-2 text-sm font-semibold text-primary border border-primary/40 rounded-lg hover:bg-primary/5">
+            Usar o cliente existente: {existente.razaoSocial}
+          </button>
+        )}
         <div className="mt-4 flex justify-end gap-2">
           <button type="button" onClick={onFechar} className="px-4 py-2 text-sm font-semibold text-gray-700 border border-border rounded-lg hover:bg-surface">Cancelar</button>
           <button type="button" onClick={salvar} disabled={pendente}

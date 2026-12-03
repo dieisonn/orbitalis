@@ -11,6 +11,8 @@ import { numeroOs } from '@/lib/os-numero'
 import { motivoLabel, motivoResp, RESP_LABEL } from '@/lib/cancelamento'
 import { AuxiliaresOs } from './auxiliares-os'
 import { AvisosOs, type AvisoOs } from './avisos-os'
+
+type ExtensaoInfo = { extensaoAvaliacao: string | null; extensaoMotivo: string | null; osOrigem: { id: string; numero: number } | null; extensoes: { id: string; numero: number; status: string }[] }
 import { ConcluirOsBtn } from '@/components/ui/concluir-os-btn'
 import { STATUS_COLOR as ORC_COR, STATUS_LABEL as ORC_LABEL } from '@/lib/orcamento'
 
@@ -152,6 +154,7 @@ export default async function OsDetailPage({ params }: Props) {
   let tecnicos: Tecnico[] = []
   let fotos: { id: string; itemId: string | null; momento: string }[] = []
   let avisos: AvisoOs[] = []
+  let ext = null as ExtensaoInfo | null
 
   try {
     const [osData, tecnicosRes] = await Promise.all([
@@ -162,6 +165,7 @@ export default async function OsDetailPage({ params }: Props) {
     tecnicos = tecnicosRes.data
     fotos    = await api.get<typeof fotos>(`/ordens-servico/${id}/fotos`).catch(() => [])
     avisos   = await api.get<AvisoOs[]>(`/ordens-servico/${id}/avisos`).catch(() => [] as AvisoOs[])
+    ext      = await api.get<ExtensaoInfo>(`/ordens-servico/${id}/extensoes`).catch(() => null)
   } catch {
     notFound()
   }
@@ -187,7 +191,22 @@ export default async function OsDetailPage({ params }: Props) {
         <span className="text-gray-700 font-medium">{osNum}</span>
       </div>
 
-      {avisos.length > 0 && <div className="mb-4"><AvisosOs osId={os.id} avisos={avisos} /></div>}
+      {ext && (ext.osOrigem || ext.extensoes.length > 0) && (
+        <div className="mb-4 rounded-xl border border-border bg-white px-4 py-3 text-sm text-gray-700 space-y-1">
+          {ext.osOrigem && (
+            <p>
+              <strong>Extensão da</strong> <a className="text-primary underline" href={`/ordens-servico/${ext.osOrigem.id}`}>OS-{String(ext.osOrigem.numero).padStart(4, '0')}</a>
+              {ext.extensaoAvaliacao && <> · {({ tempo_correto: 'programada com o tempo correto', tempo_insuficiente: 'tempo programado insuficiente', escopo_maior: 'escopo maior que o previsto' } as Record<string, string>)[ext.extensaoAvaliacao] ?? ext.extensaoAvaliacao}</>}
+              {ext.extensaoMotivo && <span className="block text-gray-600">{ext.extensaoMotivo}</span>}
+            </p>
+          )}
+          {ext.extensoes.length > 0 && (
+            <p><strong>Extensões:</strong> {ext.extensoes.map((e, i) => <span key={e.id}>{i > 0 && ', '}<a className="text-primary underline" href={`/ordens-servico/${e.id}`}>OS-{String(e.numero).padStart(4, '0')}</a></span>)}</p>
+          )}
+        </div>
+      )}
+
+      {avisos.length > 0 && <div className="mb-4"><AvisosOs osId={os.id} avisos={avisos} tecnicoId={os.tecnico?.id ?? null} tecnicos={tecnicos} /></div>}
 
       {/* Header */}
       <div className="bg-white rounded-2xl shadow-sm border border-border p-6 mb-4">

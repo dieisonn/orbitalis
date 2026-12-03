@@ -371,7 +371,14 @@ model OrdemServico {
   prioridade            String   @default("normal") @db.VarChar(10)
   dataCriacao           DateTime @default(now()) @map("data_criacao")
   empresaId             String?  @map("empresa_id") @db.Uuid
+  // Extensão: esta O.S. continua a O.S. primária (não concluída no tempo programado)
+  osOrigemId            String?  @map("os_origem_id") @db.Uuid
+  // Avaliação da programação da O.S. primária: tempo_correto | tempo_insuficiente | escopo_maior
+  extensaoAvaliacao     String?  @map("extensao_avaliacao") @db.VarChar(20)
+  extensaoMotivo        String?  @map("extensao_motivo") @db.Text
 
+  osOrigem     OrdemServico?                   @relation("OsExtensao", fields: [osOrigemId], references: [id], onDelete: SetNull)
+  extensoes    OrdemServico[]                  @relation("OsExtensao")
   ambiente     Ambiente                        @relation(fields: [ambienteId], references: [id])
   plano        PlanoManutencao?                @relation(fields: [planoId], references: [id], onDelete: SetNull)
   tecnico      Usuario?                        @relation("TecnicoOrdens", fields: [tecnicoId], references: [id])
@@ -388,6 +395,7 @@ model OrdemServico {
 
   @@index([status])
   @@index([empresaId])
+  @@index([osOrigemId])
   // Numeração sequencial por empresa (contadores_empresa); o default é só um respaldo
   @@unique([empresaId, numero])
   @@map("ordens_servico")
@@ -1809,13 +1817,13 @@ model ContaCobranca {
   @@map("contas_cobranca")
 }
 
-// Aviso do técnico responsável sobre a O.S.: "recusa" (impossível realizar) ou "alerta" (endereço, cliente, horário… possivelmente incorretos).
+// Aviso do técnico responsável sobre a O.S.: "continuacao" (serviço não concluído, pede extensão), "recusa" (impossível realizar) ou "alerta" (endereço, cliente, horário… possivelmente incorretos).
 // Só a equipe interna vê; nunca vai para o portal do cliente nem para o PDF.
 model OrdemServicoAviso {
   id               String    @id @default(uuid()) @db.Uuid
   ordemServicoId   String    @map("ordem_servico_id") @db.Uuid
   empresaId        String?   @map("empresa_id") @db.Uuid
-  tipo             String    @db.VarChar(10)
+  tipo             String    @db.VarChar(20)
   categoria        String?   @db.VarChar(20)
   mensagem         String    @db.Text
   usuarioId        String?   @map("usuario_id") @db.Uuid

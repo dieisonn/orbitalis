@@ -83,7 +83,7 @@ export default async function OrdensServicoPage({ searchParams }: Props) {
   const clientes    = clientesRes.data
 
   const avisos = ordens.length
-    ? await api.post<Record<string, { recusa: number; alerta: number }>>('/ordens-servico/avisos/abertos', { ids: ordens.map((o) => o.id) }).catch(() => ({} as Record<string, { recusa: number; alerta: number }>))
+    ? await api.post<Record<string, { recusa: number; alerta: number; continuacao: number }>>('/ordens-servico/avisos/abertos', { ids: ordens.map((o) => o.id) }).catch(() => ({} as Record<string, { recusa: number; alerta: number; continuacao: number }>))
     : {}
 
   const aguardandoTriagem = ordens.filter((o) => o.status === 'aberta' && !o.tecnico).length

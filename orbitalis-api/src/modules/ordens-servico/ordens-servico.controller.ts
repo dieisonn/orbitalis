@@ -196,6 +196,29 @@ export class OrdensServicoController {
     return this.ordensServicoService.avisosAbertosPorOs((body.ids ?? []).slice(0, 500));
   }
 
+  @Delete(':id/avisos/continuacao')
+  @Roles(UsuarioTipo.tecnico)
+  removerContinuacao(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
+    return this.ordensServicoService.removerContinuacao(id, user);
+  }
+
+  // Admin cria a extensão (continuação) de uma O.S. não concluída
+  @Post(':id/extensao')
+  @Roles(UsuarioTipo.admin)
+  criarExtensao(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: { dataAgendamento: string; horaInicio?: string; horaFim?: string; tecnicoId?: string; dias?: { data: string; horaInicio?: string | null; horaFim?: string | null }[]; avaliacao: string; motivo: string },
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.ordensServicoService.criarExtensao(id, body, user);
+  }
+
+  @Get(':id/extensoes')
+  @Roles(UsuarioTipo.admin)
+  extensoes(@Param('id', ParseUUIDPipe) id: string) {
+    return this.ordensServicoService.extensoesDe(id);
+  }
+
   @Patch(':id/avisos/:avisoId')
   @Roles(UsuarioTipo.admin)
   resolverAviso(@Param('id', ParseUUIDPipe) id: string, @Param('avisoId', ParseUUIDPipe) avisoId: string, @Body() body: { resolvido?: boolean }, @CurrentUser() user: AuthUser) {
