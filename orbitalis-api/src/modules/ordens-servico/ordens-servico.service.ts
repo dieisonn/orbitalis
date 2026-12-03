@@ -1091,6 +1091,50 @@ export class OrdensServicoService {
   }
 
   // Registra no histórico a mudança de status (quando aconteceu, quem registrou e por quê)
+  // ── Avisos do técnico responsável (recusa / alerta) ──
+  /** Só o técnico responsável da O.S. registra. Recusa = algo tornou IMPOSSÍVEL realizar; alerta = dado possivelmente incorreto. */
+  async registrarAviso(id: string, dto: { tipo: string; categoria?: string; mensagem: string }, user: { id: string }) {
+    const os = await this.prisma.ordemServico.findUnique({ where: { id }, select: { id: true, tecnicoId: true, status: true, numero: true } });
+    if (!os || os.tecnicoId !== user.id) throw new NotFoundException('Ordem de Serviço não encontrada');
+    if (os.status === 'concluida' || os.status === 'cancelada') throw new BadRequestException('Esta O.S. já foi encerrada');
+    if (dto.tipo !== 'recusa' && dto.tipo !== 'alerta') throw new BadRequestException('Tipo de aviso inválido');
+    const mensagem = (dto.mensagem ?? '').trim();
+    if (mensagem.length < (dto.tipo === 'recusa' ? 10 : 3)) throw new BadRequestException(dto.tipo === 'recusa' ? 'Explique o motivo da recusa (mín. 10 caracteres)' : 'Descreva o alerta');
+    const categoria = dto.tipo === 'alerta' && ['endereco', 'cliente', 'horario', 'outro'].includes(dto.categoria ?? '') ? dto.categoria! : null;
+    const u = await this.prisma.usuario.findUnique({ where: { id: user.id }, select: { nome: true, email: true } });
+    const aviso = await this.prisma.ordemServicoAviso.create({
+      data: { ordemServicoId: id, tipo: dto.tipo, categoria, mensagem: mensagem.slice(0, 2000), usuarioId: user.id, usuarioNome: (u?.nome ?? u?.email ?? null)?.slice(0, 150) ?? null },
+    });
+    await this.registrarHistorico(id, os.status, os.status, user, { observacao: `${dto.tipo === 'recusa' ? 'Recusa' : 'Alerta'} do responsável: ${mensagem.slice(0, 200)}` });
+    return aviso;
+  }
+
+  /** Avisos da O.S.: equipe interna (admin) vê todos; o técnico responsável vê os que ele mesmo registrou. */
+  async listarAvisos(id: string, user: { id: string; role: string }) {
+    if (user.role === 'tecnico') {
+      const os = await this.prisma.ordemServico.findUnique({ where: { id }, select: { tecnicoId: true } });
+      if (!os || os.tecnicoId !== user.id) return [];
+    } else if (user.role !== 'admin') return [];
+    return this.prisma.ordemServicoAviso.findMany({ where: { ordemServicoId: id }, orderBy: { criadoEm: 'desc' } });
+  }
+
+  async resolverAviso(id: string, avisoId: string, user: { id: string }, resolvido: boolean) {
+    const a = await this.prisma.ordemServicoAviso.findFirst({ where: { id: avisoId, ordemServicoId: id }, select: { id: true } });
+    if (!a) throw new NotFoundException('Aviso não encontrado');
+    const u = resolvido ? await this.prisma.usuario.findUnique({ where: { id: user.id }, select: { nome: true, email: true } }) : null;
+    return this.prisma.ordemServicoAviso.update({ where: { id: avisoId }, data: resolvido ? { resolvidoEm: new Date(), resolvidoPorNome: (u?.nome ?? u?.email ?? null)?.slice(0, 150) ?? null } : { resolvidoEm: null, resolvidoPorNome: null } });
+  }
+
+  /** Quantos avisos em aberto por O.S. (para a lista do admin). */
+  async avisosAbertosPorOs(ids: string[]) {
+    if (!ids.length) return {} as Record<string, { recusa: number; alerta: number }>;
+    const rows = await this.prisma.ordemServicoAviso.findMany({ where: { ordemServicoId: { in: ids }, resolvidoEm: null }, select: { ordemServicoId: true, tipo: true } });
+    const out: Record<string, { recusa: number; alerta: number }> = {};
+    for (const r of rows) { const o = (out[r.ordemServicoId] ??= { recusa: 0, alerta: 0 }); if (r.tipo === 'recusa') o.recusa++; else o.alerta++; }
+    return out;
+  }
+
+
   private async registrarHistorico(
     osId: string,
     de: string | null,

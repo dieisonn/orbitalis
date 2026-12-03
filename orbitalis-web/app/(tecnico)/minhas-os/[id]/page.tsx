@@ -2,6 +2,7 @@ import { api } from '@/lib/api'
 import { getUserId } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import { StatusBadge } from '@/components/ui/status-badge'
+import { AvisosResponsavel } from './avisos-responsavel'
 import { OsExecucao, type OsParaExecucao, type FotoOs } from './os-execucao'
 import { ArrowLeft, Users, MapPin, Building2, Calendar, Package, Navigation, Phone } from 'lucide-react'
 import { numeroOs } from '@/lib/os-numero'
@@ -60,6 +61,11 @@ export default async function OsDetailPage({ params }: Props) {
 
   const fotos = os
     ? await api.get<FotoOs[]>(`/ordens-servico/${id}/fotos`).catch(() => [] as FotoOs[])
+    : []
+
+  const souResponsavel = !!os && os.tecnico?.id === userId
+  const avisos = souResponsavel
+    ? await api.get<{ id: string; tipo: 'recusa' | 'alerta'; categoria: string | null; mensagem: string; criadoEm: string; resolvidoEm: string | null }[]>(`/ordens-servico/${id}/avisos`).catch(() => [])
     : []
 
   if (!os) {
@@ -204,6 +210,8 @@ export default async function OsDetailPage({ params }: Props) {
           </div>
         </div>
       )}
+
+      {souResponsavel && os.status !== 'concluida' && os.status !== 'cancelada' && <AvisosResponsavel osId={os.id} avisos={avisos} />}
 
       {/* Parte interativa */}
       <OsExecucao

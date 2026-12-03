@@ -384,6 +384,7 @@ model OrdemServico {
   historico        OrdemServicoHistorico[]
   auxiliares       OrdemServicoAuxiliar[]
   fotos            OrdemServicoFoto[]
+  avisos           OrdemServicoAviso[]
 
   @@index([status])
   @@index([empresaId])
@@ -1806,4 +1807,26 @@ model ContaCobranca {
 
   @@unique([empresaId, banco])
   @@map("contas_cobranca")
+}
+
+// Aviso do técnico responsável sobre a O.S.: "recusa" (impossível realizar) ou "alerta" (endereço, cliente, horário… possivelmente incorretos).
+// Só a equipe interna vê; nunca vai para o portal do cliente nem para o PDF.
+model OrdemServicoAviso {
+  id               String    @id @default(uuid()) @db.Uuid
+  ordemServicoId   String    @map("ordem_servico_id") @db.Uuid
+  empresaId        String?   @map("empresa_id") @db.Uuid
+  tipo             String    @db.VarChar(10)
+  categoria        String?   @db.VarChar(20)
+  mensagem         String    @db.Text
+  usuarioId        String?   @map("usuario_id") @db.Uuid
+  usuarioNome      String?   @map("usuario_nome") @db.VarChar(150)
+  criadoEm         DateTime  @default(now()) @map("criado_em")
+  resolvidoEm      DateTime? @map("resolvido_em")
+  resolvidoPorNome String?   @map("resolvido_por_nome") @db.VarChar(150)
+
+  ordemServico OrdemServico @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
+
+  @@index([ordemServicoId])
+  @@index([empresaId])
+  @@map("ordem_servico_avisos")
 }

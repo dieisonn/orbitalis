@@ -177,6 +177,31 @@ export class OrdensServicoController {
     return this.ordensServicoService.definirAuxiliares(id, body.tecnicoIds);
   }
 
+  // Avisos do técnico responsável: recusa (impossível realizar) e alerta (dado possivelmente incorreto). Nunca vão ao cliente.
+  @Post(':id/avisos')
+  @Roles(UsuarioTipo.tecnico)
+  registrarAviso(@Param('id', ParseUUIDPipe) id: string, @Body() body: { tipo: string; categoria?: string; mensagem: string }, @CurrentUser() user: AuthUser) {
+    return this.ordensServicoService.registrarAviso(id, body, user);
+  }
+
+  @Get(':id/avisos')
+  @Roles(UsuarioTipo.admin, UsuarioTipo.tecnico)
+  listarAvisos(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
+    return this.ordensServicoService.listarAvisos(id, user);
+  }
+
+  @Post('avisos/abertos')
+  @Roles(UsuarioTipo.admin)
+  avisosAbertos(@Body() body: { ids: string[] }) {
+    return this.ordensServicoService.avisosAbertosPorOs((body.ids ?? []).slice(0, 500));
+  }
+
+  @Patch(':id/avisos/:avisoId')
+  @Roles(UsuarioTipo.admin)
+  resolverAviso(@Param('id', ParseUUIDPipe) id: string, @Param('avisoId', ParseUUIDPipe) avisoId: string, @Body() body: { resolvido?: boolean }, @CurrentUser() user: AuthUser) {
+    return this.ordensServicoService.resolverAviso(id, avisoId, user, body.resolvido !== false);
+  }
+
   // GET /api/v1/ordens-servico/:id — Admin, Técnico ou Cliente
   @Get(':id')
   @Roles(UsuarioTipo.admin, UsuarioTipo.tecnico, UsuarioTipo.cliente)

@@ -51,3 +51,13 @@ export async function equipamentosDisponiveis(osId: string) {
 export async function adicionarEquipamentos(osId: string, equipamentoIds: string[]) {
   return api.post(`/ordens-servico/${osId}/equipamentos`, { equipamentoIds })
 }
+
+/** Recusa (impossível realizar) ou alerta (dado possivelmente incorreto) do técnico responsável. */
+export async function registrarAviso(osId: string, tipo: 'recusa' | 'alerta', mensagem: string, categoria?: string) {
+  try {
+    await api.post(`/ordens-servico/${osId}/avisos`, { tipo, mensagem, categoria })
+    return { ok: true as const }
+  } catch (err) {
+    return { ok: false as const, error: err instanceof Error ? err.message : 'Não foi possível enviar o aviso' }
+  }
+}

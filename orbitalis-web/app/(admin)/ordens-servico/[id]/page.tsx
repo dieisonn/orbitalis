@@ -10,6 +10,7 @@ import {
 import { numeroOs } from '@/lib/os-numero'
 import { motivoLabel, motivoResp, RESP_LABEL } from '@/lib/cancelamento'
 import { AuxiliaresOs } from './auxiliares-os'
+import { AvisosOs, type AvisoOs } from './avisos-os'
 import { ConcluirOsBtn } from '@/components/ui/concluir-os-btn'
 import { STATUS_COLOR as ORC_COR, STATUS_LABEL as ORC_LABEL } from '@/lib/orcamento'
 
@@ -150,6 +151,7 @@ export default async function OsDetailPage({ params }: Props) {
   let os: OrdemServico
   let tecnicos: Tecnico[] = []
   let fotos: { id: string; itemId: string | null; momento: string }[] = []
+  let avisos: AvisoOs[] = []
 
   try {
     const [osData, tecnicosRes] = await Promise.all([
@@ -159,6 +161,7 @@ export default async function OsDetailPage({ params }: Props) {
     os       = osData
     tecnicos = tecnicosRes.data
     fotos    = await api.get<typeof fotos>(`/ordens-servico/${id}/fotos`).catch(() => [])
+    avisos   = await api.get<AvisoOs[]>(`/ordens-servico/${id}/avisos`).catch(() => [] as AvisoOs[])
   } catch {
     notFound()
   }
@@ -183,6 +186,8 @@ export default async function OsDetailPage({ params }: Props) {
         <span className="text-gray-300">/</span>
         <span className="text-gray-700 font-medium">{osNum}</span>
       </div>
+
+      {avisos.length > 0 && <div className="mb-4"><AvisosOs osId={os.id} avisos={avisos} /></div>}
 
       {/* Header */}
       <div className="bg-white rounded-2xl shadow-sm border border-border p-6 mb-4">

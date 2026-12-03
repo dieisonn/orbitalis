@@ -55,6 +55,7 @@ const STATUS_OPTIONS = [
 ]
 
 type Props = {
+  avisos?: Record<string, { recusa: number; alerta: number }>
   ordens: OrdemServico[]
   tecnicos: Tecnico[]
   currentPage: number
@@ -65,7 +66,7 @@ type Props = {
 const CAMPOS_ORDEM = ['numero', 'cliente', 'status', 'tecnico', 'data', 'itens']
 const PADRAO_ORDEM: Ordem = { ordem: 'numero', dir: 'desc' }
 
-export function OsTable({ ordens, tecnicos, currentPage, total, perPage }: Props) {
+export function OsTable({ avisos = {}, ordens, tecnicos, currentPage, total, perPage }: Props) {
   const router = useRouter()
   const ordem = useOrdemUrl(CAMPOS_ORDEM, PADRAO_ORDEM)
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -192,6 +193,8 @@ export function OsTable({ ordens, tecnicos, currentPage, total, perPage }: Props
                       </div>
                     )}
                     <div className="text-xs text-gray-500 mt-0.5">{ORIGEM_LABEL[os.origem] ?? os.origem}</div>
+                    {(avisos[os.id]?.recusa ?? 0) > 0 && <span className="mt-1 inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded border border-red-300 bg-red-50 text-red-700">Recusada pelo responsável</span>}
+                    {(avisos[os.id]?.alerta ?? 0) > 0 && <span className="mt-1 ml-1 inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded border border-yellow-300 bg-yellow-50 text-yellow-800">Alerta do responsável</span>}
                   </td>
                   <td className="px-3 py-3">
                     <a href={`/ordens-servico/${os.id}`} className="block font-medium text-gray-900 hover:text-action">

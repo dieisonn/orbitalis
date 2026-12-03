@@ -78,3 +78,12 @@ export async function definirAuxiliares(osId: string, tecnicoIds: string[]) {
     return { ok: false as const, error: err instanceof Error ? err.message : 'Erro ao salvar auxiliares' }
   }
 }
+
+export async function resolverAviso(osId: string, avisoId: string, resolvido: boolean) {
+  try {
+    await api.patch(`/ordens-servico/${osId}/avisos/${avisoId}`, { resolvido })
+    return { ok: true as const }
+  } catch (err) {
+    return { ok: false as const, error: err instanceof Error ? err.message : 'Erro ao atualizar o aviso' }
+  }
+}
