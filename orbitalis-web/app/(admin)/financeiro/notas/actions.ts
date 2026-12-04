@@ -49,3 +49,11 @@ export async function cancelarNota(id: string, motivo: string, codigo: '1' | '2'
 export async function excluirNota(id: string): Promise<{ ok: true } | { ok: false; erro: string }> {
   try { await api.delete(`/notas-fiscais/${id}`); atualizar(); return { ok: true } } catch (e) { return { ok: false, erro: msg(e) } }
 }
+
+/** Endereço cadastrado do cliente (texto livre + CEP/cidade/UF, se houver) para preencher o tomador da nota. */
+export async function enderecoCadastro(clienteId: string): Promise<{ ok: true; endereco: string; cep: string | null; cidade: string | null; uf: string | null } | { ok: false }> {
+  try {
+    const c = await api.get<{ endereco?: string | null; cep?: string | null; cidade?: string | null; uf?: string | null }>(`/clientes/${clienteId}`)
+    return { ok: true, endereco: c.endereco ?? '', cep: c.cep ?? null, cidade: c.cidade ?? null, uf: c.uf ?? null }
+  } catch { return { ok: false } }
+}

@@ -1,10 +1,11 @@
 'use client'
-import { useEffect, useState, useTransition } from 'react'
+import { useEffect, useRef, useState, useTransition } from 'react'
 import { Modal, Campo, inputCls } from '@/components/ui/modal'
 import { CodigoSugestao } from '@/components/ui/codigo-sugestao'
 import { brl, hojeIso } from '@/lib/financeiro'
 import { cpfCnpjValido, docBr, soDigitos, type NotaFiscal } from '@/lib/nfse'
-import { emitirNota, regimeFiscal, reenviarNota } from './actions'
+import { emitirNota, enderecoCadastro, regimeFiscal, reenviarNota } from './actions'
+import { analisarEndereco, semAcento } from '@/lib/endereco-parse'
 import { previaTributos, type Regime } from '@/lib/tributos'
 
 export type PrefillNota = {
@@ -40,6 +41,40 @@ export function EmitirNotaModal({ prefill, clientes, onFechar, onEmitida }: {
   const [retCsll, setRetCsll] = useState(false)
   const [retInss, setRetInss] = useState(false)
   useEffect(() => { regimeFiscal().then(setRegime) }, [])
+  // Endereço do tomador: vem do cadastro do cliente (logradouro, número e bairro separados do texto; CEP e município pelo ViaCEP)
+  const [endMsg, setEndMsg] = useState<string | null>(null)
+  const endEditado = useRef(false)
+  useEffect(() => {
+    if (!clienteId) return
+    let vivo = true
+    endEditado.current = false
+    setEnd(ENDERECO_VAZIO); setEndMsg(null)
+    ;(async () => {
+      const c = await enderecoCadastro(clienteId)
+      if (!vivo || !c.ok || !c.endereco.trim()) return
+      const a = analisarEndereco(c.endereco, { cidade: c.cidade, uf: c.uf, cep: c.cep })
+      let e: Endereco = { ...ENDERECO_VAZIO, logradouro: a.logradouro, numero: a.numero, bairro: a.bairro, cidade: a.cidade, uf: a.uf }
+      try {
+        if (a.cep.length === 8) {
+          const r = await fetch(`/api/cep/${a.cep}`)
+          if (r.ok) { const d = await r.json(); e = { ...e, cep: a.cep, logradouro: e.logradouro || d.logradouro, bairro: e.bairro || d.bairro, cidade: d.cidade, uf: d.uf, ibge: d.ibge } }
+          else e = { ...e, cep: a.cep }
+        } else if (a.uf && a.cidade && a.logradouro) {
+          const r = await fetch(`/api/cep/buscar?uf=${a.uf}&cidade=${encodeURIComponent(a.cidade)}&logradouro=${encodeURIComponent(a.logradouro)}`)
+          const lista: { cep: string; bairro: string; cidade: string; uf: string; ibge: string }[] = r.ok ? await r.json() : []
+          if (lista.length) {
+            const doBairro = a.bairro ? lista.filter((x) => semAcento(x.bairro) === semAcento(a.bairro)) : []
+            const ceps = new Set((doBairro.length ? doBairro : lista).map((x) => x.cep))
+            e = { ...e, cidade: lista[0].cidade, uf: lista[0].uf, ibge: lista[0].ibge, cep: ceps.size === 1 ? [...ceps][0] : '' }
+          }
+        }
+      } catch { /* sem consulta de CEP: o usuário completa */ }
+      if (!vivo || endEditado.current) return
+      setEnd(e)
+      setEndMsg(e.cep.length === 8 && e.ibge ? 'Endereço preenchido a partir do cadastro do cliente. Confira antes de emitir.' : 'Endereço preenchido do cadastro, mas não consegui confirmar o CEP: digite o CEP para completar.')
+    })()
+    return () => { vivo = false }
+  }, [clienteId])
   const [outroLocal, setOutroLocal] = useState(false)
   const [local, setLocal] = useState<Endereco>(ENDERECO_VAZIO)
   const [pendente, iniciar] = useTransition()
@@ -135,7 +170,8 @@ export function EmitirNotaModal({ prefill, clientes, onFechar, onEmitida }: {
                 <Campo rotulo="Telefone"><input inputMode="tel" value={tomTel} onChange={(e) => setTomTel(soDigitos(e.target.value).slice(0, 13))} className={inputCls} disabled={bloqueado} placeholder="com DDD" /></Campo>
                 <Campo rotulo="E-mail" className="sm:col-span-2"><input type="email" value={tomEmail} onChange={(e) => setTomEmail(e.target.value)} maxLength={80} className={inputCls} disabled={bloqueado} /></Campo>
               </div>
-              <EnderecoCep valor={end} onChange={setEnd} desabilitado={bloqueado} />
+              <EnderecoCep valor={end} onChange={(v) => { endEditado.current = true; setEnd(v) }} desabilitado={bloqueado} />
+              {endMsg && <p className="text-xs text-gray-600">{endMsg}</p>}
               {algumEnd && !endOk && <p className="text-xs text-amber-700">Para o endereço seguir na nota, falta: CEP válido, logradouro, número, bairro e município (o CEP preenche o município).</p>}
             </div>
           )}
