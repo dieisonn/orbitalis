@@ -84,7 +84,7 @@ export default async function OrcamentosPage({ searchParams }: { searchParams: P
             <thead>
               <tr className="border-b border-border bg-muted/30">
                 <ThOrdenavel campo="numero" atual={ordem} padrao={PADRAO_ORDEM} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">N°</ThOrdenavel>
-                <ThOrdenavel campo="titulo" atual={ordem} padrao={PADRAO_ORDEM} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Título / Cliente</ThOrdenavel>
+                <ThOrdenavel campo="cliente" atual={ordem} padrao={PADRAO_ORDEM} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Cliente / Serviço</ThOrdenavel>
                 <ThOrdenavel campo="itens" atual={ordem} padrao={PADRAO_ORDEM} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide hidden md:table-cell">Itens</ThOrdenavel>
                 <ThOrdenavel campo="total" atual={ordem} padrao={PADRAO_ORDEM} className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide">Total</ThOrdenavel>
                 <ThOrdenavel campo="data" atual={ordem} padrao={PADRAO_ORDEM} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide hidden md:table-cell">Data</ThOrdenavel>
@@ -99,11 +99,11 @@ export default async function OrcamentosPage({ searchParams }: { searchParams: P
                     #{String(orc.numero).padStart(4, '0')}
                   </td>
                   <td className="px-4 py-3">
-                    <Link href={`/orcamentos/${orc.id}`} className="font-medium text-gray-900 hover:text-primary transition-colors">
-                      {orc.titulo}
-                    </Link>
-                    <p className="text-xs text-gray-500 mt-0.5">
+                    <Link href={`/orcamentos/${orc.id}`} className="font-semibold text-gray-900 hover:text-primary transition-colors">
                       {orc.cliente.nomeFantasia ?? orc.cliente.razaoSocial}
+                    </Link>
+                    <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">
+                      {orc.titulo}
                     </p>
                   </td>
                   <td className="px-4 py-3 text-gray-500 hidden md:table-cell">
