@@ -13,7 +13,7 @@ type Ambiente = { id: string; nome: string; clienteId: string }
 type TipoServico = { id: string; sigla: string; nome: string; corHex: string }
 export type ProdutoOpt = { id: string; nome: string; codigo: string | null; unidade: string; preco: number; controlaEstoque: boolean; saldo: number }
 export type ServicoOpt = { id: string; nome: string; codigo: string | null; unidade: string; preco: number }
-type ItemRow = { key: number; descricao: string; quantidade: string; unidade: string; precoUnitario: string; categoria: 'servico' | 'peca'; produtoId?: string; servicoId?: string }
+type ItemRow = { key: number; descricao: string; quantidade: string; unidade: string; precoUnitario: string; categoria: 'servico' | 'peca'; produtoId?: string; servicoId?: string; observacao?: string }
 type ParcelaRow = { vencimento: string; valor: string }
 type OpcaoCatalogo = { id: string; nome: string; codigo: string | null; unidade: string; preco: number; estoque?: number }
 
@@ -109,17 +109,20 @@ export function OrcamentoForm({
     inicial?.itens.length
       ? inicial.itens.map((i) => ({
           key: seq++, descricao: i.descricao, quantidade: String(Number(i.quantidade)), unidade: i.unidade,
-          precoUnitario: String(Number(i.precoUnitario)), categoria: i.categoria, produtoId: i.produtoId ?? undefined, servicoId: i.servicoId ?? undefined,
+          precoUnitario: String(Number(i.precoUnitario)), categoria: i.categoria, produtoId: i.produtoId ?? undefined, servicoId: i.servicoId ?? undefined, observacao: i.observacao ?? '',
         }))
       : [],
   )
   const [descontoTipo, setDescontoTipo] = useState<'valor' | 'percentual'>(inicial?.descontoTipo ?? 'valor')
   const [desconto, setDesconto] = useState(inicial && Number(inicial.desconto) ? String(Number(inicial.desconto)) : '')
   const [frete, setFrete] = useState(inicial && Number(inicial.frete) ? String(Number(inicial.frete)) : '')
-  const [formaPagamento, setFormaPagamento] = useState(inicial?.formaPagamento ?? '')
-  const [parcelas, setParcelas] = useState<ParcelaRow[]>(() => (inicial?.parcelas ?? []).map((p) => ({ vencimento: p.vencimento.slice(0, 10), valor: String(Number(p.valor)) })))
-  const [nParcelas, setNParcelas] = useState(String(inicial?.parcelas.length || 1))
-  const [primeiroVenc, setPrimeiroVenc] = useState(inicial?.parcelas[0]?.vencimento.slice(0, 10) ?? hojeMais(30))
+  // Pagamento já vem pré-fixado: à vista, PIX. À vista não tem número de parcelas.
+  const [formaPagamento, setFormaPagamento] = useState(inicial ? inicial.formaPagamento ?? '' : 'PIX')
+  const [condicao, setCondicao] = useState<'avista' | 'parcelado'>(inicial?.condicaoPagamento ?? ((inicial?.parcelas.length ?? 0) > 1 ? 'parcelado' : 'avista'))
+  const [parcelas, setParcelas] = useState<ParcelaRow[]>(() => (inicial?.parcelas ?? []).map((p) => ({ vencimento: p.vencimento?.slice(0, 10) ?? '', valor: String(Number(p.valor)) })))
+  const [nParcelas, setNParcelas] = useState(String(Math.max(2, inicial?.parcelas.length ?? 2)))
+  // Data do pagamento (à vista) ou 1º vencimento (parcelado): pode ficar em branco no orçamento; na venda é obrigatória
+  const [primeiroVenc, setPrimeiroVenc] = useState(inicial?.parcelas[0]?.vencimento?.slice(0, 10) ?? (modoVenda ? hojeMais(0) : ''))
   const [intervalo, setIntervalo] = useState('30')
   const [loading, setLoading] = useState(false)
   const [erro, setErro] = useState('')
@@ -131,7 +134,7 @@ export function OrcamentoForm({
 
   const totais = calcularTotais(itens, descontoTipo, desconto, frete)
   const somaParc = somaParcelas(parcelas)
-  const parcelasDifere = parcelas.length > 0 && Math.abs(somaParc - totais.total) > 0.011
+  const parcelasDifere = condicao === 'parcelado' && parcelas.length > 0 && Math.abs(somaParc - totais.total) > 0.011
 
   function addItem(categoria: 'servico' | 'peca') { setItens((p) => [...p, { key: seq++, descricao: '', quantidade: '1', unidade: 'un', precoUnitario: '', categoria }]) }
   /** Escolhe do cadastro dentro da própria linha: troca os dados do item sem mudar a ordem. */
@@ -149,8 +152,8 @@ export function OrcamentoForm({
   function updateItem(key: number, field: keyof ItemRow, val: string) { setItens((p) => p.map((r) => (r.key === key ? { ...r, [field]: val } : r))) }
 
   function gerar() {
-    const n = parseInt(nParcelas) || 1
-    setParcelas(gerarParcelas(totais.total, n, primeiroVenc || hojeMais(30), parseInt(intervalo) || 30).map((p) => ({ vencimento: p.vencimento, valor: String(p.valor) })))
+    const n = parseInt(nParcelas) || 2
+    setParcelas(gerarParcelas(totais.total, Math.max(2, n), primeiroVenc || null, parseInt(intervalo) || 30).map((p) => ({ vencimento: p.vencimento, valor: String(p.valor) })))
   }
   function updateParcela(i: number, campo: keyof ParcelaRow, v: string) { setParcelas((p) => p.map((r, idx) => (idx === i ? { ...r, [campo]: v } : r))) }
 
@@ -163,6 +166,13 @@ export function OrcamentoForm({
       setErro('Preencha descrição, quantidade e preço de todos os itens'); return
     }
     if (parcelasDifere) { setErro(`A soma das parcelas (${brl(somaParc)}) precisa ser igual ao total (${brl(totais.total)}). Use "Gerar parcelas" para refazer.`); return }
+    // À vista = uma parcela só (sem número de parcelas); parcelado = as parcelas geradas/editadas
+    const linhasParc: { vencimento: string; valor: number }[] = condicao === 'avista'
+      ? [{ vencimento: primeiroVenc, valor: totais.total }]
+      : (parcelas.length ? parcelas : gerarParcelas(totais.total, Math.max(2, parseInt(nParcelas) || 2), primeiroVenc || null, parseInt(intervalo) || 30).map((p) => ({ vencimento: p.vencimento, valor: String(p.valor) })))
+          .map((p) => ({ vencimento: p.vencimento, valor: parseFloat(p.valor) || 0 }))
+    if (modoVenda && linhasParc.some((p) => !p.vencimento)) { setErro(condicao === 'avista' ? 'Informe a data do pagamento.' : 'Informe o vencimento de todas as parcelas.'); return }
+    if (condicao === 'parcelado' && Math.abs(linhasParc.reduce((t, p) => t + p.valor, 0) - totais.total) > 0.011) { setErro(`A soma das parcelas precisa ser igual ao total (${brl(totais.total)}). Use "Refazer parcelas".`); return }
     setLoading(true)
     try {
       const body = {
@@ -180,11 +190,13 @@ export function OrcamentoForm({
         observacoesInternas: observacoesInternas || (editando ? '' : undefined),
         descontoTipo, desconto: parseFloat(desconto) || 0, frete: parseFloat(frete) || 0,
         formaPagamento: formaPagamento || (editando ? '' : undefined),
-        parcelas: parcelas.length || editando ? parcelas.map((p) => ({ vencimento: p.vencimento, valor: parseFloat(p.valor) || 0 })) : undefined,
+        condicaoPagamento: condicao,
+        parcelas: totais.total > 0 ? linhasParc.map((p) => ({ vencimento: p.vencimento || null, valor: p.valor })) : (editando ? [] : undefined),
         itens: itens.map((it) => ({
           descricao: it.descricao.trim(), unidade: it.unidade || 'un', quantidade: doisDec(parseFloat(it.quantidade)) || 1,
           precoUnitario: parseFloat(it.precoUnitario), categoria: it.categoria,
           produtoId: it.produtoId, servicoId: it.servicoId,
+          observacao: it.observacao?.trim() || (editando ? '' : undefined),
         })),
       }
       // na edição o cliente só vai quando foi trocado (a API barra se já houver O.S., conta ou nota)
@@ -300,6 +312,8 @@ export function OrcamentoForm({
                           <button type="button" aria-label={`Remover ${singular.toLowerCase()} ${i + 1}`} onClick={() => removeItem(item.key)} className="p-1 text-gray-500 hover:text-red-500 transition-colors"><Trash2 size={13} /></button>
                         </div>
                       </div>
+                      <input aria-label={`Observação: ${singular.toLowerCase()} ${i + 1}`} value={item.observacao ?? ''} maxLength={500} placeholder="Observação deste item (opcional)"
+                        onChange={(e) => updateItem(item.key, 'observacao', e.target.value)} className={`${inputCls} !py-1.5 !text-xs`} />
                       {faltaEstoque && (
                         <p className="flex items-center gap-1 text-[11px] text-amber-700 pl-1"><AlertTriangle size={11} aria-hidden /> Estoque de {prod!.nome}: {prod!.saldo} {prod!.unidade}. Ao aprovar, a baixa não será feita enquanto faltar saldo.</p>
                       )}
@@ -346,32 +360,46 @@ export function OrcamentoForm({
           <p className="text-xs text-gray-500 mt-0.5">Informativo: aparece no PDF e no link do cliente.</p>
         </div>
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3 items-end">
-          <div className="col-span-2">
+          <div>
+            <label className="block text-xs font-medium text-gray-500 mb-1">Condição</label>
+            <select aria-label="Condição de pagamento" value={condicao} onChange={(e) => { setCondicao(e.target.value as 'avista' | 'parcelado'); setParcelas([]) }} className={inputCls}>
+              <option value="avista">À vista</option>
+              <option value="parcelado">Parcelado</option>
+            </select>
+          </div>
+          <div className="col-span-2 md:col-span-1">
             <label className="block text-xs font-medium text-gray-500 mb-1">Forma de pagamento</label>
-            <input list="formas-pagamento" value={formaPagamento} onChange={(e) => setFormaPagamento(e.target.value)} placeholder="PIX, boleto, cartão…" maxLength={60} className={inputCls} />
-            <datalist id="formas-pagamento">{FORMAS_PAGAMENTO.map((f) => <option key={f} value={f} />)}</datalist>
+            <select aria-label="Forma de pagamento" value={formaPagamento} onChange={(e) => setFormaPagamento(e.target.value)} className={inputCls}>
+              <option value="">Não informar</option>
+              {[...FORMAS_PAGAMENTO, ...(formaPagamento && !FORMAS_PAGAMENTO.includes(formaPagamento) ? [formaPagamento] : [])].map((f) => <option key={f} value={f}>{f}</option>)}
+            </select>
           </div>
+          {condicao === 'parcelado' && (
+            <div>
+              <label className="block text-xs font-medium text-gray-500 mb-1">Parcelas</label>
+              <input type="number" min="2" max="60" aria-label="Número de parcelas" value={nParcelas} onChange={(e) => setNParcelas(e.target.value)} className={inputCls} />
+            </div>
+          )}
           <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">Parcelas</label>
-            <input type="number" min="1" max="60" aria-label="Número de parcelas" value={nParcelas} onChange={(e) => setNParcelas(e.target.value)} className={inputCls} />
+            <label className="block text-xs font-medium text-gray-500 mb-1">{condicao === 'avista' ? 'Data do pagamento' : '1º vencimento'}{!modoVenda && <span className="font-normal"> (opcional)</span>}</label>
+            <input type="date" aria-label={condicao === 'avista' ? 'Data do pagamento' : 'Primeiro vencimento'} value={primeiroVenc} required={modoVenda} onChange={(e) => setPrimeiroVenc(e.target.value)} className={inputCls} />
           </div>
-          <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">1º vencimento</label>
-            <input type="date" aria-label="Primeiro vencimento" value={primeiroVenc} onChange={(e) => setPrimeiroVenc(e.target.value)} className={inputCls} />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">A cada (dias)</label>
-            <input type="number" min="1" max="365" aria-label="Intervalo em dias" value={intervalo} onChange={(e) => setIntervalo(e.target.value)} className={inputCls} />
-          </div>
+          {condicao === 'parcelado' && (
+            <div>
+              <label className="block text-xs font-medium text-gray-500 mb-1">A cada (dias)</label>
+              <input type="number" min="1" max="365" aria-label="Intervalo em dias" value={intervalo} onChange={(e) => setIntervalo(e.target.value)} className={inputCls} />
+            </div>
+          )}
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        {!modoVenda && <p className="text-[11px] text-gray-400 -mt-2">Se ainda não souber a data, deixe em branco: ela passa a ser obrigatória quando o orçamento for aprovado (vira venda).</p>}
+        {condicao === 'parcelado' && <div className="flex flex-wrap items-center gap-3">
           <button type="button" onClick={gerar} disabled={totais.total <= 0}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-border rounded-lg hover:bg-surface disabled:opacity-50">
             <CalendarClock size={13} aria-hidden /> {parcelas.length ? 'Refazer parcelas' : 'Gerar parcelas'}
           </button>
           {parcelas.length > 0 && <button type="button" onClick={() => setParcelas([])} className="text-xs text-gray-500 hover:text-red-600">Remover parcelas</button>}
-        </div>
-        {parcelas.length > 0 && (
+        </div>}
+        {condicao === 'parcelado' && parcelas.length > 0 && (
           <div className="space-y-1.5">
             {parcelas.map((p, i) => (
               <div key={i} className="grid grid-cols-12 gap-2 items-center">

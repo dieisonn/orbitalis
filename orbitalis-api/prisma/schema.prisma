@@ -672,6 +672,8 @@ model Orcamento {
   frete               Decimal @default(0) @db.Decimal(12, 2)
   // Informativo (aparece no PDF e no link): "PIX", "Boleto", "Cartão"...
   formaPagamento      String? @map("forma_pagamento") @db.VarChar(60)
+  // 'avista' | 'parcelado' (null em orçamentos antigos)
+  condicaoPagamento   String? @map("condicao_pagamento") @db.VarChar(10)
   // Só a equipe vê (não vai para o PDF nem para o link do cliente)
   observacoesInternas String? @map("observacoes_internas") @db.Text
 
@@ -701,6 +703,8 @@ model OrcamentoItem {
   quantidade    Decimal   @default(1) @db.Decimal(10, 3)
   unidade       String    @default("un") @db.VarChar(20)
   precoUnitario Decimal   @map("preco_unitario") @db.Decimal(10, 2)
+  // Observação própria deste item (aparece no PDF e no link do cliente); quem monta o orçamento preenche se precisar
+  observacao    String?   @db.VarChar(500)
   // 'servico' (mão de obra) ou 'peca' — alimenta valorMaoObra/valorPecas da O.S. gerada
   categoria     String    @default("servico") @db.VarChar(10)
   // Origem no cadastro (referências sem relation, como visitaOrigemId): produto do estoque ou serviço do catálogo
@@ -722,7 +726,8 @@ model OrcamentoItem {
 model OrcamentoParcela {
   id          String    @id @default(uuid()) @db.Uuid
   numero      Int
-  vencimento  DateTime  @db.Date
+  // null = data de pagamento ainda não definida (só vale em orçamento; aprovar/virar venda exige a data)
+  vencimento  DateTime? @db.Date
   valor       Decimal   @db.Decimal(12, 2)
   orcamentoId String    @map("orcamento_id") @db.Uuid
   orcamento   Orcamento @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)

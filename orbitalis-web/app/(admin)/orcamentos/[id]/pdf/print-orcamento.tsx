@@ -1,7 +1,7 @@
 'use client'
 import { Printer } from 'lucide-react'
 
-type OrcItem = { id: string; descricao: string; quantidade: number; unidade: string; precoUnitario: number }
+type OrcItem = { id: string; observacao?: string | null; descricao: string; quantidade: number; unidade: string; precoUnitario: number }
 type Orc = {
   id: string; numero: number; status: string; titulo: string; validadeDias: number; observacoes: string | null
   criadoEm: string; aprovadoEm: string | null
@@ -10,7 +10,7 @@ type Orc = {
   itens: OrcItem[]
   totais: { subtotal: number; descontoValor: number; frete: number; total: number }
   descontoTipo?: string; desconto?: number | string; formaPagamento?: string | null
-  parcelas?: { id: string; numero: number; vencimento: string; valor: number | string }[]
+  parcelas?: { id: string; numero: number; vencimento: string | null; valor: number | string }[]
 }
 type Config = { nomeEmpresa: string; nomeFantasia: string | null; logoUrl: string | null; corPrimaria: string | null; cnpj: string | null; telefone: string | null; endereco: string | null } | null
 
@@ -109,7 +109,7 @@ export function PrintOrcamento({ orc, config }: { orc: Orc; config?: Config }) {
               {orc.itens.map((item, i) => (
                 <tr key={item.id} style={{ borderBottom: '1px solid #eee' }}>
                   <td style={{ padding: '7px 8px', color: '#999', fontSize: '8pt' }}>{i + 1}</td>
-                  <td style={{ padding: '7px 8px' }}>{item.descricao}</td>
+                  <td style={{ padding: '7px 8px' }}>{item.descricao}{item.observacao && <div style={{ fontSize: '8.5pt', fontStyle: 'italic', color: '#666' }}>Obs.: {item.observacao}</div>}</td>
                   <td style={{ padding: '7px 8px', textAlign: 'right' }}>{item.quantidade} {item.unidade}</td>
                   <td style={{ padding: '7px 8px', textAlign: 'right' }}>{fmtBRL(item.precoUnitario)}</td>
                   <td style={{ padding: '7px 8px', textAlign: 'right', fontWeight: 600 }}>{fmtBRL(Number(item.quantidade) * Number(item.precoUnitario))}</td>
@@ -148,7 +148,7 @@ export function PrintOrcamento({ orc, config }: { orc: Orc; config?: Config }) {
             <p style={{ fontSize: '7pt', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.8px', color: '#777', margin: '0 0 6px 0' }}>Pagamento</p>
             {orc.formaPagamento && <p style={{ margin: '0 0 4px 0' }}>{orc.formaPagamento}</p>}
             {orc.parcelas?.map((pc) => (
-              <p key={pc.id} style={{ margin: 0, fontSize: '9pt' }}>{pc.numero}ª parcela — vencimento {new Date(pc.vencimento).toLocaleDateString('pt-BR', { timeZone: 'UTC' })} — {fmtBRL(Number(pc.valor))}</p>
+              <p key={pc.id} style={{ margin: 0, fontSize: '9pt' }}>{(orc.parcelas?.length ?? 0) > 1 ? `${pc.numero}ª parcela — ` : ''}{pc.vencimento ? `vencimento ${new Date(pc.vencimento).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}` : 'vencimento a definir'} — {fmtBRL(Number(pc.valor))}</p>
             ))}
           </div>
         )}

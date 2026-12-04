@@ -114,6 +114,8 @@ export class VendasService {
    * financeiro seguem exatamente o mesmo caminho de um orçamento aprovado, então nada do fluxo atual muda.
    */
   async criarDireta(dto: CreateOrcamentoDto, usuarioId: string) {
+    // Na venda a data de pagamento é obrigatória (no orçamento pode ficar em aberto); confere antes de criar qualquer coisa
+    if (dto.parcelas?.some((p) => !p.vencimento)) throw new BadRequestException('Informe a data de pagamento da venda.');
     const orc = await this.orcamentos.criar({ ...dto, geraOs: dto.geraOs ?? false }, usuarioId);
     const ap = await this.orcamentos.alterarStatus(orc.id, 'aprovado', usuarioId);
     const venda = await this.prisma.venda.findFirst({ where: { orcamentoId: orc.id }, select: { id: true } });

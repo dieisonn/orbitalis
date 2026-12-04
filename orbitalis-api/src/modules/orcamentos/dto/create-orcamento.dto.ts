@@ -24,11 +24,16 @@ export class CreateOrcamentoItemDto {
 
   @IsOptional() @IsUUID()
   servicoId?: string | null;
+
+  // Observação deste item
+  @IsOptional() @IsString() @MaxLength(500)
+  observacao?: string | null;
 }
 
 export class OrcamentoParcelaDto {
-  @IsDateString()
-  vencimento: string;
+  // Opcional no orçamento (a data pode não ser conhecida ainda); aprovar/virar venda exige
+  @IsOptional() @IsDateString()
+  vencimento?: string | null;
 
   @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(9_999_999_999)
   valor: number;
@@ -84,6 +89,9 @@ export class CreateOrcamentoDto {
 
   @IsOptional() @IsString() @MaxLength(60)
   formaPagamento?: string;
+
+  @IsOptional() @IsIn(['avista', 'parcelado'])
+  condicaoPagamento?: 'avista' | 'parcelado';
 
   // Anotações da equipe: não vão para o PDF nem para o link do cliente
   @IsOptional() @IsString() @MaxLength(5000)

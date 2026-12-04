@@ -26,7 +26,7 @@ const INCLUDE_PUBLICO = {
   criadoPor: { select: { id: true, nome: true, email: true } },
   itens: {
     orderBy: ORDEM_ITENS,
-    select: { id: true, descricao: true, quantidade: true, unidade: true, precoUnitario: true, categoria: true, produtoId: true, servicoId: true },
+    select: { id: true, descricao: true, quantidade: true, unidade: true, precoUnitario: true, observacao: true, categoria: true, produtoId: true, servicoId: true },
   },
   parcelas: { orderBy: { numero: 'asc' as const }, select: { id: true, numero: true, vencimento: true, valor: true } },
 } as const;
@@ -253,6 +253,7 @@ export class OrcamentosService {
       categoria: item.categoria ?? (item.produtoId ? 'peca' : 'servico'),
       produtoId: item.produtoId ?? null,
       servicoId: item.servicoId ?? null,
+      observacao: item.observacao?.trim() || null,
       ordem: i,
     }));
   }
@@ -265,10 +266,11 @@ export class OrcamentosService {
       throw new BadRequestException(`A soma das parcelas (R$ ${soma.toFixed(2)}) precisa ser igual ao total do orçamento (R$ ${total.toFixed(2)})`);
   }
 
-  private parcelasData(parcelas: { vencimento: string; valor: number }[]) {
+  private parcelasData(parcelas: { vencimento?: string | null; valor: number }[]) {
+    // sem data (ainda não definida) vai para o fim, na ordem em que vieram
     return [...parcelas]
-      .sort((a, b) => a.vencimento.localeCompare(b.vencimento))
-      .map((p, i) => ({ numero: i + 1, vencimento: new Date(`${p.vencimento.slice(0, 10)}T12:00:00Z`), valor: p.valor }));
+      .sort((a, b) => (a.vencimento && b.vencimento ? a.vencimento.localeCompare(b.vencimento) : a.vencimento ? -1 : b.vencimento ? 1 : 0))
+      .map((p, i) => ({ numero: i + 1, vencimento: p.vencimento ? new Date(`${p.vencimento.slice(0, 10)}T12:00:00Z`) : null, valor: p.valor }));
   }
 
   async criar(dto: CreateOrcamentoDto, criadoPorId: string) {
@@ -298,6 +300,7 @@ export class OrcamentosService {
         desconto: dto.desconto ?? 0,
         frete: dto.frete ?? 0,
         formaPagamento: dto.formaPagamento || null,
+        condicaoPagamento: dto.condicaoPagamento ?? null,
         itens: { create: this.itensData(dto.itens) },
         ...(dto.parcelas?.length ? { parcelas: { create: this.parcelasData(dto.parcelas) } } : {}),
       },
@@ -329,10 +332,11 @@ export class OrcamentosService {
         desconto: o.desconto,
         frete: o.frete,
         formaPagamento: o.formaPagamento,
+        condicaoPagamento: o.condicaoPagamento,
         itens: {
           create: o.itens.map((i, n) => ({
             descricao: i.descricao, unidade: i.unidade, quantidade: i.quantidade, precoUnitario: i.precoUnitario,
-            categoria: i.categoria, produtoId: i.produtoId, servicoId: i.servicoId, ordem: n,
+            categoria: i.categoria, produtoId: i.produtoId, servicoId: i.servicoId, observacao: i.observacao, ordem: n,
           })),
         },
       },
@@ -421,6 +425,7 @@ export class OrcamentosService {
         ...(dto.desconto !== undefined ? { desconto: dto.desconto } : {}),
         ...(dto.frete !== undefined ? { frete: dto.frete } : {}),
         ...(dto.formaPagamento !== undefined ? { formaPagamento: dto.formaPagamento || null } : {}),
+        ...(dto.condicaoPagamento !== undefined ? { condicaoPagamento: dto.condicaoPagamento } : {}),
         ...(dto.itens ? { itens: { deleteMany: {}, create: this.itensData(dto.itens) } } : {}),
         ...(dto.parcelas
           ? { parcelas: { deleteMany: {}, create: this.parcelasData(dto.parcelas) } }
@@ -442,6 +447,11 @@ export class OrcamentosService {
     const orc = await this.prisma.orcamento.findUnique({ where: { id } });
     if (!orc) throw new NotFoundException('Orçamento não encontrado');
     if (orc.status === status) throw new BadRequestException('O orçamento já está com este status');
+    if (status === 'aprovado') {
+      // Aprovar vira venda: aí a data de pagamento passa a ser obrigatória (no orçamento ela pode ficar em aberto)
+      const semData = await this.prisma.orcamentoParcela.count({ where: { orcamentoId: id, vencimento: null } });
+      if (semData > 0) throw new BadRequestException('Informe a data de pagamento antes de aprovar: edite o orçamento e preencha o vencimento.');
+    }
     await this.prisma.orcamento.update({
       where: { id },
       data: {

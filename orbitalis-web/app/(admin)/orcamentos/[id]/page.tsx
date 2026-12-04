@@ -239,7 +239,7 @@ export default async function OrcamentoPage({ params, searchParams }: Props) {
           {orc.parcelas.length > 0 && (
             <ul className="divide-y divide-border">
               {orc.parcelas.map((pc) => (
-                <li key={pc.id} className="flex justify-between py-1.5"><span className="text-gray-600">{pc.numero}ª · vence {fmtData(pc.vencimento)}</span><span className="font-medium text-gray-900">{fmtBRL(Number(pc.valor))}</span></li>
+                <li key={pc.id} className="flex justify-between py-1.5"><span className="text-gray-600">{pc.numero}ª · {pc.vencimento ? `vence ${fmtData(pc.vencimento)}` : 'data a definir'}</span><span className="font-medium text-gray-900">{fmtBRL(Number(pc.valor))}</span></li>
               ))}
             </ul>
           )}

@@ -13,9 +13,9 @@ export interface OrcamentoPdfDados {
   descontoTipo?: string; desconto?: Num; frete?: Num;
   cliente: { razaoSocial: string; nomeFantasia?: string | null; documento?: string | null; endereco?: string | null; telefone?: string | null; celular?: string | null; email?: string | null; cidade?: string | null; uf?: string | null };
   criadoPor?: { nome?: string | null; email?: string | null } | null;
-  itens: { descricao: string; quantidade: Num; unidade: string; precoUnitario: Num; categoria?: string | null; codigo?: string | null; detalhe?: string | null; ncm?: string | null }[];
+  itens: { descricao: string; quantidade: Num; unidade: string; precoUnitario: Num; categoria?: string | null; codigo?: string | null; detalhe?: string | null; ncm?: string | null; observacao?: string | null }[];
   anexos?: { nome: string; imagem: Buffer | null }[];
-  parcelas?: { numero: number; vencimento: Date; valor: Num }[];
+  parcelas?: { numero: number; vencimento: Date | null; valor: Num }[];
 }
 
 const num2 = (v: Num) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -170,7 +170,8 @@ export function gerarOrcamentoPdf(o: OrcamentoPdfDados, emp: EmpresaPdf, logo: B
       itens.forEach((it, i) => {
         const wNome = col('nome')!.w - 8;
         const detalhe = mostraDetalhe(it) ? it.detalhe!.trim().slice(0, 600) : '';
-        const hNome = medir(it.descricao, wNome) + (detalhe ? medir(detalhe, wNome, 'Helvetica', FS - 1) + 2 : 0);
+        const obs = it.observacao?.trim() ? `Obs.: ${it.observacao.trim().slice(0, 500)}` : '';
+        const hNome = medir(it.descricao, wNome) + (detalhe ? medir(detalhe, wNome, 'Helvetica', FS - 1) + 2 : 0) + (obs ? medir(obs, wNome, 'Helvetica-Oblique', FS - 1) + 2 : 0);
         const h = Math.max(20, hNome + 10, col('codigo') ? medir(it.codigo ?? '', col('codigo')!.w - 8) + 10 : 0);
         if (garantir(h + 2)) cabecalho();
         const y = pdf.y;
@@ -182,6 +183,7 @@ export function gerarOrcamentoPdf(o: OrcamentoPdfDados, emp: EmpresaPdf, logo: B
         const cn = col('nome')!;
         pdf.font('Helvetica').fontSize(FS).fillColor(COR).text(it.descricao, cn.x + 4, y + 6, { width: wNome });
         if (detalhe) pdf.font('Helvetica').fontSize(FS - 1).fillColor(CINZA).text(detalhe, cn.x + 4, pdf.y + 2, { width: wNome });
+        if (obs) pdf.font('Helvetica-Oblique').fontSize(FS - 1).fillColor(CINZA).text(obs, cn.x + 4, pdf.y + 2, { width: wNome });
         pdf.y = y + h;
         somaQtd += Number(it.quantidade); somaTotal += linhaTotal(it);
       });
@@ -229,7 +231,7 @@ export function gerarOrcamentoPdf(o: OrcamentoPdfDados, emp: EmpresaPdf, logo: B
       ['VENCIMENTO', 'VALOR', 'FORMA DE PAGAMENTO', 'OBSERVAÇÃO'].forEach((h, i) => pdf.text(h, cols[i], y0 + 5.5, { lineBreak: false }));
       pdf.y = y0 + 18;
       const linhas = o.parcelas?.length
-        ? o.parcelas.map((p) => [diaUtc(p.vencimento), num2(p.valor), o.formaPagamento ?? '', o.parcelas!.length > 1 ? `Parcela ${p.numero}/${o.parcelas!.length}` : ''])
+        ? o.parcelas.map((p) => [p.vencimento ? diaUtc(p.vencimento) : 'A definir', num2(p.valor), o.formaPagamento ?? '', o.parcelas!.length > 1 ? `Parcela ${p.numero}/${o.parcelas!.length}` : ''])
         : [['', num2(t.total), o.formaPagamento ?? '', '']];
       for (const l of linhas) {
         const y = pdf.y;

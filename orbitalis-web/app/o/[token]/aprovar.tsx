@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { CheckCircle, XCircle, Loader2, Download, Phone, Mail, Globe, MapPin, CalendarClock, ShieldCheck } from 'lucide-react'
 
-type OrcItem = { id: string; descricao: string; quantidade: number; unidade: string; precoUnitario: number }
+type OrcItem = { id: string; observacao?: string | null; descricao: string; quantidade: number; unidade: string; precoUnitario: number }
 type Empresa = {
   nome: string; fantasia?: string | null; cnpj?: string | null; telefone?: string | null; email?: string | null
   site?: string | null; endereco?: string | null; cidade?: string | null; uf?: string | null
@@ -14,7 +14,7 @@ type Orc = {
   itens: OrcItem[]
   totais: { subtotal: number; descontoValor: number; frete: number; total: number }
   descontoTipo?: string; desconto?: number | string; formaPagamento?: string | null
-  parcelas?: { id?: string; numero: number; vencimento: string; valor: number | string }[]
+  parcelas?: { id?: string; numero: number; vencimento: string | null; valor: number | string }[]
   empresa?: Empresa | null
 }
 
@@ -164,6 +164,7 @@ export function AprovarOrcamento({ orc, token }: { orc: Orc; token: string }) {
                   <tr key={item.id}>
                     <td className="px-5 py-3 text-gray-800">
                       {item.descricao}
+                      {item.observacao && <span className="block text-xs italic text-gray-500">Obs.: {item.observacao}</span>}
                       <span className="sm:hidden block text-xs text-gray-400">{Number(item.quantidade)} {item.unidade} × {fmtBRL(item.precoUnitario)}</span>
                     </td>
                     <td className="px-3 py-3 text-right text-gray-500 hidden sm:table-cell whitespace-nowrap">{Number(item.quantidade)} {item.unidade}</td>
@@ -201,7 +202,7 @@ export function AprovarOrcamento({ orc, token }: { orc: Orc; token: string }) {
             <ul className="text-sm text-gray-700 divide-y divide-gray-100">
               {orc.parcelas?.map((pc) => (
                 <li key={pc.numero} className="flex justify-between py-1.5">
-                  <span>{pc.numero}ª parcela · {new Date(pc.vencimento).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}</span>
+                  <span>{(orc.parcelas?.length ?? 0) > 1 ? `${pc.numero}ª parcela · ` : ''}{pc.vencimento ? new Date(pc.vencimento).toLocaleDateString('pt-BR', { timeZone: 'UTC' }) : 'data a definir'}</span>
                   <span className="font-medium">{fmtBRL(pc.valor)}</span>
                 </li>
               ))}

@@ -503,8 +503,9 @@ export class FinanceiroService {
     const total = calcularTotais(orc.itens, orc.descontoTipo, orc.desconto, orc.frete).total;
     if (total <= 0) throw new BadRequestException('Orçamento sem valor: não há o que cobrar');
 
+    if (orc.parcelas.some((p) => !p.vencimento)) throw new BadRequestException('Informe a data de pagamento no orçamento antes de gerar as contas a receber');
     const base = orc.parcelas.length
-      ? orc.parcelas.map((p) => ({ vencimento: iso(p.vencimento), valor: Number(p.valor) }))
+      ? orc.parcelas.map((p) => ({ vencimento: iso(p.vencimento as Date), valor: Number(p.valor) }))
       : [{ vencimento: (dto.vencimento ?? hojeBR()).slice(0, 10), valor: total }];
     if (Math.abs(base.reduce((s, p) => s + p.valor, 0) - total) > 0.011) throw new BadRequestException('A soma das parcelas não confere com o total do orçamento: ajuste o orçamento');
     const categoriaId = dto.categoriaId ?? (await this.prisma.categoriaFinanceira.findFirst({ where: { tipo: 'receita', nome: 'Serviços' }, select: { id: true } }))?.id ?? null;

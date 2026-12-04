@@ -13,7 +13,7 @@ export const STATUS_COLOR: Record<string, string> = {
 export const FORMAS_PAGAMENTO = ['PIX', 'Boleto', 'Cartão de crédito', 'Cartão de débito', 'Dinheiro', 'Transferência']
 
 export type Totais = { subtotal: number; descontoValor: number; frete: number; total: number }
-export type ParcelaOrc = { id?: string; numero?: number; vencimento: string; valor: number | string }
+export type ParcelaOrc = { id?: string; numero?: number; vencimento: string | null; valor: number | string }
 
 const centavos = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100
 
@@ -31,13 +31,14 @@ export function calcularTotais(
 }
 
 /** N parcelas iguais (centavos que sobram vão na última), a cada `intervaloDias` a partir do 1º vencimento (aaaa-mm-dd). */
-export function gerarParcelas(total: number, quantidade: number, primeiroVencimento: string, intervaloDias = 30) {
+export function gerarParcelas(total: number, quantidade: number, primeiroVencimento: string | null, intervaloDias = 30) {
   const n = Math.max(1, Math.min(60, Math.floor(quantidade) || 1))
   const base = Math.floor((total / n) * 100) / 100
-  const inicio = new Date(`${primeiroVencimento}T12:00:00Z`)
+  // sem 1º vencimento (ainda não definido): parcelas sem data, para preencher depois
+  const inicio = primeiroVencimento ? new Date(`${primeiroVencimento}T12:00:00Z`) : null
   return Array.from({ length: n }, (_, i) => {
-    const venc = new Date(inicio.getTime() + i * intervaloDias * 86_400_000)
-    return { vencimento: venc.toISOString().slice(0, 10), valor: i === n - 1 ? centavos(total - base * (n - 1)) : base }
+    const venc = inicio ? new Date(inicio.getTime() + i * intervaloDias * 86_400_000).toISOString().slice(0, 10) : ''
+    return { vencimento: venc, valor: i === n - 1 ? centavos(total - base * (n - 1)) : base }
   })
 }
 
@@ -48,12 +49,12 @@ export type OrcamentoCompleto = {
   id: string; numero: number; status: StatusOrcamento; titulo: string; validadeDias: number
   introducao?: string | null; observacoes: string | null; observacoesInternas: string | null; tokenPublico: string
   criadoEm: string; aprovadoEm: string | null; rejeitadoEm: string | null
-  descontoTipo: 'valor' | 'percentual'; desconto: number | string; frete: number | string; formaPagamento: string | null
+  descontoTipo: 'valor' | 'percentual'; desconto: number | string; frete: number | string; formaPagamento: string | null; condicaoPagamento?: 'avista' | 'parcelado' | null
   clienteId: string
   cliente: { id: string; razaoSocial: string; nomeFantasia: string | null; documento: string; endereco: string }
   criadoPor: { nome: string | null; email: string } | null
-  itens: { id: string; descricao: string; quantidade: number | string; unidade: string; precoUnitario: number | string; categoria: 'servico' | 'peca'; produtoId: string | null; servicoId: string | null }[]
-  parcelas: { id: string; numero: number; vencimento: string; valor: number | string }[]
+  itens: { id: string; descricao: string; quantidade: number | string; unidade: string; precoUnitario: number | string; categoria: 'servico' | 'peca'; produtoId: string | null; servicoId: string | null; observacao?: string | null }[]
+  parcelas: { id: string; numero: number; vencimento: string | null; valor: number | string }[]
   anexos: { id: string; nome: string; tipo: string; tamanho: number; criadoEm: string }[]
   totais: Totais
   tipoOs: 'preventiva' | 'corretiva' | 'nao_se_aplica'
