@@ -47,7 +47,7 @@ function Etiqueta({ p, f, o }: { p: Produto; f: Formato; o: Opcoes }) {
   const valor = valorBarras(p)
   const pequena = f.h <= 30
   return (
-    <div style={{ width: `${f.w}mm`, height: `${f.h}mm`, padding: '1.2mm 2mm', boxSizing: 'border-box', overflow: 'hidden', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', color: '#000', fontFamily: 'Arial, sans-serif' }}>
+    <div style={{ width: `${f.w}mm`, height: `${f.h}mm`, padding: '1.2mm 2mm', boxSizing: 'border-box', border: f.folha ? '1px solid #000' : undefined, overflow: 'hidden', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', color: '#000', fontFamily: 'Arial, sans-serif' }}>
       {o.nome && <div style={{ fontSize: pequena ? '7pt' : '9pt', fontWeight: 700, lineHeight: 1.1, maxHeight: pequena ? '2.3em' : '3.4em', overflow: 'hidden' }}>{p.nome}</div>}
       {o.barras && <div style={{ flex: 1, minHeight: 0, margin: '0.6mm 0' }}><Barras valor={valor} /></div>}
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '2mm' }}>
