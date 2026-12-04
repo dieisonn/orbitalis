@@ -4,6 +4,9 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { api } from './api'
 
+/** Duração da sessão (cookies): 30 dias. Precisa acompanhar o JWT da API (SESSAO_DURACAO). */
+const SESSAO_SEGUNDOS = 60 * 60 * 24 * 30
+
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000/api/v1'
 
 export async function gerarConvite(
@@ -46,7 +49,7 @@ export async function aceitarConvite(
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
-    maxAge: 60 * 60 * 8,
+    maxAge: SESSAO_SEGUNDOS,
     path: '/',
   })
 
@@ -54,14 +57,14 @@ export async function aceitarConvite(
     httpOnly: false,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
-    maxAge: 60 * 60 * 8,
+    maxAge: SESSAO_SEGUNDOS,
     path: '/',
   })
   store.set('orbitalis_perm', Array.isArray(permissoes) ? permissoes.join(',') || '-' : '*', {
     httpOnly: false,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
-    maxAge: 60 * 60 * 8,
+    maxAge: SESSAO_SEGUNDOS,
     path: '/',
   })
 

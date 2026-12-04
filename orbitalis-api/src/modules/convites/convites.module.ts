@@ -8,7 +8,7 @@ import { ConvitesService } from './convites.service';
   imports: [
     JwtModule.register({
       secret: getJwtSecret(),
-      signOptions: { expiresIn: (process.env.JWT_EXPIRES_IN ?? '8h') as any },
+      signOptions: { expiresIn: (process.env.SESSAO_DURACAO ?? '30d') as any },
     }),
   ],
   controllers: [ConvitesController],

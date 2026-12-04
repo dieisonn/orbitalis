@@ -707,6 +707,15 @@ function GradeHoras({ dias, porDia, marcas, onAbrir, onMenu, onNovo, onHorario }
   const horas = Array.from({ length: HORA_FIM - HORA_INI }, (_, i) => HORA_INI + i)
   const [lista, setLista] = useState<EventoAgenda[] | null>(null)
   const rolagem = useRef<HTMLDivElement>(null)
+  // Relógio: a barra vermelha de "agora" avança sozinha (re-renderiza a cada 30 s e ao voltar para a aba)
+  const [, setTique] = useState(0)
+  useEffect(() => {
+    const t = window.setInterval(() => setTique((n) => n + 1), 30_000)
+    const voltou = () => { if (document.visibilityState === 'visible') setTique((n) => n + 1) }
+    document.addEventListener('visibilitychange', voltou)
+    window.addEventListener('focus', voltou)
+    return () => { window.clearInterval(t); document.removeEventListener('visibilitychange', voltou); window.removeEventListener('focus', voltou) }
+  }, [])
   const hojeDia = hoje()
   const agora = relogio(new Date())
   useEffect(() => {

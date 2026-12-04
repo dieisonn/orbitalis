@@ -16,7 +16,7 @@ import { NotificacoesModule } from '../notificacoes/notificacoes.module';
     NotificacoesModule,
     JwtModule.register({
       secret: getJwtSecret(),
-      signOptions: { expiresIn: (process.env.JWT_EXPIRES_IN ?? '8h') as any },
+      signOptions: { expiresIn: (process.env.SESSAO_DURACAO ?? '30d') as any },
     }),
   ],
   controllers: [AuthController],

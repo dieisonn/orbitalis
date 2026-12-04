@@ -23,7 +23,7 @@
    No Railway → Variables, adicionar (modelo completo em `orbitalis-api/.env.example`):
    ```
    JWT_SECRET=<gere com: openssl rand -base64 32>   # OBRIGATÓRIA: a API não sobe sem ela
-   JWT_EXPIRES_IN=8h
+   SESSAO_DURACAO=30d   # opcional (padrão 30d)
    NODE_ENV=production
    FRONTEND_URL=https://www.orbitalis.com.br
    ```

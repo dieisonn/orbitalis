@@ -3,6 +3,9 @@
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 
+/** Duração da sessão (cookies): 30 dias. Precisa acompanhar o JWT da API (SESSAO_DURACAO). */
+const SESSAO_SEGUNDOS = 60 * 60 * 24 * 30
+
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000/api/v1'
 
 // Módulos liberados para o usuário do escritório: '*' = acesso total (a API é quem de fato barra)
@@ -12,7 +15,7 @@ function gravarAcesso(store: CookieStore, permissoes: string[] | null | undefine
     httpOnly: false,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
-    maxAge: 60 * 60 * 8,
+    maxAge: SESSAO_SEGUNDOS,
     path: '/',
   })
 }
@@ -27,7 +30,7 @@ async function abrirSessao({ access_token, role, permissoes, senhaProvisoria }: 
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
-    maxAge: 60 * 60 * 8, // 8h — mesmo TTL do JWT
+    maxAge: SESSAO_SEGUNDOS, // mesmo TTL do JWT (sem logout por tempo parado)
     path: '/',
   })
 
@@ -35,7 +38,7 @@ async function abrirSessao({ access_token, role, permissoes, senhaProvisoria }: 
     httpOnly: false, // lido no client para mostrar/ocultar elementos
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
-    maxAge: 60 * 60 * 8,
+    maxAge: SESSAO_SEGUNDOS,
     path: '/',
   })
   gravarAcesso(store, permissoes)
@@ -119,7 +122,7 @@ export async function registrar(
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
-    maxAge: 60 * 60 * 8,
+    maxAge: SESSAO_SEGUNDOS,
     path: '/',
   })
 
@@ -127,7 +130,7 @@ export async function registrar(
     httpOnly: false,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
-    maxAge: 60 * 60 * 8,
+    maxAge: SESSAO_SEGUNDOS,
     path: '/',
   })
   gravarAcesso(store, permissoes)
