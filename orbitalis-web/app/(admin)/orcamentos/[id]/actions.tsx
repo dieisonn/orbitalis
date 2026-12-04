@@ -5,15 +5,26 @@ import Link from 'next/link'
 import { Send, Trash2, Loader2, Copy, Check, ClipboardList, Pencil, Paperclip, Download, Upload } from 'lucide-react'
 import { STATUS_LABEL, STATUS_ORDEM } from '@/lib/orcamento'
 
-type Props = { orc: { id: string; status: string; tokenPublico: string } }
+type Props = { orc: { id: string; status: string; tokenPublico: string; clienteNome: string; clientePessoaFisica: boolean } }
+
+/** Texto pronto para colar no WhatsApp/e-mail: saudação + link de consulta e aprovação. */
+function mensagemCliente(o: Props['orc'], link: string) {
+  const nome = o.clientePessoaFisica ? `Sr(a). ${o.clienteNome.trim().split(/\s+/)[0]}` : o.clienteNome.trim()
+  return `Olá ${nome}, segue link para consultar valores e aprovar seu orçamento:\n${link}`
+}
 
 export function OrcamentoActions({ orc }: Props) {
   const router = useRouter()
   const [loading, setLoading] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
 
+  async function copiar() {
+    try { await navigator.clipboard.writeText(mensagemCliente(orc, `${window.location.origin}/o/${orc.tokenPublico}`)); setCopied(true); setTimeout(() => setCopied(false), 2500) } catch { /* sem permissão da área de transferência: o botão Copiar link continua disponível */ }
+  }
+
   async function enviar() {
     setLoading('enviar')
+    void copiar() // copia já no clique (antes de qualquer espera) para o navegador permitir
     await fetch(`/api/orcamentos/${orc.id}/enviar`, { method: 'POST' })
     router.refresh()
     setLoading(null)
@@ -32,21 +43,14 @@ export function OrcamentoActions({ orc }: Props) {
     router.push('/orcamentos')
   }
 
-  function copiarLink() {
-    const origin = window.location.origin
-    navigator.clipboard.writeText(`${origin}/o/${orc.tokenPublico}`)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }
-
   return (
     <div className="flex items-center gap-2">
       {orc.status !== 'rascunho' && (
         <button
-          onClick={copiarLink}
+          onClick={copiar}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-border text-gray-900 rounded-lg hover:bg-muted/50 transition-colors"
         >
-          {copied ? <><Check size={12} className="text-green-500" /> Copiado</> : <><Copy size={12} /> Copiar link</>}
+          {copied ? <><Check size={12} className="text-green-500" /> Mensagem e link copiados</> : <><Copy size={12} /> Copiar link</>}
         </button>
       )}
       {orc.status === 'rascunho' && (

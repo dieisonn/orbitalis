@@ -53,7 +53,7 @@ export default async function OrcamentoPage({ params, searchParams }: Props) {
           >
             <Printer size={13} /> Imprimir
           </Link>
-          <OrcamentoActions orc={{ id: orc.id, status: orc.status, tokenPublico: orc.tokenPublico }} />
+          <OrcamentoActions orc={{ id: orc.id, status: orc.status, tokenPublico: orc.tokenPublico, clienteNome: orc.cliente.nomeFantasia ?? orc.cliente.razaoSocial, clientePessoaFisica: (orc.cliente.documento ?? '').replace(/\D/g, '').length === 11 }} />
         </div>
       </div>
 
