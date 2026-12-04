@@ -320,6 +320,10 @@ export function OrcamentoForm({
                     </div>
                   )
                 })}
+                <div className="flex justify-end items-center gap-3 pt-2 border-t border-border text-sm">
+                  <span className="text-gray-500">Subtotal de {cat === 'servico' ? 'serviços' : 'materiais'}</span>
+                  <span className="font-semibold text-gray-900 w-28 text-right">{brl(soma)}</span>
+                </div>
               </div>
             )}
           </div>
@@ -345,7 +349,9 @@ export function OrcamentoForm({
             </div>
           </div>
           <dl className="text-sm space-y-1 md:text-right">
-            <div className="flex md:justify-end gap-6"><dt className="text-gray-500 w-28 text-left md:text-right">Subtotal</dt><dd className="w-28 text-right">{brl(totais.subtotal)}</dd></div>
+            <div className="flex md:justify-end gap-6"><dt className="text-gray-500 w-40 text-left md:text-right">Subtotal de serviços</dt><dd className="w-28 text-right">{brl(doisDec(itens.filter((it) => it.categoria === 'servico').reduce((t, it) => t + (parseFloat(it.quantidade) || 0) * (parseFloat(it.precoUnitario) || 0), 0)))}</dd></div>
+            <div className="flex md:justify-end gap-6"><dt className="text-gray-500 w-40 text-left md:text-right">Subtotal de materiais</dt><dd className="w-28 text-right">{brl(doisDec(itens.filter((it) => it.categoria === 'peca').reduce((t, it) => t + (parseFloat(it.quantidade) || 0) * (parseFloat(it.precoUnitario) || 0), 0)))}</dd></div>
+            <div className="flex md:justify-end gap-6 pt-1 border-t border-border"><dt className="text-gray-500 w-40 text-left md:text-right">Subtotal</dt><dd className="w-28 text-right">{brl(totais.subtotal)}</dd></div>
             {totais.descontoValor > 0 && <div className="flex md:justify-end gap-6"><dt className="text-gray-500 w-28 text-left md:text-right">Desconto</dt><dd className="w-28 text-right text-red-600">− {brl(totais.descontoValor)}</dd></div>}
             {totais.frete > 0 && <div className="flex md:justify-end gap-6"><dt className="text-gray-500 w-28 text-left md:text-right">Frete / despesas</dt><dd className="w-28 text-right">{brl(totais.frete)}</dd></div>}
             <div className="flex md:justify-end gap-6 pt-1 border-t border-border"><dt className="font-semibold text-gray-900 w-28 text-left md:text-right">Total</dt><dd className="w-28 text-right text-lg font-bold text-gray-900">{brl(totais.total)}</dd></div>
