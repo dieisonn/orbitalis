@@ -22,6 +22,7 @@ type Ambiente = {
   metrosQuadrados: number
   capacidadeTermica: string
   localizacaoInterna: string
+  enderecoRotulo?: string | null
   equipamentos: Equipamento[]
 }
 
@@ -172,7 +173,7 @@ export function AmbientesList({ grupos }: { grupos: Grupo[] }) {
                       {ordenarLista(ambs, ordem, CAMPOS_AMB).map((a) => (
                         <tr key={a.id} className="hover:bg-surface/50 transition-colors">
                           <td className="px-4 py-3 overflow-hidden">
-                            <div className="font-semibold text-gray-900 truncate">{a.nome}</div>
+                            <div className="font-semibold text-gray-900 truncate">{a.nome}{a.enderecoRotulo && <span className="ml-2 align-middle text-[11px] font-medium text-primary bg-primary/10 px-1.5 py-0.5 rounded">{a.enderecoRotulo}</span>}</div>
                             {a.localizacaoInterna && (
                               <div className="sm:hidden text-xs text-gray-500 mt-0.5 truncate">{a.localizacaoInterna}</div>
                             )}

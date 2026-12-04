@@ -78,12 +78,13 @@ export default async function DashboardPage({ searchParams }: Props) {
     topEquipamentos: [], osSemTecnico: [],
   }
 
-  const [painel, historico, onboarding, role, empresaId] = await Promise.all([
+  const [painel, historico, onboarding, role, empresaId, pendencias] = await Promise.all([
     api.get<Painel>('/ordens-servico/painel').catch(() => defaultPainel),
     api.get<Historico[]>(`/ordens-servico/historico?ano=${ano}`).catch(() => [] as Historico[]),
     api.get<{ etapas: Record<string, boolean> }>('/onboarding').catch(() => null),
     getRole(),
     getEmpresaId(),
+    api.get<{ total: number }>('/pendencias/count').then((r) => r.total).catch(() => 0),
   ])
 
   const { porStatus, atrasadas, taxaConclusao, porTecnico, porTipoEquipamento, planosVencendo,
@@ -110,6 +111,13 @@ export default async function DashboardPage({ searchParams }: Props) {
         <h1 className="text-xl font-semibold text-gray-900">Painel</h1>
         <p className="text-sm text-gray-500 mt-0.5">O que precisa da sua atenção hoje e como a operação está indo neste mês</p>
       </div>
+
+      {pendencias > 0 && (
+        <a href="/pendencias" className="flex items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm hover:bg-amber-100/70 transition-colors">
+          <span className="text-amber-900"><strong>{pendencias}</strong> {pendencias === 1 ? 'pendência de envio' : 'pendências de envio'}: serviço sem orçamento, orçamento parado ou cobrança não enviada.</span>
+          <span className="font-semibold text-primary shrink-0">Ver pendências →</span>
+        </a>
+      )}
 
       {/* Onboarding — só para admin, desaparece quando concluído ou dispensado */}
       {role === 'admin' && onboarding && (

@@ -53,6 +53,7 @@ const NAV_GROUPS: { id: string; label: string | null; aberto?: boolean; items: N
     items: [
       { href: '/dashboard', label: 'Painel',  icon: LayoutDashboard },
       { href: '/agenda',    label: 'Agenda',  icon: CalendarDays },
+      { href: '/pendencias', label: 'Pendências', icon: ClipboardList },
       { href: '/alertas',   label: 'Alertas', icon: Bell },
     ],
   },
@@ -135,7 +136,7 @@ function isActive(href: string, path: string): boolean {
 type Config = { nomeEmpresa: string; nomeFantasia: string | null; logoUrl: string | null; corPrimaria: string | null } | null
 type UserInfo = { nome: string | null; email: string; acesso?: string[] | null } | null
 
-export default function Sidebar({ config, alertasCount = 0, user }: { config?: Config; alertasCount?: number; user?: UserInfo }) {
+export default function Sidebar({ config, alertasCount = 0, pendenciasCount = 0, user }: { config?: Config; alertasCount?: number; pendenciasCount?: number; user?: UserInfo }) {
   const path = usePathname()
   const [open, setOpen] = useState(false)
   // grupos expandidos: padrão do grupo + o que a pessoa abriu/fechou antes (salvo neste navegador)
@@ -246,6 +247,11 @@ export default function Sidebar({ config, alertasCount = 0, user }: { config?: C
                             {ativo && <span className="absolute left-0 top-1 bottom-1 w-[3px] rounded-r bg-action" />}
                             <Icon size={15} className="shrink-0" />
                             <span className="flex-1 truncate">{label}</span>
+                            {href === '/pendencias' && pendenciasCount > 0 && (
+                              <span className="min-w-[20px] h-5 flex items-center justify-center rounded-full bg-amber-500 text-white text-xs font-semibold px-1.5">
+                                {pendenciasCount > 99 ? '99+' : pendenciasCount}
+                              </span>
+                            )}
                             {ehAlertas && alertasCount > 0 && (
                               <span className="min-w-[20px] h-5 flex items-center justify-center rounded-full bg-destructive text-white text-xs font-semibold px-1.5">
                                 {alertasCount > 99 ? '99+' : alertasCount}

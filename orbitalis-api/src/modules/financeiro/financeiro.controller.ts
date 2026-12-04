@@ -46,6 +46,8 @@ export class FinanceiroController {
 
   // ─── cobrança: PIX, multa/juros e fatura em PDF ───
   @Get('cobranca-config') cobrancaConfig() { return this.cobr.obterConfig(); }
+  @Get('lancamentos/:id/cobranca-mensagem') cobrancaMensagem(@Param('id', ParseUUIDPipe) id: string) { return this.cobr.mensagem(id); }
+  @Post('lancamentos/:id/cobranca-enviada') cobrancaEnviada(@Param('id', ParseUUIDPipe) id: string, @Body() b: { enviada?: boolean }) { return this.cobr.marcarEnviada(id, b?.enviada !== false); }
   @Put('cobranca-config') salvarCobrancaConfig(@Body() dto: ConfigCobrancaDto) { return this.cobr.salvarConfig(dto); }
   @Get('lancamentos/:id/fatura')
   async fatura(@Param('id', ParseUUIDPipe) id: string) {

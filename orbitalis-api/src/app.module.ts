@@ -21,6 +21,7 @@ import { ConfiguracaoEmpresaModule } from './modules/configuracao-empresa/config
 import { NotificacoesModule } from './modules/notificacoes/notificacoes.module';
 import { ContratosModule } from './modules/contratos/contratos.module';
 import { AlertasModule } from './modules/alertas/alertas.module';
+import { PendenciasModule } from './modules/pendencias/pendencias.module';
 import { AgendaModule } from './modules/agenda/agenda.module';
 import { CapacidadeModule } from './modules/capacidade/capacidade.module';
 import { FeriadosModule } from './modules/feriados/feriados.module';
@@ -72,6 +73,7 @@ import { OnboardingModule } from './modules/onboarding/onboarding.module';
     NotificacoesModule,
     ContratosModule,
     AlertasModule,
+    PendenciasModule,
     AgendaModule,
     CapacidadeModule,
     FeriadosModule,

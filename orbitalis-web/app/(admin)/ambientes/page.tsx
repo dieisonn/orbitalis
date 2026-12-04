@@ -16,6 +16,8 @@ type Ambiente = {
   capacidadeTermica: string
   localizacaoInterna: string
   clienteId: string
+  enderecoId?: string | null
+  enderecoRotulo?: string | null
   equipamentos: Equipamento[]
   cliente: { id: string; razaoSocial: string; nomeFantasia: string | null } | null
 }
@@ -36,10 +38,17 @@ export default async function AmbientesPage({ searchParams }: Props) {
   const ambientes = result.data
 
   // Todos os clientes entram na lista (mesmo sem ambiente), para criar o primeiro direto no cliente
-  let clientes: { id: string; razaoSocial: string; nomeFantasia: string | null }[] = []
+  let clientes: { id: string; razaoSocial: string; nomeFantasia: string | null; enderecosExtras?: { id: string; rotulo: string }[] }[] = []
   try {
     clientes = (await api.get<{ data: typeof clientes }>('/clientes?perPage=1000')).data
   } catch { /* sem a lista de clientes, mostra só os que já têm ambiente */ }
+
+  // Rótulo do endereço do ambiente (só quando o cliente tem mais de um endereço)
+  const extrasPorCliente = new Map(clientes.map((c) => [c.id, c.enderecosExtras ?? []]))
+  for (const a of ambientes) {
+    const extras = extrasPorCliente.get(a.clienteId) ?? []
+    a.enderecoRotulo = extras.length ? (extras.find((e) => e.id === a.enderecoId)?.rotulo ?? 'Principal') : null
+  }
 
   // Agrupa por cliente
   const porCliente = new Map<string, { cliente: NonNullable<Ambiente['cliente']>; ambientes: Ambiente[] }>()

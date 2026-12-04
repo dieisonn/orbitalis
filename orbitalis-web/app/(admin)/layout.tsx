@@ -10,11 +10,12 @@ type Situacao = { status: string; diasRestantes: number | null; bloqueada: boole
 type UserInfo = { nome: string | null; email: string; acesso?: string[] | null }
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const [config, alertasCount, user, assinatura] = await Promise.all([
+  const [config, alertasCount, user, assinatura, pendenciasCount] = await Promise.all([
     api.get<Config>('/configuracao').catch(() => null),
     api.get<{ total: number }>('/alertas/count').then((r) => r.total).catch(() => 0),
     api.get<UserInfo>('/perfil').catch(() => null),
     api.get<Situacao>('/cobranca/situacao').catch(() => null),
+    api.get<{ total: number }>('/pendencias/count').then((r) => r.total).catch(() => 0),
   ])
   // Assinatura vencida: as chamadas acima falham em silêncio (.catch), então decidimos aqui
   if (assinatura?.bloqueada) redirect('/assinatura')
@@ -25,7 +26,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   return (
     <div className="flex h-screen overflow-hidden print:block print:h-auto print:overflow-visible">
-      <Sidebar config={config} alertasCount={alertasCount} user={user} />
+      <Sidebar config={config} alertasCount={alertasCount} pendenciasCount={pendenciasCount} user={user} />
       <main id="conteudo" className="flex-1 min-w-0 px-4 sm:px-6 pt-16 pb-6 lg:p-8 overflow-y-auto print:p-0 print:w-full print:overflow-visible">
         {aviso && (
           <a href="/assinatura" className="mb-4 block rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 hover:bg-amber-100">

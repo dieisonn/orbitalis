@@ -204,6 +204,8 @@ model Ambiente {
   metrosQuadrados    Decimal   @map("metros_quadrados") @db.Decimal(10, 2)
   capacidadeTermica  String    @map("capacidade_termica") @db.VarChar(50)
   localizacaoInterna String    @map("localizacao_interna") @db.Text
+  // Endereço do cliente onde o ambiente fica (id dentro de clientes.enderecos_extras); vazio = endereço principal. Equipamentos herdam do ambiente.
+  enderecoId         String?   @map("endereco_id") @db.VarChar(40)
   deletedAt          DateTime? @map("deleted_at")
   empresaId          String?   @map("empresa_id") @db.Uuid
 
@@ -376,6 +378,9 @@ model OrdemServico {
   // Avaliação da programação da O.S. primária: tempo_correto | tempo_insuficiente | escopo_maior
   extensaoAvaliacao     String?  @map("extensao_avaliacao") @db.VarChar(20)
   extensaoMotivo        String?  @map("extensao_motivo") @db.Text
+  // Pendência de faturamento dispensada pelo admin (garantia, contrato, cortesia...): some do painel de pendências
+  faturamentoDispensadoEm     DateTime? @map("faturamento_dispensado_em")
+  faturamentoDispensadoMotivo String?   @map("faturamento_dispensado_motivo") @db.VarChar(200)
 
   osOrigem     OrdemServico?                   @relation("OsExtensao", fields: [osOrigemId], references: [id], onDelete: SetNull)
   extensoes    OrdemServico[]                  @relation("OsExtensao")
@@ -1283,6 +1288,8 @@ model Lancamento {
   nossoNumero      String?   @map("nosso_numero") @db.VarChar(20)
   contaCobrancaId  String?   @map("conta_cobranca_id") @db.Uuid
   boletoRemessaEm  DateTime? @map("boleto_remessa_em")
+  // Quando a cobrança (mensagem com a chave PIX) foi enviada ao cliente; vazio = pendente de envio
+  cobrancaEnviadaEm DateTime? @map("cobranca_enviada_em")
 
   centroCusto CentroCusto?         @relation(fields: [centroCustoId], references: [id], onDelete: SetNull)
   conta      ContaFinanceira?     @relation(fields: [contaId], references: [id], onDelete: SetNull)

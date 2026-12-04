@@ -2,6 +2,7 @@
 
 import { useTransition, useState } from 'react'
 import { editarAmbiente } from './actions'
+import { SeletorEndereco, type EnderecoOpcao } from '@/components/ui/seletor-endereco'
 
 type Props = {
   id: string
@@ -9,9 +10,13 @@ type Props = {
   metrosQuadrados: number
   capacidadeTermica: string
   localizacaoInterna: string
+  enderecoId?: string | null
+  enderecoPrincipal?: string
+  enderecosExtras?: EnderecoOpcao[]
 }
 
-export function EditarAmbienteForm({ id, nome, metrosQuadrados, capacidadeTermica, localizacaoInterna }: Props) {
+export function EditarAmbienteForm({ id, nome, metrosQuadrados, capacidadeTermica, localizacaoInterna, enderecoId: enderecoInicial, enderecoPrincipal, enderecosExtras }: Props) {
+  const [enderecoId, setEnderecoId] = useState(enderecoInicial ?? '')
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
 
@@ -26,6 +31,7 @@ export function EditarAmbienteForm({ id, nome, metrosQuadrados, capacidadeTermic
           metrosQuadrados: fd.get('metrosQuadrados') as string,
           capacidadeTermica: fd.get('capacidadeTermica') as string,
           localizacaoInterna: fd.get('localizacaoInterna') as string,
+          ...(enderecosExtras?.length ? { enderecoId: enderecoId || null } : {}),
         })
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Erro ao salvar'
@@ -89,6 +95,8 @@ export function EditarAmbienteForm({ id, nome, metrosQuadrados, capacidadeTermic
           className="w-full px-4 py-2.5 border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
         />
       </div>
+
+      <SeletorEndereco principal={enderecoPrincipal ?? ''} extras={enderecosExtras ?? []} value={enderecoId} onChange={setEnderecoId} />
 
       {error && (
         <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-lg">{error}</p>

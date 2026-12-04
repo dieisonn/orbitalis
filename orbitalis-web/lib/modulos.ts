@@ -32,7 +32,7 @@ const ROTAS: [string, string][] = [
   ['/orcamentos', 'orcamentos'], ['/vendas', 'orcamentos'],
   ['/produtos', 'orcamentos'], ['/estoque', 'orcamentos'], ['/notas-compra', 'orcamentos'], ['/fornecedores', 'orcamentos'], ['/pedidos-compra', 'orcamentos'], ['/transportadoras', 'orcamentos'], ['/locacoes', 'orcamentos'], ['/catalogo-servicos', 'orcamentos'],
   ['/financeiro', 'financeiro'],
-  ['/funil-visitas', 'orcamentos'],
+  ['/funil-visitas', 'orcamentos'], ['/pendencias', 'orcamentos'],
   ['/capacidade', 'relatorios'],
   ['/relatorios', 'relatorios'],
   ['/usuarios', 'equipe'], ['/equipe', 'equipe'], ['/tecnicos', 'equipe'],

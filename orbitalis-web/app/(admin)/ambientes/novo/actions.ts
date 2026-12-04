@@ -11,6 +11,7 @@ export async function criarAmbiente(
   capacidadeTermica: string,
   localizacaoInterna: string,
   continuar = false,
+  enderecoId: string | null = null,
 ) {
   await api.post('/ambientes', {
     clienteId,
@@ -18,6 +19,7 @@ export async function criarAmbiente(
     metrosQuadrados,
     capacidadeTermica,
     localizacaoInterna,
+    enderecoId,
   })
   if (!continuar) redirect('/ambientes')
 }

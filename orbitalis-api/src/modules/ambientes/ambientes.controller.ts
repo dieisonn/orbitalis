@@ -50,7 +50,7 @@ export class AmbientesController {
   // PATCH /api/v1/ambientes/:id
   @Patch(':id')
   @Roles(UsuarioTipo.admin)
-  update(@Param('id') id: string, @Body() body: { nome?: string; metrosQuadrados?: number; capacidadeTermica?: string; localizacaoInterna?: string }) {
+  update(@Param('id') id: string, @Body() body: { nome?: string; metrosQuadrados?: number; capacidadeTermica?: string; localizacaoInterna?: string; enderecoId?: string | null }) {
     return this.ambientesService.update(id, body);
   }
 

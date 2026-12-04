@@ -238,7 +238,7 @@ export default async function OsDetailPage({ params }: Props) {
             {(os.status === 'em_andamento' || (os.status === 'aberta' && os.tecnico)) && (
               <ConcluirOsBtn osId={os.id} osNum={osNum} />
             )}
-            {os.tipoServico?.ehVisita && os.status === 'concluida' && (
+            {os.status === 'concluida' && (
               <a
                 href={`/orcamentos/novo?visita=${os.id}`}
                 className="inline-flex items-center gap-2 px-3 py-2 text-sm font-semibold text-white bg-action rounded-lg hover:bg-action/90 transition-colors"

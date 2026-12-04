@@ -20,6 +20,7 @@ type Ambiente = {
   nome: string
   localizacaoInterna: string
   clienteId: string
+  enderecoId?: string | null
   cliente: { id: string; razaoSocial: string; nomeFantasia: string | null } | null
   equipamentos: Equipamento[]
 }
@@ -70,7 +71,7 @@ export function NovaOsForm({
   )
 
   const ambientesFiltrados = clienteId
-    ? ambientes.filter((a) => a.clienteId === clienteId)
+    ? ambientes.filter((a) => a.clienteId === clienteId && (a.enderecoId ?? '') === enderecoId)   // ambiente do endereço escolhido (vazio = principal)
     : []
 
   const equipsCliente = ambientesFiltrados.flatMap((a) => a.equipamentos.map((e) => ({ ...e, grupo: a.nome })))
@@ -201,6 +202,7 @@ export function NovaOsForm({
         {cadastrandoAmb && clienteId && (
           <AmbienteRapidoModal
             clienteId={clienteId}
+            enderecoId={enderecoId}
             clienteNome={clientes.find((c) => c.id === clienteId)?.nomeFantasia ?? clientes.find((c) => c.id === clienteId)?.razaoSocial ?? ''}
             onFechar={() => setCadastrandoAmb(false)}
             onCriado={(a) => {

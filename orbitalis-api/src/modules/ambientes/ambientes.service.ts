@@ -1,13 +1,21 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateAmbienteDto } from './dto/create-ambiente.dto';
+import { lerEnderecos } from '../../common/enderecos';
 
 @Injectable()
 export class AmbientesService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** Só aceita um endereço que exista no cliente; qualquer outro valor (ou vazio) significa o endereço principal. */
+  private async enderecoValido(clienteId: string, enderecoId?: string | null): Promise<string | null> {
+    if (!enderecoId) return null;
+    const c = await this.prisma.cliente.findFirst({ where: { id: clienteId }, select: { enderecosExtras: true } });
+    return lerEnderecos(c?.enderecosExtras).some((e) => e.id === enderecoId) ? enderecoId : null;
+  }
+
   async create(dto: CreateAmbienteDto) {
-    return this.prisma.ambiente.create({ data: dto });
+    return this.prisma.ambiente.create({ data: { ...dto, enderecoId: await this.enderecoValido(dto.clienteId, dto.enderecoId) } });
   }
 
   async findAll(page = 1, perPage = 20, clienteId?: string) {
@@ -48,9 +56,10 @@ export class AmbientesService {
     return ambiente;
   }
 
-  async update(id: string, data: { nome?: string; metrosQuadrados?: number; capacidadeTermica?: string; localizacaoInterna?: string }) {
-    await this.findOne(id);
-    return this.prisma.ambiente.update({ where: { id }, data });
+  async update(id: string, data: { nome?: string; metrosQuadrados?: number; capacidadeTermica?: string; localizacaoInterna?: string; enderecoId?: string | null }) {
+    const atual = await this.findOne(id);
+    const { enderecoId, ...resto } = data;
+    return this.prisma.ambiente.update({ where: { id }, data: { ...resto, ...(enderecoId !== undefined ? { enderecoId: await this.enderecoValido(atual.clienteId, enderecoId) } : {}) } });
   }
 
   async findByCliente(clienteId: string) {

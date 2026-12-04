@@ -7,8 +7,9 @@ import { criarAmbienteRapido, type AmbienteCriado } from '@/app/(admin)/clientes
 const campo = 'w-full px-3 py-2 border border-border rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/40'
 
 /** Cadastro rápido de ambiente de um cliente, sem sair da tela atual (a O.S. em andamento é preservada). */
-export function AmbienteRapidoModal({ clienteId, clienteNome, onCriado, onFechar }: {
+export function AmbienteRapidoModal({ clienteId, clienteNome, enderecoId, onCriado, onFechar }: {
   clienteId: string
+  enderecoId?: string | null
   clienteNome: string
   onCriado: (a: AmbienteCriado) => void
   onFechar: () => void
@@ -31,7 +32,7 @@ export function AmbienteRapidoModal({ clienteId, clienteNome, onCriado, onFechar
     setErro(null)
     startTransition(async () => {
       try {
-        onCriado(await criarAmbienteRapido(clienteId, { nome, localizacaoInterna: local }))
+        onCriado(await criarAmbienteRapido(clienteId, { nome, localizacaoInterna: local }, enderecoId))
       } catch (err) {
         setErro(err instanceof Error ? err.message : 'Não foi possível cadastrar o ambiente.')
       }

@@ -52,6 +52,33 @@ export class CobrancaService {
     return this.obterConfig();
   }
 
+  /** Mensagem pronta para o cliente (WhatsApp/e-mail) com valor, vencimento e PIX copia-e-cola. */
+  async mensagem(lancamentoId: string): Promise<{ texto: string; pix: string | null; valor: number }> {
+    const l = await this.prisma.lancamento.findFirst({ where: { id: lancamentoId, tipo: 'receber' }, include: { cliente: { select: { nomeFantasia: true, razaoSocial: true } } } });
+    if (!l) throw new NotFoundException('Conta a receber não encontrada.');
+    if (l.status !== 'aberto') throw new BadRequestException('Esta conta não está em aberto.');
+    const [cfg, emp] = await Promise.all([this.obterConfig(), this.prisma.configuracaoEmpresa.findFirst({ select: { nomeEmpresa: true, nomeFantasia: true, cidade: true } })]);
+    const venc = iso(l.vencimento);
+    const enc = encargosAtraso(Number(l.valor), venc, hojeBR(), cfg.multaPercentual, cfg.jurosMensalPercentual);
+    const nomeEmp = emp?.nomeFantasia || emp?.nomeEmpresa || 'Empresa';
+    const pix = cfg.pixChave ? brCodePix({ chave: cfg.pixChave, beneficiario: cfg.pixBeneficiario || nomeEmp, cidade: cfg.pixCidade || emp?.cidade || 'BRASIL', valor: enc.total, txid: `L${l.numero}` }) : null;
+    const cli = l.cliente?.nomeFantasia || l.cliente?.razaoSocial;
+    const linhas = [
+      `Olá${cli ? `, ${cli}` : ''}! Segue a cobrança referente a: ${l.descricao}.`,
+      `Valor: ${brl(enc.total)}${enc.diasAtraso > 0 ? ` (atualizado, vencido em ${dataBr(venc)})` : ` · Vencimento: ${dataBr(venc)}`}`,
+      pix ? `\nPIX copia e cola:\n${pix}` : cfg.pixChave ? '' : '\n(Cadastre a chave PIX em Financeiro → Cobrança para incluir o PIX aqui.)',
+      cfg.instrucoes ? `\n${cfg.instrucoes}` : '',
+      `\n${nomeEmp}`,
+    ];
+    return { texto: linhas.filter((x) => x !== '').join('\n'), pix, valor: enc.total };
+  }
+
+  async marcarEnviada(lancamentoId: string, enviada = true) {
+    const { count } = await this.prisma.lancamento.updateMany({ where: { id: lancamentoId, tipo: 'receber' }, data: { cobrancaEnviadaEm: enviada ? new Date() : null } });
+    if (!count) throw new NotFoundException('Conta a receber não encontrada.');
+    return { ok: true };
+  }
+
   /** Fatura em PDF de uma conta a receber em aberto: valor atualizado (se vencida), PIX copia-e-cola com QR e instruções. */
   async fatura(lancamentoId: string): Promise<{ nome: string; pdf: Buffer }> {
     const l = await this.prisma.lancamento.findUnique({ where: { id: lancamentoId }, include: { cliente: { select: { razaoSocial: true, nomeFantasia: true, documento: true } } } });

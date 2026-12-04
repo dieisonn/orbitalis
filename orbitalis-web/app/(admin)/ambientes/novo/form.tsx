@@ -3,14 +3,17 @@
 import { useTransition, useState, useRef } from 'react'
 import { criarAmbiente } from './actions'
 import { ClienteSelect } from '@/components/ui/cliente-select'
+import { SeletorEndereco, type EnderecoOpcao } from '@/components/ui/seletor-endereco'
 
-type Cliente = { id: string; razaoSocial: string; nomeFantasia: string | null }
+type Cliente = { id: string; razaoSocial: string; nomeFantasia: string | null; endereco?: string; enderecosExtras?: EnderecoOpcao[] }
 
 export function NovoAmbienteForm({ clientes, clienteIdInicial }: { clientes: Cliente[]; clienteIdInicial?: string }) {
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const [clienteSel, setClienteSel] = useState(clienteIdInicial ?? '')
+  const [enderecoId, setEnderecoId] = useState('')
   const [criados, setCriados] = useState<string[]>([])
+  const clienteAtual = clientes.find((c) => c.id === clienteSel)
   const nomeRef = useRef<HTMLInputElement>(null)
   const formRef = useRef<HTMLFormElement>(null)
 
@@ -27,7 +30,7 @@ export function NovoAmbienteForm({ clientes, clienteIdInicial }: { clientes: Cli
     setError(null)
     startTransition(async () => {
       try {
-        await criarAmbiente(clienteId, nome, metrosQuadrados, capacidadeTermica, localizacaoInterna, continuar)
+        await criarAmbiente(clienteId, nome, metrosQuadrados, capacidadeTermica, localizacaoInterna, continuar, enderecoId || null)
         if (continuar) {
           setCriados((l) => [...l, nome])
           formRef.current?.reset() // o cliente fica (select controlado)
@@ -46,8 +49,10 @@ export function NovoAmbienteForm({ clientes, clienteIdInicial }: { clientes: Cli
         <label className="block text-sm font-medium text-gray-700 mb-1">
           Cliente <span className="text-destructive">*</span>
         </label>
-        <ClienteSelect name="clienteId" required clientes={clientes} value={clienteSel} onChange={setClienteSel} ariaLabel="Cliente" />
+        <ClienteSelect name="clienteId" required clientes={clientes} value={clienteSel} onChange={(v) => { setClienteSel(v); setEnderecoId('') }} ariaLabel="Cliente" />
       </div>
+
+      <SeletorEndereco principal={clienteAtual?.endereco ?? ''} extras={clienteAtual?.enderecosExtras ?? []} value={enderecoId} onChange={setEnderecoId} />
 
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">

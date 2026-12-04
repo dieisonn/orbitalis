@@ -13,12 +13,17 @@ export default async function EditarAmbientePage({ params }: Props) {
     metrosQuadrados: number
     capacidadeTermica: string
     localizacaoInterna: string
+    clienteId: string
+    enderecoId?: string | null
   }
   try {
     ambiente = await api.get(`/ambientes/${id}`)
   } catch {
     notFound()
   }
+
+  let cliente: { endereco?: string; enderecosExtras?: { id: string; rotulo: string; endereco: string }[] } = {}
+  try { cliente = await api.get(`/clientes/${ambiente.clienteId}`) } catch { /* sem endereços extras */ }
 
   return (
     <div className="max-w-lg mx-auto">
@@ -33,6 +38,9 @@ export default async function EditarAmbientePage({ params }: Props) {
           metrosQuadrados={ambiente.metrosQuadrados}
           capacidadeTermica={ambiente.capacidadeTermica}
           localizacaoInterna={ambiente.localizacaoInterna}
+          enderecoId={ambiente.enderecoId}
+          enderecoPrincipal={cliente.endereco}
+          enderecosExtras={cliente.enderecosExtras}
         />
       </div>
     </div>

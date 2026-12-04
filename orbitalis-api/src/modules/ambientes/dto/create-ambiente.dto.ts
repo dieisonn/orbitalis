@@ -1,4 +1,4 @@
-import { IsDecimal, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
+import { IsDecimal, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 
 export class CreateAmbienteDto {
   @IsUUID()
@@ -19,4 +19,10 @@ export class CreateAmbienteDto {
   @IsString()
   @MinLength(2)
   localizacaoInterna: string;
+
+  /** Id do endereço extra do cliente; vazio = endereço principal. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  enderecoId?: string | null;
 }

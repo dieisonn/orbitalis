@@ -3,7 +3,7 @@
 import { api } from '@/lib/api'
 
 export type ClienteCriado = { id: string; razaoSocial: string; nomeFantasia: string | null; endereco: string; telefone: string | null }
-export type AmbienteCriado = { id: string; nome: string; localizacaoInterna: string; clienteId: string }
+export type AmbienteCriado = { id: string; nome: string; localizacaoInterna: string; clienteId: string; enderecoId?: string | null }
 
 /**
  * Cadastro rápido durante outra tarefa (criar O.S., criar evento): só o essencial do cliente e,
@@ -68,12 +68,13 @@ async function criar(
 export async function criarAmbienteRapido(
   clienteId: string,
   d: { nome: string; localizacaoInterna: string },
+  enderecoId?: string | null,
 ): Promise<AmbienteCriado> {
   const nome = d.nome.trim() || 'Principal'
   const localizacaoInterna = d.localizacaoInterna.trim() || nome
   const amb = await api.post<{ id: string }>('/ambientes', {
-    clienteId, nome, localizacaoInterna,
+    clienteId, nome, localizacaoInterna, enderecoId: enderecoId || null,
     metrosQuadrados: '0', capacidadeTermica: 'A definir',   // completar depois em Ambientes
   })
-  return { id: amb.id, nome, localizacaoInterna, clienteId }
+  return { id: amb.id, nome, localizacaoInterna, clienteId, enderecoId: enderecoId || null }
 }
