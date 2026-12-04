@@ -1,5 +1,5 @@
 import { escolherIbsCbs } from './ibscbs';
-import { gerarDanfse } from './danfse';
+import { ehHomologacao, gerarDanfse } from './danfse';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -237,5 +237,15 @@ describe('regime normal (Lucro Presumido): tributos e DPS', () => {
       expect(x).not.toContain('piscofins');
       expect(validar(x, amb)).toContain('validates');
     }
+  });
+});
+
+describe('DANFSe: marca d\'água só em homologação', () => {
+  it('ambGer=2 (Sefin Nacional) em produção não é homologação', () => {
+    expect(ehHomologacao('<NFSe><infNFSe><ambGer>2</ambGer><tpAmb>1</tpAmb><DPS><infDPS><tpAmb>1</tpAmb></infDPS></DPS></infNFSe></NFSe>')).toBe(false);
+    expect(ehHomologacao('<NFSe><infNFSe><ambGer>2</ambGer><DPS><infDPS><tpAmb>1</tpAmb></infDPS></DPS></infNFSe></NFSe>')).toBe(false);
+  });
+  it('tpAmb=2 é homologação', () => {
+    expect(ehHomologacao('<NFSe><infNFSe><ambGer>2</ambGer><tpAmb>2</tpAmb><DPS><infDPS><tpAmb>2</tpAmb></infDPS></DPS></infNFSe></NFSe>')).toBe(true);
   });
 });

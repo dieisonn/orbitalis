@@ -33,6 +33,16 @@ const APURACAO: Record<string, string> = {
 };
 
 /** Gera o DANFSE a partir do XML da NFS-e autorizada, no desenho do documento oficial (grade de campos). */
+/**
+ * Nota de homologação = tpAmb 2 (na DPS ou na NFS-e). Atenção: `ambGer` NÃO indica homologação — é o ambiente GERADOR
+ * (1 = prefeitura, 2 = Sefin Nacional), e vale 2 em toda nota emitida pelo Sefin Nacional, inclusive em produção.
+ */
+export function ehHomologacao(xml: string): boolean {
+  const dps = bloco(xml, 'infDPS');
+  const tp = campo(dps, 'tpAmb') || campo(xml.replace(/<DPS[\s\S]*<\/DPS>/, ''), 'tpAmb');
+  return tp === '2';
+}
+
 export async function gerarDanfse(xml: string, opts: { chave: string; cancelada?: boolean; logo?: Buffer | null; nomeEmpresa?: string | null }): Promise<Buffer> {
   const dps = bloco(xml, 'infDPS');
   const emit = bloco(xml, 'emit');
@@ -44,7 +54,7 @@ export async function gerarDanfse(xml: string, opts: { chave: string; cancelada?
   const valoresDps = bloco(dps, 'valores');
   const valoresNota = bloco(xml.replace(/<DPS[\s\S]*<\/DPS>/, ''), 'valores');
   const tribMun = bloco(valoresDps, 'tribMun');
-  const homolog = campo(dps, 'tpAmb') === '2' || campo(xml, 'ambGer') === '2';
+  const homolog = ehHomologacao(xml);
   const vServ = campo(valoresDps, 'vServ');
   const vLiq = campo(valoresNota, 'vLiq') || vServ;
   // O governo informa vTotalRet na NFS-e; se faltar, soma o que a DPS declarou como retido
